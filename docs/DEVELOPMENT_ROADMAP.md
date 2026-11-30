@@ -27,6 +27,9 @@ Deferred from the original Phase 01 outline:
 
 ## PHASE 02: AI Creative Director
 
+Status: ✅ implemented and verified on a local Supabase stack (2026-12-01). Live OpenAI/Gemini and the
+SUPPER-APP migrations are pending founder configuration. See docs/PHASE_STATUS.md.
+
 - `TextProvider` interface: mock, OpenAI, Gemini (real only when keys configured)
 - Design project form: product line, theme, exact Vietnamese text, product type, requirements
 - Rubric versions per product line (seed Seasonal Commercial Rubric v0.1)

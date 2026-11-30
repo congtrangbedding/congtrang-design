@@ -52,7 +52,7 @@ export default async function DashboardPage() {
             testId="stat-budget"
             label="Ngân sách AI tháng này"
             value={<span className="text-2xl">{formatVnd(settings.monthlyAiBudgetVnd)}</span>}
-            note={`Đã ghi nhận: ${formatVnd(data.recordedAiUsageVnd)}. Chưa có thao tác AI nào (theo dõi chi phí từ Giai đoạn 03).`}
+            note={`Đã ghi nhận tháng này: ${formatVnd(data.recordedAiUsageVnd)} · ${data.aiRequestsThisMonth?.succeeded ?? 0} yêu cầu thành công, ${data.aiRequestsThisMonth?.failed ?? 0} lỗi, ${data.aiRequestsThisMonth?.blocked ?? 0} bị chặn.`}
           />
         </div>
       </section>

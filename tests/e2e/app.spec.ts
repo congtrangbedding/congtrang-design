@@ -37,7 +37,7 @@ test("dashboard renders six product lines and real counts", async ({ page }) => 
 });
 
 test("future modules are clearly labelled as not implemented", async ({ page }) => {
-  for (const path of ["/y-tuong", "/studio", "/kho"]) {
+  for (const path of ["/studio", "/kho"]) {
     await page.goto(path);
     await expect(page.getByTestId("not-implemented")).toContainText("Chưa triển khai");
   }

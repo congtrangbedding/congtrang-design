@@ -107,6 +107,19 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
 - `scripts/`: admin CLI (check, add-member, legacy migration). Only place that may use the secret key.
 - UI components in `src/components/ui` follow shadcn/ui conventions, written by hand.
 
+## Code map (Phase 02: AI Creative Director)
+
+- `src/modules/creative/`: `retrieval.ts` (pure, explainable scoring), `context.ts` (selection → snapshot payload,
+  images only when the provider supports them), `ai-prompts.ts` (one structured request with 4 logical roles),
+  `schemas.ts` (Zod + strict provider JSON Schema), `validate.ts` (post-validation; exact text never taken from AI),
+  `engine.ts` (estimate → confirm → `reserve_ai_usage` → call → `complete_ai_usage` → validate → save),
+  `prompt-factory.ts` (deterministic per-artwork prompts), `providers/` (Mock, OpenAI, Gemini; Manual = export/import).
+- Engine functions accept `EngineDeps.providerFactory` so tests inject fake providers. **Tests never call paid APIs.**
+- UI: `src/app/(studio)/y-tuong` (5 steps via `?buoc=`), rule extraction at `/bo-nho/quy-tac/de-xuat`,
+  provider/budget config in Cài đặt. See docs/AI_CREATIVE_DIRECTOR.md and docs/AI_PROVIDER_CONFIGURATION.md.
+- Never: silently fall back to Mock on provider failure, hardcode model IDs or prices, save unvalidated AI output,
+  auto-confirm AI-proposed rules, or combine several artworks in one image prompt.
+
 ## Test safety
 
 Tests and E2E read `.env.supabase-local` and refuse any non-localhost Supabase URL. They wipe and

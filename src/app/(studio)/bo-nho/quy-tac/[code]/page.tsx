@@ -24,6 +24,7 @@ export default async function RuleDetailPage({ params }: { params: Promise<{ cod
   ]);
   const current = history.find((r) => r.isCurrent);
   if (!current) notFound();
+  const { data: proposal } = await supabase.from("RuleProposal").select("*").eq("ruleCode", current.ruleCode).maybeSingle();
 
   return (
     <>
@@ -46,6 +47,16 @@ export default async function RuleDetailPage({ params }: { params: Promise<{ cod
               </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
+              {proposal ? (
+                <div className="rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm" data-testid="rule-proposal">
+                  <p className="font-medium">Đề xuất bởi AI: {proposal.title}</p>
+                  <p className="text-xs">Độ tin cậy: {proposal.confidence} · {proposal.uncertainty}</p>
+                  <p className="text-xs">Lý do: {proposal.reasoning}</p>
+                  {proposal.supportingComments.map((c) => (
+                    <blockquote key={c} className="mt-1 border-l-2 border-warning pl-2 text-xs italic">“{c}”</blockquote>
+                  ))}
+                </div>
+              ) : null}
               <p className="text-base" data-testid="rule-statement">
                 {current.statement}
               </p>

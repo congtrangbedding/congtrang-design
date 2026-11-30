@@ -24,6 +24,13 @@ Target: zero known technical defects in approved artwork. Founder quality target
 | 04 | Smart Refinement | Correct specific errors; new version each time; earlier versions preserved; no destructive overwrite | 04 |
 | 05 | Final Quality Gate | Actual file dimensions (Sharp), exact Vietnamese text, HOMIES signature, human visual confirmation, explicit approval | 04 |
 
+Phase 02 implementation of Layer 01 (Input Control):
+- Exact texts: NFC-normalised, mojibake/control characters rejected, one text per required artwork (form + DB check).
+- Artwork count must match the product type (DB check); dimensions > 0; ratio format `W:H`.
+- Exact text is injected from the project into every concept, brief artwork plan and prompt; AI output can never alter it.
+- Briefs must contain exactly one plan per required artwork (code + SQL check); prompts need an approved brief.
+- Design identifiers: `HM-PRJ-NNNN`, artwork design codes `HM-PRJ-NNNN-A01…`.
+
 Gate rules:
 - **Technical QC failures are blocked** from the approved library.
 - **A high AI score never bypasses QC.**

@@ -6,6 +6,7 @@ import { requireMember } from "@/lib/auth";
 import type { ProductLineCode } from "@/modules/knowledge/constants";
 import { DomainError, type ActionState } from "@/modules/knowledge/errors";
 import { approveRule, archiveRule, createRule, reviseRule } from "@/modules/knowledge/rules";
+import { importManualRules, runRuleExtraction } from "@/modules/creative/engine";
 
 function readContent(formData: FormData) {
   const s = (k: string) => {
@@ -70,4 +71,36 @@ export async function archiveRuleAction(ruleCode: string, _prev: ActionState): P
   }
   revalidatePath("/", "layout");
   return { ok: true, message: "Đã lưu trữ quy tắc." };
+}
+
+// ---------------------------------------------------------------------------
+// Phase 02: AI rule extraction (always PROPOSED; never auto-confirmed)
+// ---------------------------------------------------------------------------
+export async function runRuleExtractionAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  const evaluationIds = formData.getAll("evaluationId").filter((v): v is string => typeof v === "string");
+  const provider = (formData.get("provider") as "MOCK" | "OPENAI" | "GEMINI" | null) ?? "MOCK";
+  try {
+    const created = await runRuleExtraction(supabase, {
+      evaluationIds,
+      providerId: provider,
+      requestKey: String(formData.get("requestKey") ?? ""),
+      confirmPaid: formData.get("confirmPaid") === "1",
+    });
+    revalidatePath("/", "layout");
+    return { ok: true, message: `Đã tạo ${created.length} quy tắc ở trạng thái Đề xuất. Hãy xem và phê duyệt từng quy tắc.` };
+  } catch (e) {
+    return toState(e);
+  }
+}
+
+export async function importRuleProposalsAction(evaluationIds: string[], _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    const created = await importManualRules(supabase, { evaluationIds, json: String(formData.get("json") ?? ""), requestKey: String(formData.get("requestKey") ?? "") });
+    revalidatePath("/", "layout");
+    return { ok: true, message: `Đã nhập ${created.length} quy tắc đề xuất.` };
+  } catch (e) {
+    return toState(e);
+  }
 }

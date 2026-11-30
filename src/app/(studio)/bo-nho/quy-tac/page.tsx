@@ -32,9 +32,14 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
             </Link>
           ))}
         </nav>
-        <Link href="/bo-nho/quy-tac/moi" className={buttonVariants()}>
-          <Plus className="size-4" aria-hidden /> Tạo quy tắc
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/bo-nho/quy-tac/de-xuat" className={buttonVariants({ variant: "outline" })}>
+            Đề xuất quy tắc bằng AI
+          </Link>
+          <Link href="/bo-nho/quy-tac/moi" className={buttonVariants()}>
+            <Plus className="size-4" aria-hidden /> Tạo quy tắc
+          </Link>
+        </div>
       </div>
 
       {rules.length === 0 ? (

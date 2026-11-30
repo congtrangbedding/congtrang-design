@@ -159,6 +159,27 @@ Phase 01 intentionally uses only five models: `ProductLine`, `ReferenceArtwork`,
   advisory locks in private-schema functions.
 - Later phases add the remaining entities from the table above.
 
+### 4.2 As built in Phase 02 (additive migration)
+
+| Table | Purpose |
+|---|---|
+| `ProductLine` (+4 columns) | founder-editable profile: style, target customer, positioning, restrictions |
+| `EvaluationRubric` | per-product-line rubric versions (Seasonal v0.1 only) |
+| `DesignProject` | request form; `HM-PRJ-NNNN`; exact texts (count = artworkCount, DB-checked); curated context ids |
+| `CreativeContextSnapshot` | immutable record of the knowledge sent for each generation |
+| `CreativeRun` | each AI/mock/manual run (SUCCEEDED/FAILED), immutable |
+| `CreativeConcept` | concepts; content immutable, only decision fields change; founder edits are new rows |
+| `DesignBrief` | versioned brief (one current per project; DRAFT→APPROVED; immutable otherwise) |
+| `ArtworkPlan` | one row per required artwork per brief version (design code, exact text from the project) |
+| `GenerationPrompt` | one prompt per artwork × target |
+| `AiUsageLog` | budget ledger shared with Phase 03 (estimated/actual cost, tokens, status, unique request key) |
+| `RuleProposal` | AI rule-extraction metadata; the rule itself is a PROPOSED `ExpertRule` |
+
+Workflow functions (SECURITY INVOKER, one transaction each): `reserve_ai_usage`, `complete_ai_usage`,
+`ai_usage_month`, `save_concept_run`, `record_failed_run`, `select_concept`, `reject_concepts`,
+`save_concept_edit`, `save_brief_version`, `save_brief_run`, `approve_brief`, `save_generation_prompts`,
+`save_rule_proposals`. Details: docs/AI_CREATIVE_DIRECTOR.md.
+
 ## 5. Knowledge retrieval (V1)
 
 Deterministic metadata ranking. No vectors, no fine-tuning.

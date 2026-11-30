@@ -6,6 +6,9 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 /** Exactly six primary navigation items (docs/UI_STANDARD.md). Do not add more without approval. */
+/** Last completed phase: items from later phases show a "GĐ" badge. */
+export const CURRENT_PHASE = 2;
+
 export const NAV_ITEMS = [
   { href: "/", label: "Tổng quan", icon: LayoutDashboard, phase: 1 },
   { href: "/bo-nho", label: "Bộ nhớ HOMIES", icon: BookOpen, phase: 1 },
@@ -39,7 +42,7 @@ export function Sidebar({ email, signOut }: { email: string | null; signOut: () 
             >
               <Icon className="size-4" aria-hidden />
               <span>{item.label}</span>
-              {item.phase > 1 ? (
+              {item.phase > CURRENT_PHASE ? (
                 <span className="ml-auto hidden rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-sidebar-muted md:inline">
                   GĐ {item.phase.toString().padStart(2, "0")}
                 </span>
@@ -61,7 +64,7 @@ export function Sidebar({ email, signOut }: { email: string | null; signOut: () 
             </form>
           </div>
         ) : null}
-        <span className="hidden md:block">Phiên bản 1.0 · Giai đoạn 01</span>
+        <span className="hidden md:block">Phiên bản 1.0 · Giai đoạn {String(CURRENT_PHASE).padStart(2, "0")}</span>
       </div>
     </aside>
   );

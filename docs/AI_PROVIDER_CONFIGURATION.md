@@ -1,0 +1,56 @@
+# AI Provider Configuration
+
+Phase 02 works fully **without** any paid provider (Mock for testing, Manual for real ChatGPT/Gemini use).
+OpenAI and Gemini API execution are optional.
+
+> **Status (2026-12-01):** no real provider has been configured or verified. Live AI integration is
+> **pending**. The OpenAI/Gemini adapters are implemented with the official SDKs and unit-tested with
+> simulated SDK clients only (no network, no cost).
+
+## 1. API keys (server-side only)
+
+Put keys in `.env.local` on the machine/host that runs the app (never in `NEXT_PUBLIC_` variables):
+
+| Variable | Provider | Required |
+|---|---|---|
+| `OPENAI_API_KEY` | OpenAI (official `openai` SDK, Responses API + Structured Outputs) | only to use OpenAI |
+| `GEMINI_API_KEY` | Google Gemini (official `@google/genai` SDK) | only to use Gemini |
+
+Keys are read only in `src/modules/creative/providers/registry.ts` on the server. The UI receives only
+"ready / not ready" status text. Never paste keys into chat, Git, or screenshots. Rotate a key if exposed.
+
+## 2. Model and price (Cài đặt → Nhà cung cấp AI)
+
+Nothing is hardcoded. For each provider enter:
+
+- **Tên model**: copy the exact model identifier from the provider's current documentation
+  (it must support structured JSON output; image input is used when available).
+- **Giá input / output**: VND per 1,000,000 tokens, converted by you from the provider's current price list.
+
+Missing model → provider "not ready". Missing price → paid requests are refused because the cost cannot be estimated.
+
+Other settings: max output tokens per request (default 12,000; used for the worst-case estimate) and timeout
+(default 120 s).
+
+## 3. Cost control
+
+- Before a paid run the server estimates cost (≈ characters/3 tokens + 1,500 tokens per image + max output tokens)
+  and the founder must tick a confirmation box.
+- `reserve_ai_usage` (SQL, atomic, advisory lock) then:
+  rejects a reused request key (double-click), rejects an identical pending request (< 10 min),
+  and **blocks** the request if month-to-date spend + estimate exceeds `monthlyAiBudgetVnd` (shared with Phase 03).
+  Blocked attempts are logged as `BLOCKED`.
+- After the call, actual cost = provider-reported tokens × configured price (`costStatus = ACTUAL`).
+- Failed calls are logged `FAILED` with an error code; at most one SDK retry for transient errors; no loops.
+- Month = calendar month in Asia/Ho_Chi_Minh. Usage is visible in Cài đặt and on Tổng quan.
+
+## 4. Manual provider (no API key)
+
+Step 3/4 → "Thủ công": copy the full instruction (+ JSON Schema), run it in ChatGPT or Gemini, attach the listed
+reference images yourself, paste the JSON answer back. It is validated exactly like an API result.
+
+## 5. First live test (recommended)
+
+1. Set one provider (key + model + prices) and a small budget (e.g. 50,000 VND).
+2. Create a test project, run concepts once, check the usage row (tokens, actual cost) in Cài đặt.
+3. Compare the actual cost with the estimate; adjust prices or max output tokens if needed.

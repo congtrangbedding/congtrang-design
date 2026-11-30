@@ -4,9 +4,10 @@ Internal application for HOMIES to develop a small number of distinctive,
 commercially attractive **Master Artworks** for home-textile products, guided by
 the founder's expert knowledge and finished by human approval.
 
-> **Status:** Phase 01 (Foundation & HOMIES Knowledge) complete on the Supabase architecture;
-> live connection to the founder's hosted project pending (needs credentials).
-> Next: Phase 02 (AI Creative Director). Not started. See `docs/PHASE_STATUS.md`.
+> **Status:** Phase 01 + Phase 02 (AI Creative Director) implemented and verified on a **local** Supabase stack.
+> The founder's Supabase project (SUPPER-APP) is reachable but its migrations are **not applied yet**
+> (see docs/SUPABASE_DEPLOYMENT.md). Live OpenAI/Gemini use is **pending** configuration.
+> Next: Phase 03. Not started. See `docs/PHASE_STATUS.md`.
 
 ## Modules
 
@@ -14,7 +15,7 @@ the founder's expert knowledge and finished by human approval.
 |---|--------|-----------|--------|
 | — | Dashboard | Tổng quan | ✅ Phase 01 |
 | 01 | HOMIES Knowledge | Bộ nhớ HOMIES | ✅ Phase 01 |
-| 02 | AI Creative Director | Phát triển ý tưởng | Not implemented (Phase 02) |
+| 02 | AI Creative Director | Phát triển ý tưởng | ✅ Phase 02 (Mock + Manual verified; OpenAI/Gemini pending) |
 | 03 | Premium Artwork Studio | Artwork Studio | Not implemented (Phases 03–04) |
 | 04 | Master Artwork Library | Kho Artwork | Not implemented (Phase 05) |
 | — | Settings | Cài đặt | ✅ Basic (Phase 01) |
@@ -57,6 +58,20 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e
 Tests run only against the local stack (they refuse non-localhost URLs) and never call paid APIs.
 First E2E run on a new machine: `pnpm exec playwright install chromium`.
 
+## Environment variables
+
+| Variable | Used by | Required |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | app | yes |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | app | yes |
+| `SUPABASE_SECRET_KEY` | admin scripts only (never the app) | optional |
+| `OPENAI_API_KEY` | server-side AI provider | optional |
+| `GEMINI_API_KEY` | server-side AI provider | optional |
+| `MAX_UPLOAD_MB` | upload limit (1–30) | optional |
+| `LEGACY_DATABASE_URL`, `LEGACY_STORAGE_DIR` | `pnpm legacy:migrate` | optional |
+
+AI model names and prices are configured in the app (Cài đặt), not in env.
+
 ## Security notes
 
 - Login required for every page; **no public registration**. Access is limited to accounts in
@@ -72,6 +87,9 @@ First E2E run on a new machine: `pnpm exec playwright install chromium`.
 
 - [CLAUDE.md](CLAUDE.md): working rules for AI and engineers
 - [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md): founder setup steps
+- [docs/SUPABASE_DEPLOYMENT.md](docs/SUPABASE_DEPLOYMENT.md): SUPPER-APP status and migration steps
+- [docs/AI_CREATIVE_DIRECTOR.md](docs/AI_CREATIVE_DIRECTOR.md): Phase 02 workflow
+- [docs/AI_PROVIDER_CONFIGURATION.md](docs/AI_PROVIDER_CONFIGURATION.md): API keys, models, prices, budget
 - [docs/PROJECT_SCOPE.md](docs/PROJECT_SCOPE.md)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - [docs/UI_STANDARD.md](docs/UI_STANDARD.md)

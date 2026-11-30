@@ -11,7 +11,9 @@ export function useActionForm(action: (state: ActionState, formData: FormData) =
   const [state, formAction, pending] = useActionState(action, initialActionState);
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const formData = new FormData(e.currentTarget);
+    // Include the clicked submit button's name/value (e.g. mode=auto).
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
+    const formData = new FormData(e.currentTarget, submitter);
     startTransition(() => formAction(formData));
   };
   return { state, pending, onSubmit, fieldErrors: state.fieldErrors ?? {} };

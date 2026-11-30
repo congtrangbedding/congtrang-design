@@ -9,6 +9,7 @@ type Health = {
   database: boolean;
   productLines: number;
   rlsEnabled: boolean;
+  phase02?: boolean;
   buckets: { id: string; public: boolean }[];
 };
 
@@ -34,6 +35,7 @@ export async function GET() {
     checks.database = { ok: h.database === true };
     checks.productLines = { ok: h.productLines === 6, detail: `${h.productLines}/6` };
     checks.rls = { ok: h.rlsEnabled === true };
+    checks.phase02 = { ok: h.phase02 === true };
     const ids = ["homies-previews", "homies-references"];
     const buckets = h.buckets ?? [];
     checks.storage = {

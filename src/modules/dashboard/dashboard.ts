@@ -18,10 +18,11 @@ export const FREE_STORAGE_QUOTA_BYTES = 1024 * 1024 * 1024;
 
 /** Real counts only. Nothing here is estimated or simulated. */
 export async function getDashboardData(client: HomiesClient) {
-  const [lines, stats, settings] = await Promise.all([
+  const [lines, stats, settings, usage] = await Promise.all([
     client.from("ProductLine").select("*, references:ReferenceArtwork(count)").order("sortOrder"),
     client.rpc("knowledge_stats"),
     getSettings(client),
+    client.rpc("ai_usage_month"),
   ]);
   const productLines = assertOk(lines).map(({ references, ...line }) => ({
     ...line,
@@ -31,7 +32,8 @@ export async function getDashboardData(client: HomiesClient) {
     productLines,
     ...(assertOk(stats) as unknown as KnowledgeStats),
     settings,
-    // Phase 01 has no AI integration: no AI operation has been recorded.
-    recordedAiUsageVnd: 0,
+    // Real ledger: actual cost where reported, otherwise the reserved estimate of a running request.
+    recordedAiUsageVnd: Number((usage.data as { spentVnd?: number } | null)?.spentVnd ?? 0),
+    aiRequestsThisMonth: usage.data as { succeeded: number; failed: number; blocked: number } | null,
   };
 }

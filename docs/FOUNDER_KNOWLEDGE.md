@@ -119,3 +119,17 @@ Proposed expert-informed weights, **not empirically trained**.
 
 Rubrics are versioned and configurable per product line. Other product lines start
 without a rubric until the founder defines one (no invented weights).
+
+## 7. How founder knowledge is used by the AI Creative Director (Phase 02)
+
+- HM-EXP-0001 / HM-GOLDEN-SEASONAL-001 is retrieved for **SEASONAL** projects (and projects in the same
+  collection) only. It is not a universal standard for other product lines.
+- While the original image is AWAITING_UPLOAD, the context marks it "image unavailable" and the AI is
+  instructed not to describe its visual details. No substitute image is created.
+- The founder comment is passed verbatim. Subjective feedback is never presented as proven sales performance
+  or legal exclusivity (sales and legal validation remain PENDING).
+- The Seasonal Commercial Rubric v0.1 is stored (`EvaluationRubric`, status PROPOSED) and used only for
+  SEASONAL projects.
+- **AI rule extraction** (Bộ nhớ HOMIES → Đề xuất quy tắc bằng AI) only creates `PROPOSED` rules with title,
+  confidence, uncertainty, reasoning and verbatim supporting quotes. One-artwork evidence is capped at MEDIUM
+  confidence and limited to that artwork's product line. The founder approves each rule explicitly.
