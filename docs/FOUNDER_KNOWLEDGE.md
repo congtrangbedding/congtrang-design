@@ -1,0 +1,113 @@
+# Founder Knowledge — HOMIES
+
+The founder's judgement is HOMIES' core design asset. This document defines how it
+is captured, protected and reused.
+
+## 1. Independent assessments
+
+Each artwork may carry several **independent** assessments. None overwrites another.
+
+| Assessment | Source | Notes |
+|---|---|---|
+| AI creative score | AI evaluator | Stored as produced; immutable |
+| AI visual commercial score | AI evaluator | Stored as produced; immutable |
+| Founder creative score | Founder | 0–100 |
+| Founder commercial score | Founder | 0–100 |
+| Founder confidence | Founder | `LOW` / `MEDIUM` / `HIGH` / `VERY_HIGH` |
+| Founder comments | Founder | Free text, Vietnamese, stored verbatim |
+| Technical QC | QC gates | `PENDING` / `PASSED` / `FAILED` |
+| Actual sales validation | Manual entry, when available | `PENDING` until real data |
+
+Rules:
+- **Never overwrite an AI evaluation with the founder evaluation.** Disagreement
+  between them is valuable data and must stay visible.
+- Never fabricate an AI score. If an AI evaluation has not run, it shows as absent.
+
+## 2. Expert rules lifecycle
+
+1. Founder feedback (scores + comments) is analysed to **extract proposed rules**,
+   e.g. "SEASONAL: colours must create a strong first impression".
+2. New rules are stored as `PROPOSED`, linked to the source evaluation(s).
+3. Founder reviews: `CONFIRMED` (becomes business knowledge) or `REJECTED`.
+4. Only `CONFIRMED` rules are injected into briefs and prompts as rules.
+
+## 3. Retrieval (V1)
+
+Relevant images and rules are retrieved by product line, tags, style and reference
+metadata (collection, Golden Reference status, founder scores). No vector search or
+fine-tuning in V1.0.
+
+## 4. Golden References
+
+A Golden Reference is a founder-endorsed exemplar for a product line, with code
+format `HM-GOLDEN-<PRODUCT_LINE>-<NNN>`. Golden References are used in Module 02
+(brief) and in the quality loop (comparison). The image must be the user's original
+file; it is **never** generated or substituted.
+
+## 5. Initial founder evaluation: HM-EXP-0001
+
+| Field | Value |
+|---|---|
+| Evaluation ID | HM-EXP-0001 |
+| Artwork | Dê mang lộc về |
+| Product line | SEASONAL |
+| Collection | Tết Đinh Mùi 2027 |
+| AI creative score | 94 |
+| AI commercial score | 90 |
+| AI overall score | 92 |
+| Founder creative score | 100 |
+| Founder commercial score | 100 |
+| Founder confidence | VERY_HIGH |
+| Golden Reference | HM-GOLDEN-SEASONAL-001 |
+| Sales validation | PENDING |
+| Legal exclusivity verification | PENDING |
+| Technical print validation | PENDING |
+| Reference image | **Awaiting user upload.** Do not fabricate. |
+
+Founder comment (verbatim):
+
+> "màu sắc bắt mắt dễ tạo ấn tượng cho khách hàng ngay cái nhìn đầu tiên, mẫu mã độc
+> quyền không dễ bị sao chép, đúng xu hướng mùa vụ sắp tới."
+
+Positive signals:
+- Strong first impression
+- Eye-catching colors
+- Beautiful composition
+- Vietnamese market fit
+- Artistic typography
+- Adorable character
+- Commercial message
+- Seasonal relevance
+- Perceived design differentiation
+- Expert intuition
+
+Candidate proposed rules derived from this evaluation (to be seeded as `PROPOSED`,
+**not** confirmed):
+1. SEASONAL: Colours must be eye-catching enough to win attention at first glance.
+2. SEASONAL: The design should feel exclusive and hard to copy (perceived differentiation).
+3. SEASONAL: The theme must match the upcoming seasonal trend (e.g. the zodiac year for Tết).
+4. SEASONAL: An adorable central character with emotional appeal strengthens commercial pull.
+5. SEASONAL: Artistic Vietnamese typography carrying a commercial/blessing message adds value.
+
+Note: the AI scores above (94/90/92) are historical values supplied by the founder
+for this evaluation; they are stored as recorded, not re-generated.
+
+## 6. Seasonal Commercial Rubric v0.1
+
+Proposed expert-informed weights, **not empirically trained**.
+
+| Criterion | Weight |
+|---|---|
+| First impression | 20 |
+| Design differentiation | 15 |
+| Eye-catching colors | 15 |
+| Market timing and seasonality | 15 |
+| Composition | 10 |
+| Vietnamese market fit | 10 |
+| Artistic typography | 5 |
+| Character and emotion | 5 |
+| Commercial message | 5 |
+| **Total** | **100** |
+
+Rubrics are versioned and configurable per product line. Other product lines start
+without a rubric until the founder defines one (no invented weights).

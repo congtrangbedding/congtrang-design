@@ -1,0 +1,120 @@
+# Project Scope — HOMIES AI Design Studio V1.0 (Lean Premium)
+
+## 1. Business context
+
+HOMIES is a Vietnamese ecommerce trading and brand-development business for home
+textiles. It does **not** manufacture; it works with independent external
+manufacturers. The founder has extensive experience judging which rug designs sell.
+
+The goal is **not** mass artwork generation. The goal is a small number of
+exceptional, distinctive, commercially attractive **Master Artworks**, created with
+AI assistance and the founder's preserved expert knowledge.
+
+## 2. Core principles
+
+Quality First · Founder Intelligence · Commercial Relevance · Vietnamese Market First ·
+Human Final Approval · Provider Independence · Cost Control · Zero Defect Target ·
+Preserve Approved Artwork · Keep Software Simple.
+
+## 3. Targets
+
+| Target | Value |
+|---|---|
+| Approved Master Artworks | 10–20 / month |
+| Founder quality score | 95–100 / 100 |
+| Additional AI budget | 1,000,000–2,000,000 VND / month (default 2,000,000) |
+| Technical defects in approved artwork | Zero known |
+
+These are **acceptance targets**, not guaranteed AI outcomes.
+
+## 4. Product lines
+
+Primary (exactly one per artwork): `FAMILY`, `KIDS`, `LIVING_SET`, `SEASONAL`,
+`GIFT`, `SIGNATURE`. Secondary tags and overlapping categories are allowed.
+
+## 5. Modules (in scope)
+
+### Module 01: HOMIES Knowledge (Bộ nhớ HOMIES)
+- Reference artwork library (original files preserved)
+- Positive and negative examples
+- Founder aesthetic and commercial evaluations, expert comments
+- Expert rules: `PROPOSED` → `CONFIRMED` / `REJECTED`
+- Golden References, style references
+- Collection DNA as reference metadata
+
+### Module 02: AI Creative Director (Phát triển ý tưởng)
+- Inputs: product line, theme, exact Vietnamese text, product type, creative requirements
+- Retrieval of relevant knowledge (metadata-based)
+- Concept development → Master Design Brief → image-generation prompt
+
+### Module 03: Premium Artwork Studio (Artwork Studio)
+- Providers: Manual, OpenAI Image, Gemini Image
+- Modes: `MANUAL`, `SINGLE`, `PREMIUM`
+- Candidate comparison, independent AI evaluation, founder evaluation
+- Quality control, targeted refinement, version history
+- Budget limits, human approval
+
+### Module 04: Master Artwork Library (Kho Artwork)
+- Immutable approved artwork storage with original-file preservation
+- Product-line filters, search, version management
+- Export and handover manifest for **Combo Image Factory**
+
+### Supporting screens
+- **Tổng quan** (dashboard): six product lines, expert evaluation count, Golden
+  Reference count, approved artwork count, monthly AI budget, actual recorded usage.
+  No fabricated business metrics.
+- **Cài đặt** (settings): budget, provider pricing, limits, rubric versions,
+  supplier print specifications, provider configuration status.
+
+## 6. Brand and artwork rules
+
+- Brand: **HOMIES**
+- Default aspect ratio **3:2**; reference size **60 × 40 cm**
+- Flat artwork, no mockup, no watermark
+- Correct Vietnamese diacritics; exact text match
+- Small "HOMIES" text at bottom right
+- No added brand slogan or decorative symbols
+- Independent text layers for personalised artwork where appropriate; preserve
+  artistic typography where possible
+- Supplier print specifications are configurable
+- Never claim "print-ready" without the configured validation
+
+## 7. Materials
+
+`BALI` = felt / nỉ · `CUU` = plush / lông · `SILICON` = rubber / cao su.
+Material-specific commercial images belong to **Combo Image Factory** (out of scope).
+This app only hands over approved artwork plus a manifest.
+
+## 8. AI budget control
+
+- Configurable monthly VND budget (default 2,000,000 VND)
+- Track per operation: provider, model, operation type, estimated cost before
+  execution, recorded actual usage where available, cost status
+  (`ESTIMATED` / `ACTUAL`), artwork project ID, generation attempt, month
+- Configurable provider pricing; never hardcode assumed API prices
+- Default limit: **12 image operations per artwork project** (generation + refinement)
+- Budget and retry limits enforced **on the server**
+- No uncontrolled automatic generation loops
+
+## 9. Explicitly out of scope for V1.0
+
+- Redis, BullMQ, background job infrastructure
+- pgvector, vector search, embeddings retrieval
+- Fine-tuning or custom model training, GPU infrastructure
+- Microservices
+- Enterprise administration modules (multi-tenant, RBAC consoles, audit dashboards)
+  unless explicitly approved
+- Material-specific commercial / lifestyle images (Combo Image Factory)
+- Public internet deployment of the development app
+- Sales-data integration beyond manual entry of sales validation
+
+## 10. Open items requiring user input
+
+| Item | Needed by |
+|---|---|
+| Approved HOMIES Lean Premium UI prototype (file / screenshots / link): **not in repo** | Phase 01 UI |
+| Original reference image for HM-EXP-0001 "Dê mang lộc về" | Phase 01 seed attach (user upload) |
+| Supplier print specifications (DPI, colour profile, bleed, file format) | Phase 04 |
+| Provider pricing values (OpenAI, Gemini) | Phase 03 |
+| API keys (optional; Manual provider works without) | Phase 03 |
+| Access-control approach before any shared deployment | Phase 05 |
