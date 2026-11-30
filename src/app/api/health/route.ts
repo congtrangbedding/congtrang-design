@@ -1,24 +1,48 @@
+import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
-import { getStorage } from "@/lib/storage";
+import type { Database } from "@/lib/supabase/database.types";
+import { readSupabasePublicEnv } from "@/lib/supabase/env";
 
 export const dynamic = "force-dynamic";
 
-/** Basic health check: database connectivity, seeded product lines, storage writability. */
-export async function GET() {
-  const checks: Record<string, { ok: boolean; detail?: string }> = {};
+type Health = {
+  database: boolean;
+  productLines: number;
+  rlsEnabled: boolean;
+  buckets: { id: string; public: boolean }[];
+};
 
+/**
+ * Public health check (no login): database reachable, six product lines, RLS on,
+ * both storage buckets present and private. Returns booleans/counts only, never content or keys.
+ */
+export async function GET() {
+  const env = readSupabasePublicEnv();
+  if (!env) {
+    return NextResponse.json(
+      { status: "not_configured", checks: { config: { ok: false, detail: "Thiếu biến môi trường Supabase" } } },
+      { status: 503 },
+    );
+  }
+
+  const checks: Record<string, { ok: boolean; detail?: string }> = { config: { ok: true } };
   try {
-    const db = getDb();
-    await db.$queryRaw`SELECT 1`;
-    const productLines = await db.productLine.count();
-    checks.database = { ok: true };
-    checks.productLines = { ok: productLines === 6, detail: `${productLines}/6` };
+    const supabase = createClient<Database>(env.url, env.publishableKey, { auth: { persistSession: false } });
+    const { data, error } = await supabase.rpc("app_health");
+    if (error) throw new Error(error.message);
+    const h = data as unknown as Health;
+    checks.database = { ok: h.database === true };
+    checks.productLines = { ok: h.productLines === 6, detail: `${h.productLines}/6` };
+    checks.rls = { ok: h.rlsEnabled === true };
+    const ids = ["homies-previews", "homies-references"];
+    const buckets = h.buckets ?? [];
+    checks.storage = {
+      ok: ids.every((id) => buckets.some((b) => b.id === id && b.public === false)),
+      detail: buckets.map((b) => `${b.id}:${b.public ? "PUBLIC" : "private"}`).join(", ") || "không có bucket",
+    };
   } catch (e) {
     checks.database = { ok: false, detail: e instanceof Error ? e.message.split("\n")[0] : "unknown" };
   }
-
-  checks.storage = { ok: await getStorage().healthCheck() };
 
   const ok = Object.values(checks).every((c) => c.ok);
   return NextResponse.json({ status: ok ? "ok" : "degraded", checks, time: new Date().toISOString() }, { status: ok ? 200 : 503 });

@@ -1,0 +1,108 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import pg from "pg";
+import type { Database } from "@/lib/supabase/database.types";
+import type { HomiesClient } from "@/lib/supabase/types";
+
+/**
+ * Test infrastructure for the LOCAL Supabase stack only (pnpm supabase:start).
+ * Every helper refuses to run against a non-local URL, so hosted data can never be touched.
+ */
+export const TEST_USERS = {
+  founder: { email: "founder@homies.test", password: "Homies-Test-Founder-2026" },
+  outsider: { email: "outsider@homies.test", password: "Homies-Test-Outsider-2026" },
+} as const;
+
+const SEED_SQL = path.resolve(import.meta.dirname, "../../supabase/migrations/20261130120300_phase01_seed.sql");
+const BUCKET_IDS = ["homies-references", "homies-previews"];
+
+export function localEnv() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
+  const secret = process.env.SUPABASE_SECRET_KEY ?? "";
+  const dbUrl = process.env.SUPABASE_LOCAL_DB_URL ?? "";
+  if (!url || !publishable || !secret || !dbUrl) {
+    throw new Error("Local Supabase env missing. Run `pnpm supabase:start` (writes .env.supabase-local).");
+  }
+  for (const u of [url, dbUrl]) {
+    const host = new URL(u).hostname;
+    if (host !== "127.0.0.1" && host !== "localhost") throw new Error(`Refusing to run tests against non-local host ${host}.`);
+  }
+  return { url, publishable, secret, dbUrl };
+}
+
+export function adminClient(): HomiesClient {
+  const { url, secret } = localEnv();
+  return createClient<Database>(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+export function anonClient(): HomiesClient {
+  const { url, publishable } = localEnv();
+  return createClient<Database>(url, publishable, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+export async function signedInClient(user: { email: string; password: string }): Promise<HomiesClient> {
+  const client = anonClient();
+  const { error } = await client.auth.signInWithPassword(user);
+  if (error) throw new Error(`Test sign-in failed for ${user.email}: ${error.message}`);
+  return client;
+}
+
+async function withPg<T>(fn: (c: pg.Client) => Promise<T>): Promise<T> {
+  const c = new pg.Client({ connectionString: localEnv().dbUrl });
+  await c.connect();
+  try {
+    return await fn(c);
+  } finally {
+    await c.end();
+  }
+}
+
+/** Creates the founder (member) and outsider (authenticated, not a member) test accounts. */
+export async function ensureTestUsers(): Promise<void> {
+  const admin = adminClient();
+  const { data } = await admin.auth.admin.listUsers({ perPage: 200 });
+  for (const u of Object.values(TEST_USERS)) {
+    if (!data.users.some((x) => x.email === u.email)) {
+      const { error } = await admin.auth.admin.createUser({ email: u.email, password: u.password, email_confirm: true });
+      if (error) throw new Error(error.message);
+    }
+  }
+  await withPg((c) =>
+    c.query(
+      `INSERT INTO "AppMember" ("userId", "role") SELECT id, 'FOUNDER' FROM auth.users WHERE email = $1 ON CONFLICT DO NOTHING`,
+      [TEST_USERS.founder.email],
+    ),
+  );
+}
+
+/** Wipes HOMIES data + stored images in the LOCAL stack, then re-applies the seed migration. */
+export async function resetLocalData(): Promise<void> {
+  const admin = adminClient();
+  const names = await withPg(async (c) => {
+    const r = await c.query<{ bucket_id: string; name: string }>(
+      "SELECT bucket_id, name FROM storage.objects WHERE bucket_id = ANY($1)",
+      [BUCKET_IDS],
+    );
+    return r.rows;
+  });
+  for (const bucket of BUCKET_IDS) {
+    const paths = names.filter((n) => n.bucket_id === bucket).map((n) => n.name);
+    for (let i = 0; i < paths.length; i += 100) await admin.storage.from(bucket).remove(paths.slice(i, i + 100));
+  }
+  await withPg(async (c) => {
+    await c.query(
+      'TRUNCATE "_RuleSourceEvaluations", "_ExpertRuleToProductLine", "ExpertRule", "ExpertEvaluation", "ReferenceArtwork", "ProductLine", "ApplicationSetting" CASCADE',
+    );
+    await c.query(readFileSync(SEED_SQL, "utf8"));
+  });
+}
+
+export async function runSeedSqlAgain(): Promise<void> {
+  await withPg((c) => c.query(readFileSync(SEED_SQL, "utf8")));
+}
+
+export async function rawQuery<T extends pg.QueryResultRow>(sql: string, params: unknown[] = []): Promise<T[]> {
+  return withPg(async (c) => (await c.query<T>(sql, params)).rows);
+}

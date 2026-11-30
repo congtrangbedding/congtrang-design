@@ -1,26 +1,22 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
-import { afterAll, beforeAll, beforeEach } from "vitest";
-import { getDb } from "@/lib/db";
-import { LocalPrivateStorage } from "@/lib/storage/local";
-import { resetAndSeed } from "./test-db";
+import { beforeAll, beforeEach } from "vitest";
+import type { HomiesClient } from "@/lib/supabase/types";
+import { TEST_USERS, ensureTestUsers, resetLocalData, signedInClient } from "./supabase-test";
 
-/** Registers hooks: fresh seeded test DB per test, and an isolated temp storage root. */
+/**
+ * Registers hooks: signed-in founder (member) and outsider (non-member) clients,
+ * and a freshly seeded local Supabase dataset before each test.
+ */
 export function setupIntegrationEnv() {
-  const ctx = { db: getDb(), storage: undefined as unknown as LocalPrivateStorage, root: "" };
+  const ctx = { founder: undefined as unknown as HomiesClient, outsider: undefined as unknown as HomiesClient };
 
   beforeAll(async () => {
-    ctx.root = await mkdtemp(path.join(os.tmpdir(), "homies-it-"));
-    ctx.storage = new LocalPrivateStorage(ctx.root);
+    await ensureTestUsers();
+    ctx.founder = await signedInClient(TEST_USERS.founder);
+    ctx.outsider = await signedInClient(TEST_USERS.outsider);
   });
 
   beforeEach(async () => {
-    await resetAndSeed(ctx.db);
-  });
-
-  afterAll(async () => {
-    await rm(ctx.root, { recursive: true, force: true }).catch(() => undefined);
+    await resetLocalData();
   });
 
   return ctx;

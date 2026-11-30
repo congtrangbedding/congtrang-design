@@ -10,5 +10,5 @@ export default defineConfig([
       "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", destructuredArrayIgnorePattern: "^_" }],
     },
   },
-  globalIgnores([".next/**", "node_modules/**", "src/generated/**", "storage/**", "playwright-report/**", "test-results/**", "next-env.d.ts"]),
+  globalIgnores([".next/**", "node_modules/**", "legacy/**", "src/lib/supabase/database.types.ts", "supabase/**", "storage/**", "playwright-report/**", "test-results/**", "next-env.d.ts"]),
 ]);

@@ -2,41 +2,56 @@
 
 ## 1. Shape
 
-A single Next.js App Router application (modular monolith) with one PostgreSQL
-database and local private file storage. No queues, no caches, no separate services.
-Long-running AI calls are executed in request handlers / server actions with
-explicit user triggers, timeouts and server-side limits.
+A single Next.js App Router application (modular monolith) backed by **Supabase**
+(managed PostgreSQL, Auth, Storage, RLS). No queues, no caches, no separate services,
+nothing that depends on the founder's computer. Long-running AI calls (later phases) run
+in server actions with explicit user triggers, timeouts and server-side limits.
 
 ```
 Browser (Vietnamese UI, desktop-first)
-   │
+   │  session cookie (Supabase Auth)
 Next.js App Router
-   ├── app/(studio)/…           pages for the six nav items
-   ├── server actions / route handlers (Zod-validated)
+   ├── src/proxy.ts           refresh session; signed-out → /dang-nhap
+   ├── app/dang-nhap          login (no public sign-up)
+   ├── app/(studio)/…         six nav items; layout calls requireMember()
+   ├── server actions         Zod-validate → service(userClient, input)
    │
-   ├── src/modules/
-   │     knowledge/             Module 01
-   │     creative-director/     Module 02
-   │     studio/                Module 03 (generation, evaluation, refinement)
-   │     quality/               five-layer QC + approval gate
-   │     library/               Module 04 (approved, export, manifest)
-   │     budget/                estimates, ledger, limits
+   ├── src/modules/           knowledge · settings · dashboard (Phase 01)
+   │                          creative-director · studio · quality · library · budget (later)
+   ├── src/providers/         ImageProvider / TextProvider (Phase 02+)
+   ├── src/lib/storage/       SupabaseStorage (private buckets, signed URLs)
+   └── src/lib/supabase/      user-scoped client (publishable key + session)
    │
-   ├── src/providers/
-   │     image/   ImageProvider: manual | openai | gemini | mock
-   │     text/    TextProvider (brief, prompt, AI evaluation): openai | gemini | mock
-   │
-   ├── src/storage/  StorageAdapter: local-private (V1) → object storage (later)
-   └── src/lib/      prisma client, env (Zod), sharp image utils, errors
-   │
-PostgreSQL (Prisma)          storage/ (git-ignored, private)
+Supabase
+   ├── Postgres: tables + RLS (AppMember allowlist) + triggers + SECURITY INVOKER functions
+   ├── Auth: email/password, sign-up disabled, users created by an admin
+   └── Storage: homies-references (originals), homies-previews (WebP) — both private
 ```
+
+### 1.1 Decision: Supabase SDK instead of Prisma (2026-11-30)
+
+Phase 01 was first built with Prisma on a local Docker PostgreSQL. When Supabase was
+approved, the data layer was moved to the Supabase SDK. Reasons:
+
+- **RLS must actually protect the app's own queries.** Prisma connects with the database
+  owner's password, which bypasses RLS, so security would rest only on application code.
+  With the SDK, every query runs as the signed-in user, and the database refuses anything
+  RLS does not allow (defence in depth: proxy → `requireMember()` → RLS).
+- **No database password in the app.** The runtime needs only the URL + publishable key.
+- **Serverless-friendly.** HTTPS API, no connection pooling to manage.
+
+What was preserved: the exact table/column/enum names (migration 0 is the original Prisma SQL,
+byte-for-byte, so local data maps 1:1), all UI components and pages, Zod schemas, image
+validation, storage-key safety, the score CHECK constraints, and the behaviour covered by the
+original tests (ported, plus new security tests). Transactions that Prisma ran in TypeScript
+(code generation, rule versioning, Golden codes) are now PL/pgSQL functions, so each
+operation is still atomic.
 
 ## 2. Five-phase Lean Premium architecture (confirmed)
 
 | Phase | Name | Delivers | Modules |
 |---|---|---|---|
-| 01 | Foundation & HOMIES Knowledge | App shell, six-item nav, DB schema core, storage adapter, upload validation, reference library, evaluations, expert rules, Golden References, rubric versions, dashboard (real counts only), seed HM-EXP-0001 | 01, Dashboard, Settings (base) |
+| 01 | Foundation & HOMIES Knowledge | App shell, six-item nav, Supabase schema + RLS + Auth + private Storage, upload validation, reference library, evaluations, expert rules, Golden References, dashboard (real counts only), seed HM-EXP-0001 | 01, Dashboard, Settings (base) |
 | 02 | AI Creative Director | Metadata retrieval, concept development, Master Design Brief, image prompt, TextProvider (mock + real), input control (QC L1) | 02 |
 | 03 | Premium Artwork Engine | ImageProvider (manual/openai/gemini/mock), modes MANUAL/SINGLE/PREMIUM, candidates, versions, budget ledger + server limits, generation control (QC L2) | 03 |
 | 04 | Quality Control & Approval | AI cross-check (L3), smart refinement loop (L4), final quality gate (L5), founder evaluation on candidates, approval workflow | 03 + quality |
@@ -69,17 +84,26 @@ is stored (never fabricated).
 ### StorageAdapter
 ```ts
 interface StorageAdapter {
-  put(key: StorageKey, data: Buffer, meta): Promise<StoredFile>; // write-once
-  get(key: StorageKey): Promise<Buffer>;
-  exists(key: StorageKey): Promise<boolean>;
+  put(key, data, contentType?): Promise<void>;   // write-once
+  get(key): Promise<Buffer>;
+  exists(key): Promise<boolean>;
+  removeUncommitted(key): Promise<void>;          // rollback of a failed upload only
+  healthCheck(): Promise<boolean>;
+}
+interface SignedUrlStorage extends StorageAdapter {
+  signedUrls(keys, expiresInSeconds, { download? }): Promise<Record<string, string>>;
 }
 ```
-- Keys are server-generated (`<kind>/<yyyy>/<mm>/<cuid>.<ext>`); user filenames are
-  never used as paths (prevents path traversal). Resolved paths are checked to stay
-  inside the storage root.
-- Write-once: no overwrite API. Originals stored byte-for-byte with SHA-256 checksum.
-- Files are served only through an app route that checks access; `storage/` is not
-  under `public/`.
+- `SupabaseStorage` (runtime): buckets `homies-references` (originals, PNG/JPEG/WebP ≤ 30 MB)
+  and `homies-previews` (WebP only, ≤ 5 MB), both **private**. Reads use short-lived signed URLs
+  (30 min previews, 5 min original downloads). Moving to another object store later only needs
+  a new adapter.
+- Keys are server-generated (`references/<yyyy>/<mm>/<uuid>.<ext>`, previews
+  `…/<uuid>-thumb.webp`, `…/<uuid>-preview.webp`); user filenames are never used as paths.
+- Write-once: uploads use `upsert: false` and the bucket has **no UPDATE policy**. DELETE is
+  allowed only for objects no database row references, so a stored original can never be removed
+  or replaced by the app.
+- Previews: Sharp, auto-rotated, 640 px (q76) and 1600 px (q82) WebP. Originals untouched.
 
 ### Budget guard (server)
 Before any paid operation, in one DB transaction:
@@ -112,7 +136,7 @@ Before any paid operation, in one DB transaction:
 | `MasterArtwork` | immutable approved version reference, code, export metadata | 05 |
 | `HandoverManifest` | Combo Image Factory export record | 05 |
 
-### 4.1 As built in Phase 01
+### 4.1 As built in Phase 01 (Supabase)
 
 Phase 01 intentionally uses only five models: `ProductLine`, `ReferenceArtwork`,
 `ExpertEvaluation`, `ExpertRule`, `ApplicationSetting`. The image file fields live on
@@ -129,6 +153,10 @@ Phase 01 intentionally uses only five models: `ProductLine`, `ReferenceArtwork`,
 - **Validation statuses** (sales, legal exclusivity, technical print) are `ValidationStatus`
   columns on `ReferenceArtwork`, all `PENDING` by default.
 - **Settings** are key/JSON rows validated by Zod on read and write.
+- **Supabase additions:** UUID text id defaults, `timestamptz`, `updatedAt` trigger,
+  `previewKey` / `thumbKey` / `previewSizeBytes` columns, unique `sha256`, and the `AppMember` table.
+- Code generation (HM-EXP-NNNN, HM-RULE-NNNN, HM-GOLDEN-<LINE>-NNN) uses transaction-scoped
+  advisory locks in private-schema functions.
 - Later phases add the remaining entities from the table above.
 
 ## 5. Knowledge retrieval (V1)
@@ -140,30 +168,39 @@ Golden Reference boost + founder score. Only `CONFIRMED` rules feed prompts as r
 
 ## 6. Security
 
-- Env-based secrets validated by Zod at boot; `.env` git-ignored; `.env.example` committed.
-- Uploads: allowlist PNG / JPEG / WebP (magic-byte check via Sharp metadata, not
-  extension), configurable max size (default 30 MB), max pixel dimensions.
-- Path-traversal safe storage keys; private file serving route.
-- Approved versions immutable at DB level (no update path) and storage level (write-once).
-- Basic access control (single shared password or simple auth) required before any
-  shared deployment (Phase 05). Dev server bound to localhost.
-- Backup: `pg_dump` + copy of `storage/`; documented in Phase 05.
+- **Auth:** Supabase email/password. Public sign-up disabled (dashboard setting + `enable_signup=false`
+  locally). Accounts are created by an admin. No sign-up UI exists.
+- **Authorisation:** `AppMember` allowlist. `public.is_app_member()` (SECURITY DEFINER, stable)
+  is used by every RLS policy. Authenticated non-members see nothing.
+- **RLS:** enabled on all 8 public tables; `anon` has no table privileges; no DELETE privilege
+  for app users anywhere. App users may insert only `FOUNDER` evaluations.
+- **History protection (triggers, apply to every role):** evaluations append-only; rule versions
+  immutable (only `isCurrent true→false`); uploaded-original fields frozen; uploaded references undeletable.
+- **Defence in depth:** `src/proxy.ts` (redirect) → `requireMember()` in every page/action → RLS.
+- **Keys:** the app uses only the publishable key. The secret key is read only by `scripts/`.
+  `pnpm supabase:check` refuses a secret key placed in a `NEXT_PUBLIC_` variable.
+- **Uploads:** content-validated with Sharp (format, dimensions, full decode), size-capped, SHA-256
+  duplicate check; bucket MIME allowlists and size limits enforce the same server-side.
+- **Search:** a parameterised SQL function (no user input in PostgREST filter strings).
+- **Health endpoint:** public, returns booleans/counts only.
+- **Backups:** Supabase Free has no automatic backups → manual dumps (docs/SUPABASE_SETUP.md).
 
 ## 7. Testing
 
-- Vitest: domain logic (budget guard, limits, rubric weights, QC rules, Vietnamese
-  text comparison with Unicode NFC normalisation, storage key safety).
-- Playwright: critical flows per phase, against mock providers only.
-- No test ever calls a paid API.
+- Vitest unit: validation, image checks, storage keys.
+- Vitest integration: against the **local Supabase stack** (Docker), signed in as real test users:
+  seed data, uploads + previews + signed URLs, evaluations, rule versioning, settings, and an
+  RLS/storage security suite (anon, non-member, overwrite/delete attempts, public-URL access, sign-up).
+  A mutation check (temporarily disabling RLS) confirmed the security suite fails when it should.
+- Playwright: production build against the local stack, including login/logout and non-member refusal.
+- Tests refuse non-localhost Supabase URLs. No test ever calls a paid API.
 
 ## 8. Environment note (inspected 2026-11-30)
 
-Repository was empty. Node.js 26 and pnpm 10 available. PostgreSQL is **not**
-installed locally; Docker Desktop is available, so Phase 01 provides a
-`docker-compose.yml` with a single `postgres:16-alpine` service for local development
-(this is just the database, not a microservice). Port **5433** is used because 5432 is
-already taken by another Docker/WSL service on this machine.
-
-Pinned versions (Phase 01): Next.js 16.4, React 19.3, Prisma 7.10.1 (stable; `latest`
-resolved to an 8.0 release candidate, which was not used), TypeScript 6.0.3 (TS 7.0 was
-avoided for Next.js type-check compatibility), Zod 4, Tailwind 4, Vitest 5, Playwright 1.65.
+- Node.js 26, pnpm 10, Docker Desktop. Supabase CLI 3.4 is a dev dependency.
+- Local Supabase stack project id `homies-design-studio` on ports 54320–54329 (another
+  project's stack on this machine uses 5532x; untouched). Realtime, edge functions and
+  analytics are disabled locally (not used).
+- Legacy Docker PostgreSQL `homies-db` (port 5433) is kept, unchanged, for data migration only.
+- Pinned versions: Next.js 16.4, React 19.3, @supabase/supabase-js 2.119, @supabase/ssr 0.12,
+  TypeScript 6.0.3, Zod 4, Tailwind 4, Vitest 5, Playwright 1.65.

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
-import { Sidebar } from "@/components/sidebar";
 import "./globals.css";
 
 const beVietnam = Be_Vietnam_Pro({
@@ -19,12 +18,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="vi" className={beVietnam.variable}>
-      <body className="min-h-screen md:flex">
-        <Sidebar />
-        <main className="min-w-0 flex-1 md:ml-64">
-          <div className="mx-auto max-w-7xl px-5 py-8 md:px-10">{children}</div>
-        </main>
-      </body>
+      <body className="min-h-screen">{children}</body>
     </html>
   );
 }

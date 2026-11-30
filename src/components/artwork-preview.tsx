@@ -1,9 +1,12 @@
 import { ImageOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Artwork preview at its true aspect ratio, served from the private image route. */
+/**
+ * Artwork preview at its true aspect ratio. `src` is a short-lived signed URL for a
+ * WebP preview from the private "homies-previews" bucket (never the original file).
+ */
 export function ArtworkPreview({
-  id,
+  src,
   title,
   imageStatus,
   width,
@@ -11,7 +14,7 @@ export function ArtworkPreview({
   className,
   size = "card",
 }: {
-  id: string;
+  src: string | undefined;
   title: string;
   imageStatus: "AWAITING_UPLOAD" | "UPLOADED";
   width: number | null;
@@ -19,7 +22,7 @@ export function ArtworkPreview({
   className?: string;
   size?: "card" | "large";
 }) {
-  if (imageStatus !== "UPLOADED" || !width || !height) {
+  if (imageStatus !== "UPLOADED" || !width || !height || !src) {
     return (
       <div
         className={cn(
@@ -28,20 +31,21 @@ export function ArtworkPreview({
         )}
       >
         <ImageOff className="size-6" aria-hidden />
-        <span className="text-xs">Chờ tải ảnh gốc</span>
+        <span className="text-xs">{imageStatus === "UPLOADED" ? "Không tải được bản xem trước" : "Chờ tải ảnh gốc"}</span>
       </div>
     );
   }
   return (
     <div className={cn("overflow-hidden rounded-lg bg-muted", size === "card" && "aspect-[3/2]", className)}>
-      {/* Private route, dynamic content: next/image optimisation is intentionally not used. */}
+      {/* Signed private URL: next/image optimisation is intentionally not used. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={`/api/images/${id}?variant=${size === "large" ? "large" : "preview"}`}
+        src={src}
         alt={title}
         width={width}
         height={height}
         loading="lazy"
+        referrerPolicy="no-referrer"
         className={cn("h-full w-full", size === "card" ? "object-contain" : "h-auto")}
       />
     </div>

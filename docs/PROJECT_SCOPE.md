@@ -117,4 +117,5 @@ This app only hands over approved artwork plus a manifest.
 | Supplier print specifications (DPI, colour profile, bleed, file format) | Phase 04 |
 | Provider pricing values (OpenAI, Gemini) | Phase 03 |
 | API keys (optional; Manual provider works without) | Phase 03 |
-| Access-control approach before any shared deployment | Phase 05 |
+| ~~Access-control approach~~ → Supabase Auth + RLS (approved, implemented in Phase 01) | done |
+| Founder's Supabase project credentials (URL + publishable key) | live connection |

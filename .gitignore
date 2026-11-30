@@ -30,6 +30,8 @@ Thumbs.db
 !.vscode/extensions.json
 .claude/settings.local.json
 
-# generated prisma client
+# legacy / test artefacts
 src/generated/
 /.e2e-storage/
+# Playwright login sessions (local test accounts)
+/playwright/.auth/

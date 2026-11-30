@@ -11,8 +11,8 @@ export function formatVnd(value: number): string {
 }
 
 const dt = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
-export function formatDateTime(d: Date): string {
-  return dt.format(d);
+export function formatDateTime(d: Date | string): string {
+  return dt.format(typeof d === "string" ? new Date(d) : d);
 }
 
 export function formatBytes(n: number): string {

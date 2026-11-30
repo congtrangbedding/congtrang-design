@@ -1,16 +1,10 @@
-import "dotenv/config";
-import { rm } from "node:fs/promises";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../../src/generated/prisma/client";
-import { getTestDatabaseUrl, prepareTestDatabase, resetAndSeed } from "../helpers/test-db";
+import { config } from "dotenv";
+import { ensureTestUsers, localEnv, resetLocalData } from "../helpers/supabase-test";
 
+/** Resets the LOCAL Supabase data and ensures the test accounts exist. */
 export default async function globalSetup() {
-  await prepareTestDatabase();
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: getTestDatabaseUrl() }) });
-  try {
-    await resetAndSeed(db);
-  } finally {
-    await db.$disconnect();
-  }
-  await rm(".e2e-storage", { recursive: true, force: true });
+  config({ path: ".env.supabase-local", override: true, quiet: true });
+  localEnv();
+  await ensureTestUsers();
+  await resetLocalData();
 }

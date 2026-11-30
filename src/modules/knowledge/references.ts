@@ -1,11 +1,11 @@
-import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getMaxUploadBytes } from "@/lib/config";
-import { ImageValidationError, validateImage } from "@/lib/image-validation";
+import { generatePreviews, previewKeysFor } from "@/lib/image-previews";
+import { ImageValidationError, validateImage, type ValidatedImage } from "@/lib/image-validation";
 import { extForFormat, newImageKey } from "@/lib/storage/keys";
-import type { StorageAdapter } from "@/lib/storage/types";
-import { nextGoldenCode } from "./codes";
+import { previewStorage, referenceStorage } from "@/lib/storage/supabase";
+import type { HomiesClient, Tables } from "@/lib/supabase/types";
 import type { Classification, ProductLineCode } from "./constants";
-import { DomainError } from "./errors";
+import { DomainError, assertOk, toDomainError } from "./errors";
 import { fieldErrors, referenceMetadataSchema, type ReferenceMetadataInput } from "./schemas";
 
 export type ReferenceFilter = {
@@ -17,42 +17,75 @@ export type ReferenceFilter = {
 
 export type UploadedFile = { data: Buffer; filename: string };
 
-export async function listReferences(db: PrismaClient, filter: ReferenceFilter = {}) {
-  const q = filter.q?.trim();
-  const where: Prisma.ReferenceArtworkWhereInput = {
-    ...(filter.productLine ? { productLine: { code: filter.productLine } } : {}),
-    ...(filter.classification ? { classification: filter.classification } : {}),
-    ...(filter.imageStatus ? { imageStatus: filter.imageStatus } : {}),
-    ...(q
-      ? {
-          OR: [
-            { title: { contains: q, mode: "insensitive" } },
-            { style: { contains: q, mode: "insensitive" } },
-            { collection: { contains: q, mode: "insensitive" } },
-            { goldenCode: { contains: q, mode: "insensitive" } },
-            { tags: { has: q.toLowerCase() } },
-          ],
-        }
-      : {}),
-  };
-  return db.referenceArtwork.findMany({
-    where,
-    include: { productLine: true, _count: { select: { evaluations: true } } },
-    orderBy: [{ classification: "asc" }, { createdAt: "desc" }],
-  });
+export type ReferenceListItem = Tables<"ReferenceArtwork"> & {
+  productLine: Tables<"ProductLine">;
+  evaluationCount: number;
+};
+
+/** Signed URLs are short-lived; pages are rendered per request. */
+const SIGNED_URL_TTL_SECONDS = 60 * 30;
+
+export async function listReferences(client: HomiesClient, filter: ReferenceFilter = {}): Promise<ReferenceListItem[]> {
+  const rows = assertOk(
+    await client
+      .rpc("search_references", {
+        p_q: filter.q?.trim() || undefined,
+        p_product_line: filter.productLine,
+        p_classification: filter.classification,
+        p_image_status: filter.imageStatus,
+      })
+      .select("*, productLine:ProductLine(*), evaluations:ExpertEvaluation(count)"),
+  );
+  return rows.map(({ evaluations, productLine, ...r }) => ({
+    ...r,
+    productLine: productLine as Tables<"ProductLine">,
+    evaluationCount: (evaluations as { count: number }[] | null)?.[0]?.count ?? 0,
+  }));
 }
 
-export async function getReference(db: PrismaClient, id: string) {
-  return db.referenceArtwork.findUnique({
-    where: { id },
-    include: {
-      productLine: true,
-      evaluations: {
-        orderBy: { createdAt: "desc" },
-        include: { rules: { where: { isCurrent: true }, select: { ruleCode: true, status: true } } },
-      },
-    },
+export async function getReference(client: HomiesClient, id: string) {
+  const { data, error } = await client
+    .from("ReferenceArtwork")
+    .select(
+      "*, productLine:ProductLine(*), evaluations:ExpertEvaluation(*, rules:ExpertRule(ruleCode, status, isCurrent))",
+    )
+    .eq("id", id)
+    .order("createdAt", { referencedTable: "evaluations", ascending: false })
+    .maybeSingle();
+  if (error) throw toDomainError(error);
+  if (!data) return null;
+  return {
+    ...data,
+    evaluations: data.evaluations.map((e) => ({ ...e, rules: e.rules.filter((r) => r.isCurrent) })),
+  };
+}
+
+/** Signed URLs for card thumbnails / detail previews, keyed by reference id. */
+export async function imageUrlsFor(
+  client: HomiesClient,
+  refs: Pick<Tables<"ReferenceArtwork">, "id" | "thumbKey" | "previewKey">[],
+  variant: "thumb" | "preview",
+): Promise<Record<string, string>> {
+  const keyed = refs
+    .map((r) => ({ id: r.id, key: variant === "thumb" ? r.thumbKey : r.previewKey }))
+    .filter((x): x is { id: string; key: string } => Boolean(x.key));
+  const urls = await previewStorage(client).signedUrls(
+    keyed.map((x) => x.key),
+    SIGNED_URL_TTL_SECONDS,
+  );
+  return Object.fromEntries(keyed.filter((x) => urls[x.key]).map((x) => [x.id, urls[x.key]!]));
+}
+
+/** Short-lived download link for the untouched original file. */
+export async function originalDownloadUrl(
+  client: HomiesClient,
+  ref: Pick<Tables<"ReferenceArtwork">, "storageKey" | "originalFilename">,
+): Promise<string | null> {
+  if (!ref.storageKey) return null;
+  const urls = await referenceStorage(client).signedUrls([ref.storageKey], 60 * 5, {
+    download: ref.originalFilename ?? "",
   });
+  return urls[ref.storageKey] ?? null;
 }
 
 function parseMetadata(input: ReferenceMetadataInput) {
@@ -61,18 +94,23 @@ function parseMetadata(input: ReferenceMetadataInput) {
   return parsed.data;
 }
 
-async function validateUpload(db: PrismaClient, file: UploadedFile) {
+async function validateUpload(client: HomiesClient, file: UploadedFile): Promise<ValidatedImage> {
+  let image: ValidatedImage;
   try {
-    const image = await validateImage(file.data, getMaxUploadBytes());
-    const duplicate = await db.referenceArtwork.findFirst({ where: { sha256: image.sha256 }, select: { id: true, title: true } });
-    if (duplicate) {
-      throw new DomainError(`Ảnh này đã có trong thư viện: "${duplicate.title}".`, { file: "Ảnh trùng lặp." });
-    }
-    return image;
+    image = await validateImage(file.data, getMaxUploadBytes());
   } catch (e) {
     if (e instanceof ImageValidationError) throw new DomainError(e.message, { file: e.message });
     throw e;
   }
+  const { data: duplicate } = await client
+    .from("ReferenceArtwork")
+    .select("id, title")
+    .eq("sha256", image.sha256)
+    .maybeSingle();
+  if (duplicate) {
+    throw new DomainError(`Ảnh này đã có trong thư viện: "${duplicate.title}".`, { file: "Ảnh trùng lặp." });
+  }
+  return image;
 }
 
 /** Keeps only a safe display name; never used as a storage path. */
@@ -81,117 +119,124 @@ function sanitizeFilename(name: string): string {
   return base.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 200) || "image";
 }
 
+type StoredImage = {
+  storageKey: string;
+  previewKey: string;
+  thumbKey: string;
+  originalFilename: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  fileSizeBytes: number;
+  sha256: string;
+  previewSizeBytes: number;
+};
+
+/**
+ * Uploads the original byte-for-byte plus two WebP previews. Write-once: keys are new UUIDs
+ * and uploads refuse to overwrite. Returns a rollback for use if the database write fails.
+ */
+async function storeImage(client: HomiesClient, file: UploadedFile, image: ValidatedImage) {
+  const storageKey = newImageKey("references", extForFormat(image.format));
+  const { thumbKey, previewKey } = previewKeysFor(storageKey);
+  const previews = await generatePreviews(file.data);
+  const originals = referenceStorage(client);
+  const derived = previewStorage(client);
+  const written: { store: typeof originals; key: string }[] = [];
+  const rollback = async () => {
+    for (const w of written) await w.store.removeUncommitted(w.key).catch(() => undefined);
+  };
+  try {
+    await originals.put(storageKey, file.data, image.mimeType);
+    written.push({ store: originals, key: storageKey });
+    await derived.put(thumbKey, previews.thumb, "image/webp");
+    written.push({ store: derived, key: thumbKey });
+    await derived.put(previewKey, previews.preview, "image/webp");
+    written.push({ store: derived, key: previewKey });
+  } catch (e) {
+    await rollback();
+    throw new DomainError(e instanceof Error ? e.message : "Không lưu được ảnh.");
+  }
+  const stored: StoredImage = {
+    storageKey,
+    previewKey,
+    thumbKey,
+    originalFilename: sanitizeFilename(file.filename),
+    mimeType: image.mimeType,
+    width: image.width,
+    height: image.height,
+    fileSizeBytes: image.sizeBytes,
+    sha256: image.sha256,
+    previewSizeBytes: previews.thumb.length + previews.preview.length,
+  };
+  return { stored, rollback };
+}
+
 /**
  * Creates a reference artwork. The original image is optional: without a file the
  * record is AWAITING_UPLOAD (no placeholder image is ever generated).
  */
-export async function createReference(
-  db: PrismaClient,
-  storage: StorageAdapter,
-  input: ReferenceMetadataInput,
-  file?: UploadedFile,
-) {
+export async function createReference(client: HomiesClient, input: ReferenceMetadataInput, file?: UploadedFile) {
   const meta = parseMetadata(input);
-  const image = file ? await validateUpload(db, file) : undefined;
-  const storageKey = image ? newImageKey("references", extForFormat(image.format)) : undefined;
+  const image = file ? await validateUpload(client, file) : undefined;
+  const saved = file && image ? await storeImage(client, file, image) : undefined;
 
-  if (image && storageKey && file) await storage.put(storageKey, file.data);
-
-  try {
-    return await db.$transaction(async (tx) => {
-      const productLine = await tx.productLine.findUniqueOrThrow({ where: { code: meta.productLineCode } });
-      const goldenCode =
-        meta.classification === "GOLDEN_REFERENCE" ? await nextGoldenCode(tx, meta.productLineCode) : undefined;
-      return tx.referenceArtwork.create({
-        data: {
-          title: meta.title,
-          productLineId: productLine.id,
-          classification: meta.classification,
-          goldenCode,
-          style: meta.style,
-          tags: meta.tags,
-          collection: meta.collection,
-          notes: meta.notes,
-          ...(image && storageKey && file
-            ? {
-                imageStatus: "UPLOADED" as const,
-                storageKey,
-                originalFilename: sanitizeFilename(file.filename),
-                mimeType: image.mimeType,
-                width: image.width,
-                height: image.height,
-                fileSizeBytes: image.sizeBytes,
-                sha256: image.sha256,
-                uploadedAt: new Date(),
-              }
-            : {}),
-        },
-      });
-    });
-  } catch (e) {
-    if (storageKey) await storage.removeUncommitted(storageKey).catch(() => undefined);
-    throw e;
+  const result = await client
+    .rpc("create_reference", {
+      p_title: meta.title,
+      p_product_line_code: meta.productLineCode,
+      p_classification: meta.classification,
+      p_style: meta.style,
+      p_tags: meta.tags,
+      p_collection: meta.collection,
+      p_notes: meta.notes,
+      p_image: saved?.stored,
+    })
+    .single();
+  if (result.error) {
+    await saved?.rollback();
+    throw toDomainError(result.error);
   }
+  return result.data;
 }
 
 /** Attaches the original image to a reference that is AWAITING_UPLOAD. Originals are write-once. */
-export async function uploadOriginalImage(db: PrismaClient, storage: StorageAdapter, id: string, file: UploadedFile) {
-  const existing = await db.referenceArtwork.findUnique({ where: { id }, select: { imageStatus: true } });
+export async function uploadOriginalImage(client: HomiesClient, id: string, file: UploadedFile) {
+  const { data: existing, error } = await client.from("ReferenceArtwork").select("imageStatus").eq("id", id).maybeSingle();
+  if (error) throw toDomainError(error);
   if (!existing) throw new DomainError("Không tìm thấy tham chiếu.");
   if (existing.imageStatus !== "AWAITING_UPLOAD") {
     throw new DomainError("Tham chiếu đã có ảnh gốc. Ảnh gốc được bảo toàn và không thể thay thế.");
   }
-
-  const image = await validateUpload(db, file);
-  const storageKey = newImageKey("references", extForFormat(image.format));
-  await storage.put(storageKey, file.data);
-
-  try {
-    const result = await db.referenceArtwork.updateMany({
-      where: { id, imageStatus: "AWAITING_UPLOAD" },
-      data: {
-        imageStatus: "UPLOADED",
-        storageKey,
-        originalFilename: sanitizeFilename(file.filename),
-        mimeType: image.mimeType,
-        width: image.width,
-        height: image.height,
-        fileSizeBytes: image.sizeBytes,
-        sha256: image.sha256,
-        uploadedAt: new Date(),
-      },
-    });
-    if (result.count !== 1) throw new DomainError("Tham chiếu đã có ảnh gốc (vừa được tải lên).");
-  } catch (e) {
-    await storage.removeUncommitted(storageKey).catch(() => undefined);
-    throw e;
+  const image = await validateUpload(client, file);
+  const saved = await storeImage(client, file, image);
+  const result = await client.rpc("attach_original_image", { p_id: id, p_image: saved.stored }).single();
+  if (result.error) {
+    await saved.rollback();
+    throw toDomainError(result.error);
   }
+  return result.data;
 }
 
 /** Updates descriptive metadata only. Image fields and evaluations are never touched. */
-export async function updateReferenceMetadata(db: PrismaClient, id: string, input: ReferenceMetadataInput) {
+export async function updateReferenceMetadata(client: HomiesClient, id: string, input: ReferenceMetadataInput) {
   const meta = parseMetadata(input);
-  return db.$transaction(async (tx) => {
-    const current = await tx.referenceArtwork.findUnique({ where: { id }, select: { goldenCode: true } });
-    if (!current) throw new DomainError("Không tìm thấy tham chiếu.");
-    const productLine = await tx.productLine.findUniqueOrThrow({ where: { code: meta.productLineCode } });
-    // A Golden Reference code is assigned once and then kept stable, even if reclassified.
-    const goldenCode =
-      meta.classification === "GOLDEN_REFERENCE" && !current.goldenCode
-        ? await nextGoldenCode(tx, meta.productLineCode)
-        : undefined;
-    return tx.referenceArtwork.update({
-      where: { id },
-      data: {
-        title: meta.title,
-        productLineId: productLine.id,
-        classification: meta.classification,
-        style: meta.style ?? null,
-        tags: meta.tags,
-        collection: meta.collection ?? null,
-        notes: meta.notes ?? null,
-        ...(goldenCode ? { goldenCode } : {}),
-      },
-    });
-  });
+  return assertOk(
+    await client
+      .rpc("update_reference_metadata", {
+        p_id: id,
+        p_title: meta.title,
+        p_product_line_code: meta.productLineCode,
+        p_classification: meta.classification,
+        p_style: meta.style,
+        p_tags: meta.tags,
+        p_collection: meta.collection,
+        p_notes: meta.notes,
+      })
+      .single(),
+  );
+}
+
+export async function listProductLines(client: HomiesClient) {
+  return assertOk(await client.from("ProductLine").select("*").order("sortOrder"));
 }

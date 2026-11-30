@@ -1,31 +1,35 @@
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { HomiesClient } from "@/lib/supabase/types";
+import { assertOk } from "@/modules/knowledge/errors";
 import { getSettings } from "@/modules/settings/settings";
 
-/** Real counts only. Nothing here is estimated or simulated. */
-export async function getDashboardData(db: PrismaClient) {
-  const [productLines, founderEvaluations, goldenReferences, references, confirmedRules, proposedRules, awaitingUpload, settings] =
-    await Promise.all([
-      db.productLine.findMany({
-        orderBy: { sortOrder: "asc" },
-        include: { _count: { select: { references: true } } },
-      }),
-      db.expertEvaluation.count({ where: { evaluatorType: "FOUNDER" } }),
-      db.referenceArtwork.count({ where: { classification: "GOLDEN_REFERENCE" } }),
-      db.referenceArtwork.count(),
-      db.expertRule.count({ where: { isCurrent: true, status: "CONFIRMED" } }),
-      db.expertRule.count({ where: { isCurrent: true, status: "PROPOSED" } }),
-      db.referenceArtwork.count({ where: { imageStatus: "AWAITING_UPLOAD" } }),
-      getSettings(db),
-    ]);
+type KnowledgeStats = {
+  founderEvaluations: number;
+  goldenReferences: number;
+  references: number;
+  awaitingUpload: number;
+  confirmedRules: number;
+  proposedRules: number;
+  originalBytes: number;
+  previewBytes: number;
+};
 
+/** Supabase Free storage quota (bytes). Used only to show remaining headroom. */
+export const FREE_STORAGE_QUOTA_BYTES = 1024 * 1024 * 1024;
+
+/** Real counts only. Nothing here is estimated or simulated. */
+export async function getDashboardData(client: HomiesClient) {
+  const [lines, stats, settings] = await Promise.all([
+    client.from("ProductLine").select("*, references:ReferenceArtwork(count)").order("sortOrder"),
+    client.rpc("knowledge_stats"),
+    getSettings(client),
+  ]);
+  const productLines = assertOk(lines).map(({ references, ...line }) => ({
+    ...line,
+    referenceCount: (references as { count: number }[] | null)?.[0]?.count ?? 0,
+  }));
   return {
     productLines,
-    founderEvaluations,
-    goldenReferences,
-    references,
-    confirmedRules,
-    proposedRules,
-    awaitingUpload,
+    ...(assertOk(stats) as unknown as KnowledgeStats),
     settings,
     // Phase 01 has no AI integration: no AI operation has been recorded.
     recordedAiUsageVnd: 0,

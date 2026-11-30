@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Images, LayoutDashboard, Lightbulb, Palette, Settings } from "lucide-react";
+import { BookOpen, Images, LayoutDashboard, Lightbulb, LogOut, Palette, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,7 @@ export const NAV_ITEMS = [
   { href: "/cai-dat", label: "Cài đặt", icon: Settings, phase: 1 },
 ] as const;
 
-export function Sidebar() {
+export function Sidebar({ email, signOut }: { email: string | null; signOut: () => Promise<void> }) {
   const pathname = usePathname();
   return (
     <aside className="flex w-full shrink-0 flex-col bg-sidebar text-sidebar-foreground md:fixed md:inset-y-0 md:left-0 md:w-64">
@@ -48,10 +48,20 @@ export function Sidebar() {
           );
         })}
       </nav>
-      <div className="mt-auto hidden px-6 py-5 text-xs text-sidebar-muted md:block">
-        Phiên bản 1.0 · Giai đoạn 01
-        <br />
-        Chỉ chạy nội bộ (localhost)
+      <div className="mt-auto flex flex-col gap-3 px-6 py-5 text-xs text-sidebar-muted">
+        {email ? (
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate" title={email} data-testid="signed-in-email">
+              {email}
+            </span>
+            <form action={signOut}>
+              <button type="submit" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 py-1 hover:bg-sidebar-accent hover:text-white">
+                <LogOut className="size-3.5" aria-hidden /> Đăng xuất
+              </button>
+            </form>
+          </div>
+        ) : null}
+        <span className="hidden md:block">Phiên bản 1.0 · Giai đoạn 01</span>
       </div>
     </aside>
   );

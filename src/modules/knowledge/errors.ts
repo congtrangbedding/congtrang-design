@@ -15,3 +15,31 @@ export type ActionState = {
 };
 
 export const initialActionState: ActionState = { ok: false };
+
+type PgError = { code?: string; message: string };
+
+/**
+ * Maps a Supabase/PostgREST error to a safe Vietnamese DomainError.
+ * P0001 messages come from our own SQL functions/triggers and are already user-facing.
+ */
+export function toDomainError(error: PgError): DomainError {
+  switch (error.code) {
+    case "P0001":
+      return new DomainError(error.message);
+    case "23514":
+      return new DomainError("Dữ liệu không hợp lệ (vi phạm ràng buộc, ví dụ điểm ngoài khoảng 0–100).");
+    case "23505":
+      return new DomainError("Dữ liệu bị trùng với bản ghi đã có.");
+    case "42501":
+      return new DomainError("Bạn không có quyền thực hiện thao tác này.");
+    default:
+      return new DomainError(`Không thực hiện được thao tác (${error.code ?? "lỗi"}).`);
+  }
+}
+
+/** Throws a mapped DomainError when a Supabase call failed. */
+export function assertOk<T>(result: { data: T; error: PgError | null }): NonNullable<T> {
+  if (result.error) throw toDomainError(result.error);
+  if (result.data === null || result.data === undefined) throw new DomainError("Không tìm thấy dữ liệu.");
+  return result.data as NonNullable<T>;
+}

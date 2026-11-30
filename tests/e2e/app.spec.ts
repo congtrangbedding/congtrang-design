@@ -15,6 +15,8 @@ test("health check reports database, product lines and storage OK", async ({ req
   const body = await res.json();
   expect(body.status).toBe("ok");
   expect(body.checks.productLines.detail).toBe("6/6");
+  expect(body.checks.rls.ok).toBe(true);
+  expect(body.checks.storage.ok).toBe(true);
 });
 
 test("dashboard renders six product lines and real counts", async ({ page }) => {
@@ -109,9 +111,14 @@ test("invalid file content is rejected", async ({ page }) => {
   await expect(page.getByLabel("Tên tham chiếu")).toHaveValue("Tệp giả");
 });
 
-test("image route rejects unknown ids and bad variants", async ({ request }) => {
-  expect((await request.get("/api/images/does-not-exist")).status()).toBe(404);
-  expect((await request.get("/api/images/x?variant=../../etc")).status()).toBe(400);
+test("previews are served from private storage via short-lived signed URLs", async ({ page }) => {
+  await page.goto("/bo-nho?dong=KIDS");
+  const img = page.getByRole("img", { name: "Mèo con E2E" });
+  await expect(img).toBeVisible();
+  const src = (await img.getAttribute("src")) ?? "";
+  expect(src).toContain("/storage/v1/object/sign/homies-previews/");
+  expect(src).toContain("token=");
+  await expect.poll(() => img.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 });
 
 test("founder creates, edits and approves an expert rule with version history", async ({ page }) => {

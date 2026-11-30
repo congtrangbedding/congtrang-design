@@ -32,16 +32,24 @@ Read before working: `docs/PROJECT_SCOPE.md`, `docs/ARCHITECTURE.md`,
    explicit user action. Automated tests use mock providers only.
 9. **No hardcoded provider prices.** Pricing is configuration.
 10. **Never claim print-ready** without the configured supplier validation.
-11. **Secrets** live in `.env` only (never committed). `.env.example` documents keys.
+11. **Secrets** live in `.env.local` only (never committed). `.env.example` documents keys.
+    The web app uses ONLY `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+    `SUPABASE_SECRET_KEY` is read only by CLI scripts in `scripts/`, never by `src/`. Never print key values.
 12. **Keep it simple.** Not allowed in V1.0: Redis, BullMQ, pgvector, vector search,
-    fine-tuning, microservices, GPU infra, custom model training, enterprise admin
-    modules. Ask before adding any new top-level module or navigation item.
+    fine-tuning, microservices, GPU infra, custom model training, MinIO, local-only
+    infrastructure in production, enterprise admin modules. Ask before adding any new
+    top-level module or navigation item.
+13. **Security lives in the database.** Every table has RLS; only `AppMember` users can
+    read/write. Data access goes through the signed-in user's Supabase client (never a
+    service-role client in the app). Multi-step writes are SQL functions (SECURITY INVOKER).
+    Any new table needs RLS + policies in a new migration, plus a test in `tests/integration/security.test.ts`.
 
 ## Stack
 
-Next.js (App Router) · TypeScript strict · Tailwind CSS · shadcn/ui · PostgreSQL ·
-Prisma · Zod · Sharp · Vitest · Playwright · pnpm · Git.
-Local private image storage behind a `StorageAdapter` interface.
+Next.js 16 (App Router) · TypeScript strict · Tailwind CSS 4 · shadcn/ui-style components ·
+**Supabase** (PostgreSQL 17, Auth, Storage, RLS) via `@supabase/supabase-js` + `@supabase/ssr` ·
+versioned SQL migrations in `supabase/migrations/` · Zod · Sharp · Vitest · Playwright · pnpm · Git.
+Prisma was retired (see `legacy/README.md` and docs/ARCHITECTURE.md §1.1).
 
 ## UI
 
@@ -61,37 +69,48 @@ See `docs/UI_STANDARD.md`.
 ## Commands
 
 ```
-pnpm install        # also runs prisma generate
-pnpm db:up          # PostgreSQL 16 in Docker on 127.0.0.1:5433 (5432 is used by another service on this machine)
-pnpm db:migrate     # prisma migrate dev
-pnpm db:seed        # idempotent; seeds product lines, settings, HM-EXP-0001 (no image)
-pnpm dev            # http://127.0.0.1:3000 — bound to localhost only
+pnpm install
+pnpm dev                  # http://127.0.0.1:3000 against the Supabase project in .env.local
+pnpm supabase:check       # verifies connection, migrations, RLS, private buckets (never prints keys)
+pnpm supabase:add-member <email>   # grant access (needs SUPABASE_SECRET_KEY)
 pnpm lint
 pnpm typecheck
-pnpm test           # Vitest unit + integration (uses the separate homies_test DB)
 pnpm build
-pnpm test:e2e       # Playwright against `next start` on :3100 + homies_test (run `pnpm build` first)
+
+# Local Supabase stack (Docker) for development and tests. Never touches hosted data.
+pnpm supabase:start       # start + write .env.supabase-local
+pnpm supabase:reset       # re-apply all migrations locally (wipes local data)
+pnpm supabase:types       # regenerate src/lib/supabase/database.types.ts after a migration
+pnpm test                 # Vitest unit + integration against the LOCAL stack
+pnpm test:e2e             # Playwright: builds + runs the app against the LOCAL stack on :3100
+pnpm dev:local            # app against the LOCAL stack
+
+pnpm legacy:migrate [--apply]      # copy pre-Supabase local data (dry run by default)
 ```
+
+New schema change = new file in `supabase/migrations/` (never edit an applied migration),
+then `pnpm supabase:reset && pnpm supabase:types`, then tests.
 
 ## Code map (Phase 01)
 
-- `prisma/schema.prisma`, `prisma.config.ts` (Prisma 7: datasource URL lives in the config,
-  client generated to `src/generated/prisma`, git-ignored). Score CHECK constraints and the
-  one-current-rule-version index are hand-written in the init migration SQL.
-- `src/modules/knowledge/*`: domain services (references, evaluations, rules), Zod schemas, constants.
-  Services take plain inputs, so tests call them directly. Server actions in `src/app/**/actions.ts`
-  only parse FormData and call services.
-- `src/modules/settings`, `src/modules/dashboard`, `src/modules/seed`.
-- `src/lib/storage/*`: `StorageAdapter` + `LocalPrivateStorage` (write-once, safe keys).
-- `src/lib/image-validation.ts`: Sharp-based content validation.
-- `src/app/api/images/[id]`: the only way to read stored images. `src/app/api/health`: health check.
-- UI components in `src/components/ui` follow shadcn/ui conventions (cva + tailwind-merge),
-  written by hand (the shadcn CLI was not used).
+- `supabase/migrations/`: 0 schema (identical to the original Prisma SQL) → 1 security
+  (RLS, AppMember, triggers, write functions) → 2 storage (private buckets, policies, health) → 3 seed.
+- `src/lib/supabase/`: `env.ts` (public config), `server.ts` (cookie-bound user client),
+  `types.ts`, generated `database.types.ts`. `src/proxy.ts` refreshes sessions and redirects
+  signed-out users. `src/lib/auth.ts` `requireMember()` is called by every page and server action.
+- `src/modules/knowledge/*`: services take a `HomiesClient` (user-scoped) and plain inputs.
+  Zod validates first; SQL functions enforce again. `toDomainError` maps DB errors to Vietnamese.
+- `src/lib/storage/`: `StorageAdapter`; `SupabaseStorage` (private buckets, upsert:false, signed URLs);
+  `LocalPrivateStorage` (legacy reader only). `src/lib/image-previews.ts`: Sharp WebP previews.
+- `src/app/(studio)/`: all member pages (layout calls `requireMember`). `src/app/dang-nhap`: login.
+  `src/app/api/health`: public health check (booleans/counts only).
+- `scripts/`: admin CLI (check, add-member, legacy migration). Only place that may use the secret key.
+- UI components in `src/components/ui` follow shadcn/ui conventions, written by hand.
 
-## Test database safety
+## Test safety
 
-Tests refuse to run unless `DATABASE_URL_TEST` names a database ending in `_test`. They
-truncate and re-seed it per test. Never point tests at the development database.
+Tests and E2E read `.env.supabase-local` and refuse any non-localhost Supabase URL. They wipe and
+re-seed the LOCAL stack. Test accounts: `founder@homies.test` (member), `outsider@homies.test` (not a member).
 
 ## Domain vocabulary
 

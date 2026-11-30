@@ -7,8 +7,10 @@ ends with lint → typecheck → tests → build → documented limitations → 
 
 Status: ✅ complete (2026-11-30). Delivered as specified by the Phase 01 brief:
 - Next.js App Router + TS strict + Tailwind + shadcn/ui-style components, ESLint, Vitest, Playwright
-- `docker-compose.yml` (PostgreSQL 16 only), Prisma 7 schema + migration with CHECK constraints
-- `.env.example`, idempotent seed, local private `StorageAdapter`, `/api/health`
+- Originally: Docker PostgreSQL + Prisma 7. **Updated 2026-11-30 to Supabase** (approved by the founder):
+  versioned SQL migrations, Supabase Auth (no public sign-up), RLS with an AppMember allowlist,
+  private Storage buckets with Sharp WebP previews, connection checks, safe legacy-data migration
+- `.env.example`, idempotent seed migration, `StorageAdapter` (Supabase private buckets), `/api/health`
 - App shell with exactly six nav items; Phase 02–05 pages labelled "Chưa triển khai"
 - Bộ nhớ HOMIES: reference library (upload, preview, metadata, four classifications,
   search, filters, detail), founder evaluations (append-only history), expert rules
@@ -56,7 +58,8 @@ Deferred from the original Phase 01 outline:
 
 - Immutable Master Artwork records; product-line filters, search, version view
 - Export originals; Combo Image Factory handover manifest (JSON + files)
-- Basic access control before shared deployment
+- ~~Basic access control before shared deployment~~ (delivered early in Phase 01 via Supabase Auth + RLS)
+- Deployment (hosting choice; large-upload path if the host limits request bodies, e.g. Vercel 4.5 MB)
 - Backup/restore procedure (database + storage) documented and tested
 - Release checklist, final documentation, known limitations
 

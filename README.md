@@ -4,7 +4,8 @@ Internal application for HOMIES to develop a small number of distinctive,
 commercially attractive **Master Artworks** for home-textile products, guided by
 the founder's expert knowledge and finished by human approval.
 
-> **Status:** Phase 01 (Foundation & HOMIES Knowledge) complete.
+> **Status:** Phase 01 (Foundation & HOMIES Knowledge) complete on the Supabase architecture;
+> live connection to the founder's hosted project pending (needs credentials).
 > Next: Phase 02 (AI Creative Director). Not started. See `docs/PHASE_STATUS.md`.
 
 ## Modules
@@ -28,46 +29,49 @@ the founder's expert knowledge and finished by human approval.
 ## Stack
 
 Next.js 16 (App Router) · TypeScript 6 (strict) · Tailwind CSS 4 · shadcn/ui-style components ·
-PostgreSQL 16 · Prisma 7 · Zod 4 · Sharp · Vitest · Playwright · pnpm.
+**Supabase** (PostgreSQL, Auth, Storage, RLS) via `@supabase/supabase-js` + `@supabase/ssr` ·
+SQL migrations · Zod 4 · Sharp · Vitest · Playwright · pnpm.
 
-## Local setup
+## Setup
 
-Prerequisites: Node.js ≥ 20.19 (tested on 26), pnpm ≥ 10, Docker Desktop (or a local PostgreSQL 16).
+Connecting to the founder's Supabase project: follow **[docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md)**
+(create project → disable sign-up → apply migrations → create founder account → `.env.local` →
+`pnpm supabase:check`).
 
 ```bash
 pnpm install
-cp .env.example .env        # defaults work with the bundled docker compose
-pnpm db:up                  # PostgreSQL on 127.0.0.1:5433
-pnpm db:migrate             # apply migrations
-pnpm db:seed                # idempotent seed
-pnpm dev                    # http://127.0.0.1:3000
+cp .env.example .env.local   # fill in NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+pnpm supabase:check          # all PASS?
+pnpm dev                     # http://127.0.0.1:3000 → sign in
 ```
 
-Production-mode run: `pnpm build && pnpm start` (also bound to 127.0.0.1:3000).
-Health check: `GET http://127.0.0.1:3000/api/health`.
+Health check: `GET /api/health` (public; booleans and counts only).
 
-### Verification
+### Development and verification (local Supabase in Docker)
 
 ```bash
+pnpm supabase:start          # local stack + .env.supabase-local
 pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e
 ```
 
-Tests use a separate database (`homies_test`, created automatically) and never call paid APIs.
+Tests run only against the local stack (they refuse non-localhost URLs) and never call paid APIs.
 First E2E run on a new machine: `pnpm exec playwright install chromium`.
 
 ## Security notes
 
-- Never commit `.env` or any key. Phase 01 uses no AI keys.
-- Original images are stored under `storage/` (git-ignored, outside `public/`), write-once,
-  and served only through `/api/images/<id>`. File names are server-generated.
-- **No user authentication yet** (planned before any shared deployment). The app binds to
-  127.0.0.1 only. Do not expose it to a network or the internet.
-- Back up both the database (`docker exec homies-db pg_dump -U homies homies > backup.sql`)
-  and the `storage/` directory.
+- Login required for every page; **no public registration**. Access is limited to accounts in
+  the `AppMember` table and enforced by Row-Level Security in the database.
+- Both storage buckets are **private**; images are shown via short-lived signed URLs.
+  Originals can never be overwritten or deleted by the app.
+- The app uses only the publishable key. `SUPABASE_SECRET_KEY` is for admin scripts on the
+  owner's computer. Never commit `.env.local`, never put the secret key in a `NEXT_PUBLIC_` variable.
+- Supabase Free has no automatic backups: see the backup section of docs/SUPABASE_SETUP.md.
+- The pre-Supabase local database (`homies-db`) is kept; `pnpm legacy:migrate` copies its data safely.
 
 ## Documentation
 
 - [CLAUDE.md](CLAUDE.md): working rules for AI and engineers
+- [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md): founder setup steps
 - [docs/PROJECT_SCOPE.md](docs/PROJECT_SCOPE.md)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - [docs/UI_STANDARD.md](docs/UI_STANDARD.md)
