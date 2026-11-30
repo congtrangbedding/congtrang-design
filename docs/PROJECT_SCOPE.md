@@ -38,7 +38,7 @@ Primary (exactly one per artwork): `FAMILY`, `KIDS`, `LIVING_SET`, `SEASONAL`,
 - Reference artwork library (original files preserved)
 - Positive and negative examples
 - Founder aesthetic and commercial evaluations, expert comments
-- Expert rules: `PROPOSED` → `CONFIRMED` / `REJECTED`
+- Expert rules: `PROPOSED` → `CONFIRMED` → `ARCHIVED`, with full version history
 - Golden References, style references
 - Collection DNA as reference metadata
 

@@ -100,7 +100,7 @@ Before any paid operation, in one DB transaction:
 | `ImageFile` | stored file: key, sha256, mime, width, height, bytes, original flag | 01 |
 | `Evaluation` | evaluator type (AI / FOUNDER), scores, confidence, comment, rubric version; **AI and founder rows are separate and immutable** | 01 |
 | `ValidationStatus` | sales / legal exclusivity / technical print: PENDING/PASSED/FAILED | 01 |
-| `ExpertRule` | text, scope (product line, tags), source evaluation, status PROPOSED/CONFIRMED/REJECTED, approvedBy/At | 01 |
+| `ExpertRule` | text, scope (product line, tags), source evaluation, versioned rows; status PROPOSED/CONFIRMED/ARCHIVED | 01 |
 | `Rubric` / `RubricCriterion` | versioned per product line, weights sum to 100 | 01 |
 | `DesignProject` | product line, theme, exact text, product type, requirements, mode, op limit | 02 |
 | `DesignBrief` | Master Design Brief + prompt, versioned, retrieved knowledge refs | 02 |
@@ -111,6 +111,25 @@ Before any paid operation, in one DB transaction:
 | `Approval` | version, approver, decision, timestamp | 04 |
 | `MasterArtwork` | immutable approved version reference, code, export metadata | 05 |
 | `HandoverManifest` | Combo Image Factory export record | 05 |
+
+### 4.1 As built in Phase 01
+
+Phase 01 intentionally uses only five models: `ProductLine`, `ReferenceArtwork`,
+`ExpertEvaluation`, `ExpertRule`, `ApplicationSetting`. The image file fields live on
+`ReferenceArtwork` (no separate `ImageFile` table yet).
+
+- **Evaluations** are append-only rows. `evaluatorType` is `FOUNDER` or `AI_HISTORICAL`,
+  so AI and founder assessments are separate rows and neither overwrites the other.
+  Scores are nullable `Int`; DB CHECK constraints enforce 0–100 and require both scores
+  on `FOUNDER` rows.
+- **Rules** are versioned as rows: `(ruleCode, version)` is unique and a partial unique index
+  allows only one `isCurrent` row per `ruleCode`. Edit, approve, and archive each insert a new
+  version. Statuses: `PROPOSED`, `CONFIRMED`, `ARCHIVED`. Many-to-many links connect rules to
+  `ProductLine` and to source `ExpertEvaluation` rows.
+- **Validation statuses** (sales, legal exclusivity, technical print) are `ValidationStatus`
+  columns on `ReferenceArtwork`, all `PENDING` by default.
+- **Settings** are key/JSON rows validated by Zod on read and write.
+- Later phases add the remaining entities from the table above.
 
 ## 5. Knowledge retrieval (V1)
 
@@ -140,6 +159,11 @@ Golden Reference boost + founder score. Only `CONFIRMED` rules feed prompts as r
 ## 8. Environment note (inspected 2026-11-30)
 
 Repository was empty. Node.js 26 and pnpm 10 available. PostgreSQL is **not**
-installed locally; Docker Desktop is available, so Phase 01 will provide a
-`docker-compose.yml` with a single `postgres:16` service for local development
-(this is just the database, not a microservice).
+installed locally; Docker Desktop is available, so Phase 01 provides a
+`docker-compose.yml` with a single `postgres:16-alpine` service for local development
+(this is just the database, not a microservice). Port **5433** is used because 5432 is
+already taken by another Docker/WSL service on this machine.
+
+Pinned versions (Phase 01): Next.js 16.4, React 19.3, Prisma 7.10.1 (stable; `latest`
+resolved to an 8.0 release candidate, which was not used), TypeScript 6.0.3 (TS 7.0 was
+avoided for Next.js type-check compatibility), Zod 4, Tailwind 4, Vitest 5, Playwright 1.65.

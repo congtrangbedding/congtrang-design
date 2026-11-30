@@ -15,8 +15,8 @@ next-env.d.ts
 !.env.example
 
 # private image storage and backups
-storage/
-backups/
+/storage/
+/backups/
 
 # tests
 coverage/
@@ -29,3 +29,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .claude/settings.local.json
+
+# generated prisma client
+src/generated/
+/.e2e-storage/

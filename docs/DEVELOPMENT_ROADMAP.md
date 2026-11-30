@@ -5,32 +5,29 @@ ends with lint → typecheck → tests → build → documented limitations → 
 
 ## PHASE 01: Foundation & HOMIES Knowledge
 
-Scope:
-- Scaffold Next.js App Router + TS strict + Tailwind + shadcn/ui, pnpm scripts,
-  ESLint, Vitest, Playwright
-- `docker-compose.yml` (PostgreSQL 16 only), Prisma schema + migrations, Zod env config
-- `.env.example`, `.gitignore` covering `.env*` and `storage/`
-- App shell: forest-green sidebar with exactly six nav items, Vietnamese UI,
-  placeholder pages for modules not yet built
-- `StorageAdapter` (local private, write-once, safe keys) + private image route
-- Upload validation (type via magic bytes, size, dimensions) with Sharp
-- Bộ nhớ HOMIES: reference library CRUD (positive/negative, style, tags, collection DNA),
-  founder evaluations, AI evaluations stored separately, Golden References,
-  expert rules (PROPOSED/CONFIRMED/REJECTED with approval), rubric versions
-- Seed: HM-EXP-0001, collection "Tết Đinh Mùi 2027", Golden Reference code
-  HM-GOLDEN-SEASONAL-001, Seasonal Rubric v0.1, proposed rules — **without an image**;
-  user attaches the original image through the UI
-- Tổng quan: real counts only; budget display from settings (usage 0 until Phase 03)
-- Cài đặt (base): monthly budget, operation limit, upload limits
+Status: ✅ complete (2026-11-30). Delivered as specified by the Phase 01 brief:
+- Next.js App Router + TS strict + Tailwind + shadcn/ui-style components, ESLint, Vitest, Playwright
+- `docker-compose.yml` (PostgreSQL 16 only), Prisma 7 schema + migration with CHECK constraints
+- `.env.example`, idempotent seed, local private `StorageAdapter`, `/api/health`
+- App shell with exactly six nav items; Phase 02–05 pages labelled "Chưa triển khai"
+- Bộ nhớ HOMIES: reference library (upload, preview, metadata, four classifications,
+  search, filters, detail), founder evaluations (append-only history), expert rules
+  (create / versioned edit / approve / archive, linked to product lines and evaluations)
+- Seed: six product lines, default settings, HM-EXP-0001 (founder + independent historical AI
+  rows), HM-GOLDEN-SEASONAL-001 as AWAITING_UPLOAD (no image)
+- Tổng quan (real counts only) and Cài đặt (budget, quality target, max image operations)
 
-Exit criteria: lint/typecheck/tests/build pass; upload security tests pass;
-evaluation immutability tests pass; E2E: navigate six items, upload reference,
-record founder evaluation, confirm a proposed rule.
+Deferred from the original Phase 01 outline:
+- **Rubric versions** (incl. Seasonal Rubric v0.1): not in the Phase 01 brief's five models.
+  Moved to Phase 02, where the Creative Director uses them. The rubric stays documented in
+  FOUNDER_KNOWLEDGE.md.
+- **Seeded proposed rules**: not seeded (AI-derived rules are Phase 02 scope).
 
 ## PHASE 02: AI Creative Director
 
 - `TextProvider` interface: mock, OpenAI, Gemini (real only when keys configured)
 - Design project form: product line, theme, exact Vietnamese text, product type, requirements
+- Rubric versions per product line (seed Seasonal Commercial Rubric v0.1)
 - Metadata retrieval of references, Golden References and confirmed rules
 - Concept development → Master Design Brief (versioned) → image prompt (editable)
 - QC Layer 01 (Input Control)

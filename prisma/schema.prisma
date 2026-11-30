@@ -1,0 +1,146 @@
+// HOMIES AI Design Studio — Phase 01 schema.
+// Essential models only: ProductLine, ReferenceArtwork, ExpertEvaluation,
+// ExpertRule, ApplicationSetting.
+// Score range 0–100 is enforced by Zod AND by database CHECK constraints
+// (added in the migration SQL, since Prisma has no native CHECK support).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ReferenceClassification {
+  GOLDEN_REFERENCE
+  POSITIVE_REFERENCE
+  NEGATIVE_REFERENCE
+  GENERAL_REFERENCE
+}
+
+enum ImageStatus {
+  AWAITING_UPLOAD
+  UPLOADED
+}
+
+enum ValidationStatus {
+  PENDING
+  PASSED
+  FAILED
+}
+
+enum EvaluatorType {
+  FOUNDER
+  // Historical AI scores supplied with an existing evaluation (e.g. HM-EXP-0001).
+  // Phase 01 never generates AI evaluations.
+  AI_HISTORICAL
+}
+
+enum Confidence {
+  LOW
+  MEDIUM
+  HIGH
+  VERY_HIGH
+}
+
+enum RuleStatus {
+  PROPOSED
+  CONFIRMED
+  ARCHIVED
+}
+
+model ProductLine {
+  id          String             @id @default(cuid())
+  code        String             @unique // FAMILY, KIDS, LIVING_SET, SEASONAL, GIFT, SIGNATURE
+  nameVi      String
+  description String?
+  sortOrder   Int
+  references  ReferenceArtwork[]
+  rules       ExpertRule[]
+  createdAt   DateTime           @default(now())
+}
+
+model ReferenceArtwork {
+  id             String                  @id @default(cuid())
+  title          String
+  productLineId  String
+  productLine    ProductLine             @relation(fields: [productLineId], references: [id], onDelete: Restrict)
+  classification ReferenceClassification @default(GENERAL_REFERENCE)
+  // Assigned the first time an artwork becomes a Golden Reference; kept stable afterwards.
+  goldenCode     String?                 @unique
+  style          String?
+  tags           String[]
+  collection     String?
+  notes          String?
+
+  // Original image (write-once). Null fields while AWAITING_UPLOAD.
+  imageStatus      ImageStatus @default(AWAITING_UPLOAD)
+  storageKey       String?     @unique
+  originalFilename String?
+  mimeType         String?
+  width            Int?
+  height           Int?
+  fileSizeBytes    Int?
+  sha256           String?
+  uploadedAt       DateTime?
+
+  salesValidation      ValidationStatus @default(PENDING)
+  legalExclusivity     ValidationStatus @default(PENDING)
+  technicalPrintStatus ValidationStatus @default(PENDING)
+
+  evaluations ExpertEvaluation[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@index([productLineId])
+  @@index([classification])
+}
+
+// Append-only: rows are never updated. Re-evaluating creates a new row,
+// so the full history is preserved. AI and founder rows are independent.
+model ExpertEvaluation {
+  id                 String           @id @default(cuid())
+  code               String?          @unique // e.g. HM-EXP-0001 (founder evaluations)
+  referenceArtworkId String
+  referenceArtwork   ReferenceArtwork @relation(fields: [referenceArtworkId], references: [id], onDelete: Restrict)
+  evaluatorType      EvaluatorType
+  aestheticScore     Int? // 0–100; null = not evaluated (never defaulted)
+  commercialScore    Int? // 0–100; null = not evaluated (never defaulted)
+  overallScore       Int? // 0–100; only when supplied by the source
+  confidence         Confidence?
+  positiveSignals    String[]
+  negativeSignals    String[]
+  comment            String? // stored verbatim
+  rules              ExpertRule[]     @relation("RuleSourceEvaluations")
+  createdAt          DateTime         @default(now())
+
+  @@index([referenceArtworkId, createdAt])
+}
+
+// Versioned: every change (edit, approve, archive) inserts a new row with
+// version + 1 and marks the previous row isCurrent = false. Rows are never
+// edited in place except for flipping isCurrent.
+model ExpertRule {
+  id                String             @id @default(cuid())
+  ruleCode          String // stable across versions, e.g. HM-RULE-0001
+  version           Int
+  isCurrent         Boolean            @default(true)
+  statement         String
+  rationale         String?
+  status            RuleStatus         @default(PROPOSED)
+  changeNote        String?
+  productLines      ProductLine[]
+  sourceEvaluations ExpertEvaluation[] @relation("RuleSourceEvaluations")
+  createdAt         DateTime           @default(now())
+
+  @@unique([ruleCode, version])
+  @@index([isCurrent, status])
+}
+
+model ApplicationSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}

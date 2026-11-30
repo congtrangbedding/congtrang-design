@@ -28,8 +28,14 @@ Rules:
 1. Founder feedback (scores + comments) is analysed to **extract proposed rules**,
    e.g. "SEASONAL: colours must create a strong first impression".
 2. New rules are stored as `PROPOSED`, linked to the source evaluation(s).
-3. Founder reviews: `CONFIRMED` (becomes business knowledge) or `REJECTED`.
-4. Only `CONFIRMED` rules are injected into briefs and prompts as rules.
+3. Founder reviews: approve → `CONFIRMED` (becomes business knowledge), or `ARCHIVED`.
+4. Any edit creates a new version and returns the rule to `PROPOSED` (re-approval needed).
+   Every version is kept.
+5. Only `CONFIRMED` rules are injected into briefs and prompts as rules.
+
+Phase 01: the founder creates rules manually. AI extraction (step 1) arrives in Phase 02.
+
+Terminology: Phase 01 stores the founder's "creative score" as **aesthetic score**.
 
 ## 3. Retrieval (V1)
 
@@ -81,8 +87,10 @@ Positive signals:
 - Perceived design differentiation
 - Expert intuition
 
-Candidate proposed rules derived from this evaluation (to be seeded as `PROPOSED`,
-**not** confirmed):
+Candidate rules derived from this evaluation (for reference only). They were written by an
+AI assistant, and AI rule extraction is Phase 02 scope, so **they are NOT seeded** in Phase 01.
+The founder may enter any of them manually in *Bộ nhớ HOMIES → Quy tắc chuyên gia*, where
+they start as `PROPOSED`:
 1. SEASONAL: Colours must be eye-catching enough to win attention at first glance.
 2. SEASONAL: The design should feel exclusive and hard to copy (perceived differentiation).
 3. SEASONAL: The theme must match the upcoming seasonal trend (e.g. the zodiac year for Tết).

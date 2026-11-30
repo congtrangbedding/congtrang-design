@@ -58,25 +58,49 @@ See `docs/UI_STANDARD.md`.
 5. Create a Git checkpoint commit after verification.
 6. Stop and report.
 
-## Commands (available from Phase 01)
+## Commands
 
 ```
-pnpm install
-pnpm dev            # local only — do not expose to the public internet
+pnpm install        # also runs prisma generate
+pnpm db:up          # PostgreSQL 16 in Docker on 127.0.0.1:5433 (5432 is used by another service on this machine)
+pnpm db:migrate     # prisma migrate dev
+pnpm db:seed        # idempotent; seeds product lines, settings, HM-EXP-0001 (no image)
+pnpm dev            # http://127.0.0.1:3000 — bound to localhost only
 pnpm lint
 pnpm typecheck
-pnpm test           # Vitest
-pnpm test:e2e       # Playwright
+pnpm test           # Vitest unit + integration (uses the separate homies_test DB)
 pnpm build
-pnpm db:migrate     # prisma migrate dev
-pnpm db:seed        # seeds HM-EXP-0001 metadata (no fabricated image)
+pnpm test:e2e       # Playwright against `next start` on :3100 + homies_test (run `pnpm build` first)
 ```
+
+## Code map (Phase 01)
+
+- `prisma/schema.prisma`, `prisma.config.ts` (Prisma 7: datasource URL lives in the config,
+  client generated to `src/generated/prisma`, git-ignored). Score CHECK constraints and the
+  one-current-rule-version index are hand-written in the init migration SQL.
+- `src/modules/knowledge/*`: domain services (references, evaluations, rules), Zod schemas, constants.
+  Services take plain inputs, so tests call them directly. Server actions in `src/app/**/actions.ts`
+  only parse FormData and call services.
+- `src/modules/settings`, `src/modules/dashboard`, `src/modules/seed`.
+- `src/lib/storage/*`: `StorageAdapter` + `LocalPrivateStorage` (write-once, safe keys).
+- `src/lib/image-validation.ts`: Sharp-based content validation.
+- `src/app/api/images/[id]`: the only way to read stored images. `src/app/api/health`: health check.
+- UI components in `src/components/ui` follow shadcn/ui conventions (cva + tailwind-merge),
+  written by hand (the shadcn CLI was not used).
+
+## Test database safety
+
+Tests refuse to run unless `DATABASE_URL_TEST` names a database ending in `_test`. They
+truncate and re-seed it per test. Never point tests at the development database.
 
 ## Domain vocabulary
 
 - Product lines: `FAMILY`, `KIDS`, `LIVING_SET`, `SEASONAL`, `GIFT`, `SIGNATURE`.
 - Materials: `BALI` (felt / nỉ), `CUU` (plush / lông), `SILICON` (rubber / cao su).
 - Generation modes: `MANUAL`, `SINGLE`, `PREMIUM`.
-- Expert rule status: `PROPOSED` → `CONFIRMED` | `REJECTED`.
+- Reference classification: `GOLDEN_REFERENCE`, `POSITIVE_REFERENCE`, `NEGATIVE_REFERENCE`, `GENERAL_REFERENCE`.
+- Expert rule status: `PROPOSED` → `CONFIRMED` → `ARCHIVED` (any edit creates a new version and returns to `PROPOSED`).
+- Evaluator type: `FOUNDER`, `AI_HISTORICAL` (Phase 01 never generates AI evaluations).
+- Confidence: `LOW`, `MEDIUM`, `HIGH`, `VERY_HIGH`. "Aesthetic score" = the brief's "creative score".
 - Cost status: `ESTIMATED` | `ACTUAL`.
 - Validation status values: `PENDING` | `PASSED` | `FAILED`.

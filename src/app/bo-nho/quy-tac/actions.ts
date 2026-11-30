@@ -1,0 +1,69 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getDb } from "@/lib/db";
+import type { ProductLineCode } from "@/modules/knowledge/constants";
+import { DomainError, type ActionState } from "@/modules/knowledge/errors";
+import { approveRule, archiveRule, createRule, reviseRule } from "@/modules/knowledge/rules";
+
+function readContent(formData: FormData) {
+  const s = (k: string) => {
+    const v = formData.get(k);
+    return typeof v === "string" ? v : undefined;
+  };
+  return {
+    statement: s("statement") ?? "",
+    rationale: s("rationale"),
+    productLineCodes: formData.getAll("productLineCodes").filter((v): v is string => typeof v === "string") as ProductLineCode[],
+    sourceEvaluationIds: formData.getAll("sourceEvaluationIds").filter((v): v is string => typeof v === "string" && v !== ""),
+    changeNote: s("changeNote") ?? "",
+  };
+}
+
+function toState(e: unknown): ActionState {
+  if (e instanceof DomainError) return { ok: false, message: e.message, fieldErrors: e.fieldErrors };
+  throw e;
+}
+
+export async function createRuleAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  let code: string;
+  try {
+    const { statement, rationale, productLineCodes, sourceEvaluationIds } = readContent(formData);
+    code = (await createRule(getDb(), { statement, rationale, productLineCodes, sourceEvaluationIds })).ruleCode;
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath("/", "layout");
+  redirect(`/bo-nho/quy-tac/${code}`);
+}
+
+export async function reviseRuleAction(ruleCode: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const rule = await reviseRule(getDb(), ruleCode, readContent(formData));
+    revalidatePath("/", "layout");
+    return { ok: true, message: `Đã tạo phiên bản ${rule.version}. Quy tắc cần được phê duyệt lại.` };
+  } catch (e) {
+    return toState(e);
+  }
+}
+
+export async function approveRuleAction(ruleCode: string, _prev: ActionState): Promise<ActionState> {
+  try {
+    await approveRule(getDb(), ruleCode);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Đã phê duyệt quy tắc." };
+}
+
+export async function archiveRuleAction(ruleCode: string, _prev: ActionState): Promise<ActionState> {
+  try {
+    await archiveRule(getDb(), ruleCode);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Đã lưu trữ quy tắc." };
+}
