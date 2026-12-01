@@ -18,8 +18,8 @@ Release candidate (not the final v1.0.0). Lean Premium, six navigation items, Su
 | Gate | Status |
 |---|---|
 | DEVELOPMENT_COMPLETE | ✅ lint, typecheck, Vitest 279, Playwright 21, build |
-| CLOUD_VERIFIED | ⏳ Phase 01–04 verified on SUPPER-APP; Phase 05 migration awaiting founder approval |
-| MANUAL_PRODUCTION_READY | ⏳ needs Phase 05 deployed + UAT section A on production |
+| CLOUD_VERIFIED | ✅ Phases 01–05 migrations, auth, RLS, storage verified on SUPPER-APP (2026-12-01) |
+| MANUAL_PRODUCTION_READY | ⏳ needs UAT section A on production |
 | AI_PRODUCTION_READY | ⏳ no live OpenAI/Gemini call verified; hosting plan for commercial use not confirmed |
 | BUSINESS_VALIDATED | ⏳ needs real founder evaluations (UAT section B) |
 

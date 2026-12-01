@@ -26,7 +26,7 @@ project. The display name is not the database name or project ref; the app only 
 | 20261202090100 | phase03_seed | — | applied 2026-12-01 |
 | 20261203090000 | phase04_quality_control | — | applied 2026-12-01 (see §2b) |
 | 20261203090100 | phase04_seed | — | applied 2026-12-01 |
-| 20261204090000 | phase05_library_release | — | **not applied** (awaiting founder approval, see §2c) |
+| 20261204090000 | phase05_library_release | — | applied 2026-12-01 (see §2c) |
 
 All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
 that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was
@@ -97,7 +97,10 @@ History of the earlier read-only check:
 
 ### 2c. Phase 05 status on the cloud (2026-12-01)
 
-- Not applied. Prepared: backup `backups/20261201-pre-phase05/` (`pnpm backup:cloud`, with row counts and checksums;
+- **Applied 2026-12-01** with the founder's approval: sign-up OFF verified → fresh backup
+  `backups/20261201-pre-phase05-push/` → dry run listed only the Phase 05 file → push → `pnpm supabase:check` all PASS
+  (incl. Phase 05) → cloud smoke 39/39, data identical to before. The existing member is still FOUNDER; library empty.
+- Earlier preparation: backup `backups/20261201-pre-phase05/` (`pnpm backup:cloud`, with row counts and checksums;
   restore drill passed locally 35/35 tables). Cloud contents at that time: 1 project, 1 reference, 1 member, no artwork
   versions, no approvals, no storage objects.
 - To apply after approval: `pnpm exec supabase db push --remote --dry-run` (must list only

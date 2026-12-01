@@ -5,7 +5,7 @@ commercially attractive **Master Artworks** for home-textile products, guided by
 the founder's expert knowledge and finished by human approval.
 
 > **Status: V1.0.0-rc.1 (release candidate).** Phases 01–05 implemented and verified **locally** (Vitest 279,
-> Playwright 21, production build). SUPPER-APP cloud runs Phases 01–04; the Phase 05 migration awaits founder approval.
+> Playwright 21, production build). SUPPER-APP cloud runs Phases 01–05 (all migrations applied, verified 2026-12-01).
 > Live OpenAI/Gemini calls are **UNVERIFIED** (no paid call made). Release gates: docs/RELEASE_NOTES_V1.0.md.
 
 ## Modules

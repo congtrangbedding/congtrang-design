@@ -9,7 +9,7 @@
 | 02.1 | Supabase Cloud activation | ✅ SUPPER-APP verified: 6/6 migrations, data, RLS, storage, cloud smoke 39/39. Founder account ✅, public sign-up OFF ✅ (2026-12-01) | see `git log` ("chore: activate supabase cloud infrastructure") |
 | 03 | Premium Artwork Engine | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + cloud smoke 39/39). ⏳ Live OpenAI/Gemini UNVERIFIED | see `git log` ("feat: complete phase 03 …") |
 | 04 | Quality Control & Approval | ✅ Implemented + verified locally (Mock + Manual, simulated paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + cloud smoke 39/39). ⏳ Live OpenAI/Gemini vision UNVERIFIED | see `git log` ("feat: complete phase 04 …") |
-| 05 | Master Artwork Library & Release | ✅ DEVELOPMENT_COMPLETE (local). ⏳ cloud migration awaiting approval; live AI unverified | `v1.0.0-rc.1` (see `git log`: "feat: complete phase 05 …") |
+| 05 | Master Artwork Library & Release | ✅ DEVELOPMENT_COMPLETE + migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39). ⏳ UAT on production; live AI unverified | `v1.0.0-rc.1` (see `git log`: "feat: complete phase 05 …") |
 
 ## Phase 05: Master Artwork Library & Release (2026-12-01) — V1.0.0-rc.1
 
@@ -52,15 +52,15 @@
 | TESTED LOCALLY | Scenario C (viewer cannot approve / generate / spend budget; staff cannot change settings; anonymous cannot read images; approved files cannot be overwritten) | ✅ integration |
 | TESTED LOCALLY | Scenario D (storage failure, provider timeout, duplicate paid request, incomplete / tampered export; approved data survives) | ✅ integration (Phase 04 + 05 tests) |
 | VERIFIED ON CLOUD | backup of SUPPER-APP (read-only) + restore drill on local | ✅ 3/3 files, 35/35 tables (no image files exist yet) |
-| VERIFIED ON CLOUD | Phase 05 migration | ⏳ PENDING founder approval |
+| VERIFIED ON CLOUD | Phase 05 migration (founder-approved, after backup) | ✅ `supabase:check` all PASS; cloud smoke 39/39, no trace |
 | VERIFIED WITH REAL API | any provider | ⏳ UNVERIFIED |
 
 ### Release gates
 | Gate | Status |
 |---|---|
 | DEVELOPMENT_COMPLETE | ✅ |
-| CLOUD_VERIFIED | ⏳ Phase 01–04 yes; Phase 05 migration pending |
-| MANUAL_PRODUCTION_READY | ⏳ needs Phase 05 applied + deployed + UAT section A on production |
+| CLOUD_VERIFIED | ✅ migrations 01–05, auth, RLS, private storage verified on SUPPER-APP (check + smoke) |
+| MANUAL_PRODUCTION_READY | ⏳ code pushed for deployment; needs UAT section A on production |
 | AI_PRODUCTION_READY | ⏳ no live provider verified; commercial hosting plan not confirmed (Vercel Hobby is non-commercial) |
 | BUSINESS_VALIDATED | ⏳ needs founder evaluations of real artwork (UAT section B) |
 
