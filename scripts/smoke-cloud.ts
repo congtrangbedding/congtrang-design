@@ -61,6 +61,8 @@ const TABLES = [
   "QualityLoopRun", "ArtworkApproval", "CollectionApproval", "GoldenPromotion",
   // Phase 05
   "MasterCollection", "MasterArtwork", "MasterArtworkEvent", "ArtworkExportEvent",
+  // V1.0.1
+  "ReferenceArtworkAnalysis",
 ] as const;
 const BUCKETS = ["homies-references", "homies-previews", "homies-candidates"] as const;
 const PROBE_DIR = "smoke-test";

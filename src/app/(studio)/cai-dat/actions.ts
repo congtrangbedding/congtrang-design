@@ -10,6 +10,7 @@ import { updateSettings } from "@/modules/settings/settings";
 import { createRubricVersion, parseCriteriaLines, setRubricStatus } from "@/modules/quality/rubric";
 import { updateQualitySettings } from "@/modules/quality/settings";
 import { getPrintSpecs, savePrintSpecs } from "@/modules/library/print-spec";
+import { parseVocabularyText, updateDnaSettings } from "@/modules/dna/settings";
 
 export async function saveSettingsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase } = await requireMember();
@@ -244,4 +245,27 @@ export async function rubricStatusAction(rubricId: string, status: "ACTIVE" | "R
   }
   revalidatePath("/cai-dat");
   return { ok: true, message: status === "ACTIVE" ? "Đã duyệt rubric (phiên bản cũ được lưu lịch sử)." : "Đã ngừng dùng rubric." };
+}
+
+// ---------------------------------------------------------------------------
+// V1.0.1: DNA analyzer settings (founder only; ApplicationSetting writes are founder-only in RLS)
+// ---------------------------------------------------------------------------
+export async function saveDnaSettingsAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  const parsed = parseVocabularyText(str(fd, "extraVocabulary"), str(fd, "synonyms"));
+  if (parsed.errors.length) return { ok: false, message: parsed.errors.slice(0, 3).join(" ") };
+  try {
+    await updateDnaSettings(supabase, {
+      defaultProvider: str(fd, "defaultProvider") || "MANUAL",
+      maxCostPerImageVnd: num(fd, "maxCostPerImageVnd"),
+      maxBatchSize: num(fd, "maxBatchSize") ?? undefined,
+      extraVocabulary: parsed.extraVocabulary,
+      synonyms: parsed.synonyms,
+    });
+  } catch (e) {
+    if (e instanceof DomainError) return { ok: false, message: e.message };
+    throw e;
+  }
+  revalidatePath("/cai-dat");
+  return { ok: true, message: "Đã lưu cấu hình phân tích DNA." };
 }

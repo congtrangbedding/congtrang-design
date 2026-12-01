@@ -16,6 +16,7 @@ import { AiSettingsForm, RetrievalLimitsForm } from "./ai-settings-form";
 import { ImageSettingsForm, StudioLimitsForm } from "./image-settings-form";
 import { OperationsSection } from "./operations";
 import { QualitySettingsSection } from "./quality-settings";
+import { DnaSettingsSection } from "./dna-settings";
 import { SettingsForm } from "./settings-form";
 
 export const dynamic = "force-dynamic";
@@ -257,6 +258,7 @@ export default async function SettingsPage() {
         </CardContent>
       </Card>
       <QualitySettingsSection client={supabase} />
+      <DnaSettingsSection client={supabase} role={role} />
       <OperationsSection client={supabase} role={role} />
     </>
   );

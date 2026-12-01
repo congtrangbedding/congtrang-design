@@ -1,4 +1,20 @@
-# Release Notes — HOMIES AI Design Studio V1.0.0-rc.1
+# Release Notes — HOMIES AI Design Studio
+
+## V1.0.1-rc.1 — HOMIES Artwork DNA Analyzer
+
+Extension of Bộ nhớ HOMIES (no new navigation item): measured image facts and palette, AI / manual Visual DNA proposals,
+Smart Tag Engine, field-by-field founder confirmation, immutable analysis history, batch analysis of stored references,
+confirmed DNA in retrieval. Migration `20261205090000_v101_artwork_dna.sql` (additive). See docs/ARTWORK_DNA_ANALYZER.md.
+
+| Gate | Status |
+|---|---|
+| DEVELOPMENT_COMPLETE | ✅ lint, typecheck, Vitest 308, Playwright 22, build |
+| CLOUD_VERIFIED | ⏳ V1.0.1 migration not yet applied to SUPPER-APP (founder approval needed) |
+| AI_PRODUCTION_READY (DNA) | ⏳ no live OpenAI/Gemini DNA call verified |
+
+---
+
+## V1.0.0-rc.1
 
 Release candidate (not the final v1.0.0). Lean Premium, six navigation items, Supabase SUPPER-APP.
 

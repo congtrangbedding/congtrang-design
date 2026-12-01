@@ -71,3 +71,11 @@ Cài đặt → Trạng thái vận hành shows CONFIGURED / NOT_CONFIGURED / LI
 Optional live checks (paid, founder authorisation each time): `pnpm smoke:image …` (one image), one Standard
 evaluation in Artwork Studio Bước 6 with the cost confirmation, one concept run in Phát triển ý tưởng. VIEWER accounts
 cannot reserve budget. Until verified, release Manual mode only (MANUAL_PRODUCTION_READY gate).
+
+## 7. Reference DNA analysis (V1.0.1)
+
+Uses the same vision providers, keys, model names and prices as Phase 04 evaluation (no extra configuration). Extra
+operational limit: Cài đặt → Phân tích DNA tham chiếu → per-image ceiling (default 5,000 VND; a budget choice, not a
+price). Usage rows: operation `DNA_ANALYSIS:<sha prefix>`, no project. Status: OpenAI / Gemini DNA **LIVE UNVERIFIED**;
+Manual and Mock verified locally. Suggested live check after approval: one image, AI_STANDARD, one provider, compare the
+recorded cost with the provider dashboard.

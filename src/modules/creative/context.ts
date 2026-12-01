@@ -24,6 +24,8 @@ export type ContextReference = {
   collection: string | null;
   style: string | null;
   tags: string[];
+  /** Founder-confirmed DNA (V1.0.1); absent when nothing was confirmed. Never unconfirmed AI suggestions. */
+  confirmedDna?: { mainSubject: string | null; secondaryStyles: string[]; decorativeMotifs: string[] };
   imageAvailable: boolean;
   imageProvidedToModel: boolean;
   reasons: string[];
@@ -89,7 +91,7 @@ export async function loadCandidates(client: HomiesClient): Promise<{ references
     await client
       .from("ReferenceArtwork")
       .select(
-        "id, title, classification, goldenCode, collection, style, tags, imageStatus, previewKey, productLine:ProductLine(code), evaluations:ExpertEvaluation(id, code, evaluatorType, aestheticScore, commercialScore, overallScore, confidence, comment, positiveSignals, negativeSignals, createdAt)",
+        "id, title, classification, goldenCode, collection, style, tags, secondaryStyles, mainSubject, decorativeMotifs, imageStatus, previewKey, productLine:ProductLine(code), evaluations:ExpertEvaluation(id, code, evaluatorType, aestheticScore, commercialScore, overallScore, confidence, comment, positiveSignals, negativeSignals, createdAt)",
       )
       .limit(500),
   );
@@ -109,6 +111,9 @@ export async function loadCandidates(client: HomiesClient): Promise<{ references
       collection: r.collection,
       style: r.style,
       tags: r.tags ?? [],
+      secondaryStyles: r.secondaryStyles ?? [],
+      mainSubject: r.mainSubject,
+      decorativeMotifs: r.decorativeMotifs ?? [],
       imageStatus: r.imageStatus,
       previewKey: r.previewKey,
       evaluations: r.evaluations.map((e) => ({
@@ -255,6 +260,9 @@ export async function buildContext(
       collection: r.collection,
       style: r.style,
       tags: r.tags,
+      ...(r.mainSubject || r.secondaryStyles?.length || r.decorativeMotifs?.length
+        ? { confirmedDna: { mainSubject: r.mainSubject ?? null, secondaryStyles: r.secondaryStyles ?? [], decorativeMotifs: r.decorativeMotifs ?? [] } }
+        : {}),
       imageAvailable: r.imageStatus === "UPLOADED",
       imageProvidedToModel: provided.has(r.id),
       reasons: r.reasons,

@@ -203,3 +203,18 @@ describe("RLS: Phase 05 library tables and roles", () => {
     expect(writes[0]!.n).toBe("0");
   });
 });
+
+describe("RLS: V1.0.1 reference DNA analyses", () => {
+  it("RLS on, member read / writer insert+update policies, no DELETE grant, anon sees nothing, functions not callable by anon", async () => {
+    const rows = await rawQuery<{ rls: boolean; policies: string; del: boolean; anonSel: boolean }>(
+      `SELECT c.relrowsecurity AS rls, (SELECT string_agg(policyname || ':' || cmd, ',' ORDER BY policyname) FROM pg_policies p WHERE p.tablename = c.relname) AS policies,
+              has_table_privilege('authenticated', c.oid, 'DELETE') AS del, has_table_privilege('anon', c.oid, 'SELECT') AS "anonSel"
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relname = 'ReferenceArtworkAnalysis'`,
+    );
+    expect(rows).toEqual([{ rls: true, policies: "members read:SELECT,writers insert:INSERT,writers update:UPDATE", del: false, anonSel: false }]);
+    const { data } = await anonClient().from("ReferenceArtworkAnalysis").select("*").limit(1);
+    expect(data ?? []).toHaveLength(0);
+    const fn = await anonClient().rpc("apply_reference_dna", { p_id: "x", p_analysis_id: "y", p_fields: ["title"], p_values: {} });
+    expect(fn.error).not.toBeNull();
+  });
+});

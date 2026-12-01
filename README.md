@@ -4,9 +4,10 @@ Internal application for HOMIES to develop a small number of distinctive,
 commercially attractive **Master Artworks** for home-textile products, guided by
 the founder's expert knowledge and finished by human approval.
 
-> **Status: V1.0.0-rc.1 (release candidate).** Phases 01–05 implemented and verified **locally** (Vitest 279,
-> Playwright 21, production build). SUPPER-APP cloud runs Phases 01–05 (all migrations applied, verified 2026-12-01).
-> Live OpenAI/Gemini calls are **UNVERIFIED** (no paid call made). Release gates: docs/RELEASE_NOTES_V1.0.md.
+> **Status: V1.0.1-rc.1 (release candidate).** Phases 01–05 + the Artwork DNA Analyzer implemented and verified
+> **locally** (Vitest 308, Playwright 22, production build). SUPPER-APP cloud runs Phases 01–05; the V1.0.1 migration
+> awaits founder approval. Live OpenAI/Gemini calls are **UNVERIFIED** (no paid call made). Release gates:
+> docs/RELEASE_NOTES_V1.0.md.
 
 ## Modules
 
@@ -123,6 +124,7 @@ AI model names and prices are configured in the app (Cài đặt), not in env.
 - [docs/STORAGE_MANAGEMENT.md](docs/STORAGE_MANAGEMENT.md): buckets, quota, backups, recovery copies
 - [docs/MASTER_ARTWORK_LIBRARY.md](docs/MASTER_ARTWORK_LIBRARY.md), [docs/ARTWORK_EXPORT_STANDARD.md](docs/ARTWORK_EXPORT_STANDARD.md), [docs/COMBO_IMAGE_FACTORY_HANDOVER.md](docs/COMBO_IMAGE_FACTORY_HANDOVER.md): Phase 05 library and exports
 - [docs/PRODUCTION_DEPLOYMENT.md](docs/PRODUCTION_DEPLOYMENT.md), [docs/BACKUP_AND_RESTORE.md](docs/BACKUP_AND_RESTORE.md), [docs/SECURITY_RELEASE_REVIEW.md](docs/SECURITY_RELEASE_REVIEW.md): operations
+- [docs/ARTWORK_DNA_ANALYZER.md](docs/ARTWORK_DNA_ANALYZER.md), [docs/HOMIES_TAG_STANDARD.md](docs/HOMIES_TAG_STANDARD.md): V1.0.1 reference DNA analysis and tags
 - [docs/USER_GUIDE_VI.md](docs/USER_GUIDE_VI.md), [docs/UAT_CHECKLIST.md](docs/UAT_CHECKLIST.md), [docs/RELEASE_NOTES_V1.0.md](docs/RELEASE_NOTES_V1.0.md)
 - [docs/HOMIES_QUALITY_CONTROL.md](docs/HOMIES_QUALITY_CONTROL.md): Phase 04 workflow, technical QC, text and brand checks, collections
 - [docs/AI_VISUAL_EVALUATION.md](docs/AI_VISUAL_EVALUATION.md): vision providers, independent evaluation, cross-check

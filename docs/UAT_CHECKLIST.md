@@ -21,6 +21,9 @@ chất lượng. Đánh dấu ✅ / ❌ và ghi chú.
 | 12 | Tải bản gốc; `sha256sum` khớp SHA-256 hiển thị | |
 | 13 | Xuất gói một combo đã đủ artwork; mở manifest.json và README.md | |
 | 14 | Tài khoản VIEWER không phê duyệt / không tạo ảnh được | |
+| 15 | (V1.0.1) Thêm tham chiếu: AI / Thủ công phân tích DNA, ô trống được điền, sửa được, lưu | |
+| 16 | (V1.0.1) Tham chiếu có sẵn: so sánh cũ / mới, áp dụng từng trường; điểm NSL và Golden không đổi | |
+| 17 | (V1.0.1) Một lần phân tích AI thật: chi phí ghi nhận khớp bảng điều khiển nhà cung cấp | |
 
 ## B. Thẩm định ban đầu với 10 dự án thật
 

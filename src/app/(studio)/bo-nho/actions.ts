@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireMember } from "@/lib/auth";
+import { applyDna, linkAnalyses } from "@/modules/dna/analyze";
 import { DomainError, type ActionState } from "@/modules/knowledge/errors";
 import { createFounderEvaluation } from "@/modules/knowledge/evaluations";
 import { createReference, updateReferenceMetadata, uploadOriginalImage, type UploadedFile } from "@/modules/knowledge/references";
@@ -38,14 +39,42 @@ function toState(e: unknown): ActionState {
 export async function createReferenceAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase } = await requireMember();
   let id: string;
+  let dnaFailed = false;
   try {
-    const created = await createReference(supabase, readMetadata(formData), await readFile(formData));
+    const meta = readMetadata(formData);
+    const created = await createReference(supabase, meta, await readFile(formData));
     id = created.id;
+    // V1.0.1: analyses made before saving (same image checksum) join the reference's history; the fields the user kept
+    // are recorded as confirmed. A failure here never undoes the saved reference.
+    if (created.sha256) {
+      try {
+        await linkAnalyses(supabase, id);
+        const analysisId = str(formData.get("dnaAnalysisId"));
+        const fields = splitList(formData.get("dnaFields"), /,/);
+        if (analysisId && fields.length) {
+          await applyDna(supabase, {
+            referenceId: id,
+            analysisId,
+            fields,
+            values: {
+              ...meta,
+              title: created.title,
+              tags: created.tags ?? [],
+              mainSubject: str(formData.get("mainSubject")),
+              secondaryStyles: splitList(formData.get("secondaryStyles"), /,/),
+              decorativeMotifs: splitList(formData.get("decorativeMotifs"), /,/),
+            },
+          });
+        }
+      } catch {
+        dnaFailed = true;
+      }
+    }
   } catch (e) {
     return toState(e);
   }
   revalidatePath("/", "layout");
-  redirect(`/bo-nho/${id}`);
+  redirect(`/bo-nho/${id}${dnaFailed ? "?dna=chua-luu" : ""}`);
 }
 
 export async function updateReferenceAction(id: string, _prev: ActionState, formData: FormData): Promise<ActionState> {

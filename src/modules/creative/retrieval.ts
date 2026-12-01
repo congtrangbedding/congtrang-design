@@ -31,6 +31,10 @@ export type CandidateReference = {
   collection: string | null;
   style: string | null;
   tags: string[];
+  /** V1.0.1 DNA fields: present only after the founder confirmed them (unconfirmed AI suggestions never appear here). */
+  secondaryStyles?: string[];
+  mainSubject?: string | null;
+  decorativeMotifs?: string[];
   imageStatus: "AWAITING_UPLOAD" | "UPLOADED";
   previewKey: string | null;
   evaluations: CandidateEvaluation[];
@@ -106,9 +110,19 @@ export function scoreReference(ref: CandidateReference, project: RetrievalProjec
     related = true;
     reasons.push(`Thẻ liên quan: ${tagHits.join(", ")}`);
   }
-  if (ref.style && project.preferredStyle && [...tokens(ref.style)].some((w) => tokens(project.preferredStyle).has(w))) {
+  const projectStyle = tokens(project.preferredStyle);
+  if (ref.style && project.preferredStyle && [...tokens(ref.style)].some((w) => projectStyle.has(w))) {
     score += 8;
     reasons.push("Phong cách tương đồng");
+  } else if (project.preferredStyle && (ref.secondaryStyles ?? []).some((s) => [...tokens(s)].some((w) => projectStyle.has(w)))) {
+    score += 4;
+    reasons.push("Phong cách phụ tương đồng (đã xác nhận)");
+  }
+  const dnaHits = [ref.mainSubject, ...(ref.decorativeMotifs ?? [])].filter((v): v is string => Boolean(v) && [...tokens(v)].some((w) => projectWords.has(w)));
+  if (dnaHits.length) {
+    score += Math.min(10, dnaHits.length * 5);
+    related = true;
+    reasons.push(`Chủ thể / hoạ tiết liên quan (đã xác nhận): ${dnaHits.join(", ")}`);
   }
   const f = latestFounder(ref);
   if (f && f.aestheticScore !== null && f.commercialScore !== null) {

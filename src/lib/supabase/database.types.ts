@@ -1131,17 +1131,23 @@ isOneToOne: false
                   ]
                 },"ReferenceArtwork": {
                   Row: {
-                    "classification": Database["public"]['Enums']["ReferenceClassification"],"collection": string | null,"createdAt": string,"fileSizeBytes": number | null,"goldenCode": string | null,"height": number | null,"id": string,"imageStatus": Database["public"]['Enums']["ImageStatus"],"legalExclusivity": Database["public"]['Enums']["ValidationStatus"],"mimeType": string | null,"notes": string | null,"originalFilename": string | null,"previewKey": string | null,"previewSizeBytes": number | null,"productLineId": string,"salesValidation": Database["public"]['Enums']["ValidationStatus"],"sha256": string | null,"sourceArtworkVersionId": string | null,"storageKey": string | null,"style": string | null,"tags": (string)[] | null,"technicalPrintStatus": Database["public"]['Enums']["ValidationStatus"],"thumbKey": string | null,"title": string,"updatedAt": string,"uploadedAt": string | null,"width": number | null
+                    "classification": Database["public"]['Enums']["ReferenceClassification"],"collection": string | null,"colorPalette": Json | null,"createdAt": string,"decorativeMotifs": (string)[],"dnaAnalysisId": string | null,"dnaConfirmedAt": string | null,"fileSizeBytes": number | null,"goldenCode": string | null,"height": number | null,"id": string,"imageStatus": Database["public"]['Enums']["ImageStatus"],"legalExclusivity": Database["public"]['Enums']["ValidationStatus"],"mainSubject": string | null,"mimeType": string | null,"notes": string | null,"originalFilename": string | null,"previewKey": string | null,"previewSizeBytes": number | null,"productLineId": string,"salesValidation": Database["public"]['Enums']["ValidationStatus"],"secondaryStyles": (string)[],"sha256": string | null,"sourceArtworkVersionId": string | null,"storageKey": string | null,"style": string | null,"tags": (string)[] | null,"technicalPrintStatus": Database["public"]['Enums']["ValidationStatus"],"thumbKey": string | null,"title": string,"updatedAt": string,"uploadedAt": string | null,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "classification"?: Database["public"]['Enums']["ReferenceClassification"],"collection"?: string | null,"createdAt"?: string,"fileSizeBytes"?: number | null,"goldenCode"?: string | null,"height"?: number | null,"id"?: string,"imageStatus"?: Database["public"]['Enums']["ImageStatus"],"legalExclusivity"?: Database["public"]['Enums']["ValidationStatus"],"mimeType"?: string | null,"notes"?: string | null,"originalFilename"?: string | null,"previewKey"?: string | null,"previewSizeBytes"?: number | null,"productLineId": string,"salesValidation"?: Database["public"]['Enums']["ValidationStatus"],"sha256"?: string | null,"sourceArtworkVersionId"?: string | null,"storageKey"?: string | null,"style"?: string | null,"tags"?: (string)[] | null,"technicalPrintStatus"?: Database["public"]['Enums']["ValidationStatus"],"thumbKey"?: string | null,"title": string,"updatedAt"?: string,"uploadedAt"?: string | null,"width"?: number | null
+                    "classification"?: Database["public"]['Enums']["ReferenceClassification"],"collection"?: string | null,"colorPalette"?: Json | null,"createdAt"?: string,"decorativeMotifs"?: (string)[],"dnaAnalysisId"?: string | null,"dnaConfirmedAt"?: string | null,"fileSizeBytes"?: number | null,"goldenCode"?: string | null,"height"?: number | null,"id"?: string,"imageStatus"?: Database["public"]['Enums']["ImageStatus"],"legalExclusivity"?: Database["public"]['Enums']["ValidationStatus"],"mainSubject"?: string | null,"mimeType"?: string | null,"notes"?: string | null,"originalFilename"?: string | null,"previewKey"?: string | null,"previewSizeBytes"?: number | null,"productLineId": string,"salesValidation"?: Database["public"]['Enums']["ValidationStatus"],"secondaryStyles"?: (string)[],"sha256"?: string | null,"sourceArtworkVersionId"?: string | null,"storageKey"?: string | null,"style"?: string | null,"tags"?: (string)[] | null,"technicalPrintStatus"?: Database["public"]['Enums']["ValidationStatus"],"thumbKey"?: string | null,"title": string,"updatedAt"?: string,"uploadedAt"?: string | null,"width"?: number | null
                   }
                   Update: {
-                    "classification"?: Database["public"]['Enums']["ReferenceClassification"],"collection"?: string | null,"createdAt"?: string,"fileSizeBytes"?: number | null,"goldenCode"?: string | null,"height"?: number | null,"id"?: string,"imageStatus"?: Database["public"]['Enums']["ImageStatus"],"legalExclusivity"?: Database["public"]['Enums']["ValidationStatus"],"mimeType"?: string | null,"notes"?: string | null,"originalFilename"?: string | null,"previewKey"?: string | null,"previewSizeBytes"?: number | null,"productLineId"?: string,"salesValidation"?: Database["public"]['Enums']["ValidationStatus"],"sha256"?: string | null,"sourceArtworkVersionId"?: string | null,"storageKey"?: string | null,"style"?: string | null,"tags"?: (string)[] | null,"technicalPrintStatus"?: Database["public"]['Enums']["ValidationStatus"],"thumbKey"?: string | null,"title"?: string,"updatedAt"?: string,"uploadedAt"?: string | null,"width"?: number | null
+                    "classification"?: Database["public"]['Enums']["ReferenceClassification"],"collection"?: string | null,"colorPalette"?: Json | null,"createdAt"?: string,"decorativeMotifs"?: (string)[],"dnaAnalysisId"?: string | null,"dnaConfirmedAt"?: string | null,"fileSizeBytes"?: number | null,"goldenCode"?: string | null,"height"?: number | null,"id"?: string,"imageStatus"?: Database["public"]['Enums']["ImageStatus"],"legalExclusivity"?: Database["public"]['Enums']["ValidationStatus"],"mainSubject"?: string | null,"mimeType"?: string | null,"notes"?: string | null,"originalFilename"?: string | null,"previewKey"?: string | null,"previewSizeBytes"?: number | null,"productLineId"?: string,"salesValidation"?: Database["public"]['Enums']["ValidationStatus"],"secondaryStyles"?: (string)[],"sha256"?: string | null,"sourceArtworkVersionId"?: string | null,"storageKey"?: string | null,"style"?: string | null,"tags"?: (string)[] | null,"technicalPrintStatus"?: Database["public"]['Enums']["ValidationStatus"],"thumbKey"?: string | null,"title"?: string,"updatedAt"?: string,"uploadedAt"?: string | null,"width"?: number | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "ReferenceArtwork_dnaAnalysisId_fkey"
+      columns: ["dnaAnalysisId"]
+isOneToOne: false
+      referencedRelation: "ReferenceArtworkAnalysis"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "ReferenceArtwork_productLineId_fkey"
       columns: ["productLineId"]
 isOneToOne: false
@@ -1152,6 +1158,32 @@ isOneToOne: false
       columns: ["sourceArtworkVersionId"]
 isOneToOne: false
       referencedRelation: "ArtworkVersion"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ReferenceArtworkAnalysis": {
+                  Row: {
+                    "configKey": string,"confirmations": NonNullable<Json>,"createdAt": string,"createdBy": string | null,"crossCheckKey": string | null,"id": string,"incompleteReason": string | null,"mode": string,"model": string | null,"palette": NonNullable<Json>,"promptVersion": string,"provider": Database["public"]['Enums']["AiProvider"],"rawRejected": string | null,"referenceArtworkId": string | null,"result": NonNullable<Json>,"sourceSha256": string,"status": string,"technical": NonNullable<Json>,"usageLogId": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "configKey": string,"confirmations"?: NonNullable<Json>,"createdAt"?: string,"createdBy"?: string | null,"crossCheckKey"?: string | null,"id"?: string,"incompleteReason"?: string | null,"mode": string,"model"?: string | null,"palette"?: NonNullable<Json>,"promptVersion": string,"provider": Database["public"]['Enums']["AiProvider"],"rawRejected"?: string | null,"referenceArtworkId"?: string | null,"result"?: NonNullable<Json>,"sourceSha256": string,"status": string,"technical"?: NonNullable<Json>,"usageLogId"?: string | null
+                  }
+                  Update: {
+                    "configKey"?: string,"confirmations"?: NonNullable<Json>,"createdAt"?: string,"createdBy"?: string | null,"crossCheckKey"?: string | null,"id"?: string,"incompleteReason"?: string | null,"mode"?: string,"model"?: string | null,"palette"?: NonNullable<Json>,"promptVersion"?: string,"provider"?: Database["public"]['Enums']["AiProvider"],"rawRejected"?: string | null,"referenceArtworkId"?: string | null,"result"?: NonNullable<Json>,"sourceSha256"?: string,"status"?: string,"technical"?: NonNullable<Json>,"usageLogId"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ReferenceArtworkAnalysis_referenceArtworkId_fkey"
+      columns: ["referenceArtworkId"]
+isOneToOne: false
+      referencedRelation: "ReferenceArtwork"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ReferenceArtworkAnalysis_usageLogId_fkey"
+      columns: ["usageLogId"]
+isOneToOne: false
+      referencedRelation: "AiUsageLog"
       referencedColumns: ["id"]
     }
                   ]
@@ -1190,6 +1222,48 @@ isOneToOne: false
 "app_role":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"apply_reference_dna":
+{ Args: { "p_analysis_id": string,"p_fields": (string)[],"p_id": string,"p_values": Json }; Returns: {
+              "classification": Database["public"]['Enums']["ReferenceClassification"],
+"collection": string | null,
+"colorPalette": Json | null,
+"createdAt": string,
+"decorativeMotifs": (string)[],
+"dnaAnalysisId": string | null,
+"dnaConfirmedAt": string | null,
+"fileSizeBytes": number | null,
+"goldenCode": string | null,
+"height": number | null,
+"id": string,
+"imageStatus": Database["public"]['Enums']["ImageStatus"],
+"legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
+"mainSubject": string | null,
+"mimeType": string | null,
+"notes": string | null,
+"originalFilename": string | null,
+"previewKey": string | null,
+"previewSizeBytes": number | null,
+"productLineId": string,
+"salesValidation": Database["public"]['Enums']["ValidationStatus"],
+"secondaryStyles": (string)[],
+"sha256": string | null,
+"sourceArtworkVersionId": string | null,
+"storageKey": string | null,
+"style": string | null,
+"tags": (string)[] | null,
+"technicalPrintStatus": Database["public"]['Enums']["ValidationStatus"],
+"thumbKey": string | null,
+"title": string,
+"updatedAt": string,
+"uploadedAt": string | null,
+"width": number | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "ReferenceArtwork"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "approval_gate":
 { Args: { "p_version_id": string }; Returns: Json
                            },
@@ -1321,13 +1395,18 @@ isOneToOne: false
 { Args: { "p_id": string,"p_image": Json }; Returns: {
               "classification": Database["public"]['Enums']["ReferenceClassification"],
 "collection": string | null,
+"colorPalette": Json | null,
 "createdAt": string,
+"decorativeMotifs": (string)[],
+"dnaAnalysisId": string | null,
+"dnaConfirmedAt": string | null,
 "fileSizeBytes": number | null,
 "goldenCode": string | null,
 "height": number | null,
 "id": string,
 "imageStatus": Database["public"]['Enums']["ImageStatus"],
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
+"mainSubject": string | null,
 "mimeType": string | null,
 "notes": string | null,
 "originalFilename": string | null,
@@ -1335,6 +1414,7 @@ isOneToOne: false
 "previewSizeBytes": number | null,
 "productLineId": string,
 "salesValidation": Database["public"]['Enums']["ValidationStatus"],
+"secondaryStyles": (string)[],
 "sha256": string | null,
 "sourceArtworkVersionId": string | null,
 "storageKey": string | null,
@@ -1432,13 +1512,18 @@ isOneToOne: false
 { Args: { "p_classification": Database["public"]['Enums']["ReferenceClassification"],"p_collection"?: string,"p_image"?: Json,"p_notes"?: string,"p_product_line_code": string,"p_style"?: string,"p_tags"?: (string)[],"p_title": string }; Returns: {
               "classification": Database["public"]['Enums']["ReferenceClassification"],
 "collection": string | null,
+"colorPalette": Json | null,
 "createdAt": string,
+"decorativeMotifs": (string)[],
+"dnaAnalysisId": string | null,
+"dnaConfirmedAt": string | null,
 "fileSizeBytes": number | null,
 "goldenCode": string | null,
 "height": number | null,
 "id": string,
 "imageStatus": Database["public"]['Enums']["ImageStatus"],
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
+"mainSubject": string | null,
 "mimeType": string | null,
 "notes": string | null,
 "originalFilename": string | null,
@@ -1446,6 +1531,7 @@ isOneToOne: false
 "previewSizeBytes": number | null,
 "productLineId": string,
 "salesValidation": Database["public"]['Enums']["ValidationStatus"],
+"secondaryStyles": (string)[],
 "sha256": string | null,
 "sourceArtworkVersionId": string | null,
 "storageKey": string | null,
@@ -1547,6 +1633,9 @@ isOneToOne: false
                            },
 "knowledge_stats":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"link_reference_analyses":
+{ Args: { "p_reference_id": string }; Returns: number
                            },
 "mark_stale_artwork_attempts":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -1925,13 +2014,18 @@ isOneToOne: false
 { Args: { "p_classification"?: Database["public"]['Enums']["ReferenceClassification"],"p_image_status"?: Database["public"]['Enums']["ImageStatus"],"p_product_line"?: string,"p_q"?: string }; Returns: {
               "classification": Database["public"]['Enums']["ReferenceClassification"],
 "collection": string | null,
+"colorPalette": Json | null,
 "createdAt": string,
+"decorativeMotifs": (string)[],
+"dnaAnalysisId": string | null,
+"dnaConfirmedAt": string | null,
 "fileSizeBytes": number | null,
 "goldenCode": string | null,
 "height": number | null,
 "id": string,
 "imageStatus": Database["public"]['Enums']["ImageStatus"],
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
+"mainSubject": string | null,
 "mimeType": string | null,
 "notes": string | null,
 "originalFilename": string | null,
@@ -1939,6 +2033,7 @@ isOneToOne: false
 "previewSizeBytes": number | null,
 "productLineId": string,
 "salesValidation": Database["public"]['Enums']["ValidationStatus"],
+"secondaryStyles": (string)[],
 "sha256": string | null,
 "sourceArtworkVersionId": string | null,
 "storageKey": string | null,
@@ -2152,13 +2247,18 @@ isOneToOne: false
 { Args: { "p_classification": Database["public"]['Enums']["ReferenceClassification"],"p_collection"?: string,"p_id": string,"p_notes"?: string,"p_product_line_code": string,"p_style"?: string,"p_tags"?: (string)[],"p_title": string }; Returns: {
               "classification": Database["public"]['Enums']["ReferenceClassification"],
 "collection": string | null,
+"colorPalette": Json | null,
 "createdAt": string,
+"decorativeMotifs": (string)[],
+"dnaAnalysisId": string | null,
+"dnaConfirmedAt": string | null,
 "fileSizeBytes": number | null,
 "goldenCode": string | null,
 "height": number | null,
 "id": string,
 "imageStatus": Database["public"]['Enums']["ImageStatus"],
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
+"mainSubject": string | null,
 "mimeType": string | null,
 "notes": string | null,
 "originalFilename": string | null,
@@ -2166,6 +2266,7 @@ isOneToOne: false
 "previewSizeBytes": number | null,
 "productLineId": string,
 "salesValidation": Database["public"]['Enums']["ValidationStatus"],
+"secondaryStyles": (string)[],
 "sha256": string | null,
 "sourceArtworkVersionId": string | null,
 "storageKey": string | null,

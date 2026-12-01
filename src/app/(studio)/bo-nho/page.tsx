@@ -77,9 +77,14 @@ export default async function ReferenceLibraryPage({ searchParams }: { searchPar
             </Link>
           ) : null}
         </form>
-        <Link href="/bo-nho/moi" className={buttonVariants()}>
-          <Plus className="size-4" aria-hidden /> Thêm tham chiếu
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/bo-nho/phan-tich-dna" className={buttonVariants({ variant: "outline" })}>
+            Phân tích DNA nhiều ảnh
+          </Link>
+          <Link href="/bo-nho/moi" className={buttonVariants()}>
+            <Plus className="size-4" aria-hidden /> Thêm tham chiếu
+          </Link>
+        </div>
       </div>
 
       <p className="mb-4 text-sm text-muted-foreground" data-testid="result-count">

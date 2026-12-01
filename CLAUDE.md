@@ -182,6 +182,18 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
   incomplete collections never exported; no upscaling / CMYK / mockups; backups via `pnpm backup:cloud`, restore drill
   only on the local stack (`pnpm restore:verify-local`). Test accounts include `viewer@homies.test`.
 
+## Code map (V1.0.1: Artwork DNA Analyzer)
+
+- `src/modules/dna/`: `image-dna.ts` (Sharp measurements + deterministic palette), `tags.ts` (vocabulary, normalization,
+  suggestion rules; client-safe), `schemas.ts` (DNA Zod + strict JSON Schema, applicable fields), `analyze.ts` (prepare →
+  cache → estimate → ceiling → confirm → reserve → one call → validate → immutable row; manual export/import; apply),
+  `settings.ts` (`dnaSettings`), `view.ts` (serializable views, provider status).
+- UI: `bo-nho/moi/create-form.tsx`, `bo-nho/[id]/dna-section.tsx`, `bo-nho/phan-tich-dna`, `bo-nho/dna-actions.ts`,
+  `components/dna/*`, Cài đặt `dna-settings.tsx`. Migration `20261205090000_v101_artwork_dna.sql`.
+- Rules: AI output is a draft; only `apply_reference_dna` writes DNA fields (never classification, Golden code, scores,
+  statuses, originals); analyses are immutable (link + append confirmation only); synonyms only on AI suggestions; tests
+  inject `visionFactory` (no paid calls).
+
 ## Code map (Phase 02.1: cloud activation)
 
 - `src/lib/supabase/env.ts`: `supabaseTarget(url)` / `environmentLabel()`; `src/components/environment-badge.tsx`.

@@ -168,3 +168,31 @@ test("settings persist after reload", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("stat-budget")).toContainText("1.500.000");
 });
+
+test("DNA analyzer: labelled MOCK analysis fills empty fields, user edits, saves; detail shows history and field-by-field compare", async ({ page }) => {
+  await page.goto("/bo-nho/moi");
+  await page.getByLabel("Ảnh gốc").setInputFiles({ name: "de-dna.png", mimeType: "image/png", buffer: await realPng(42) });
+  await expect(page.getByTestId("dna-controls")).toContainText("Thủ công: luôn dùng được");
+  await page.getByTestId("dna-provider").selectOption("MOCK");
+  await page.getByTestId("dna-run").click();
+  await expect(page.getByTestId("dna-result")).toBeVisible();
+  await expect(page.getByText("MOCK: dữ liệu thử nghiệm, không phải phân tích AI thật").first()).toBeVisible();
+  await expect(page.getByTestId("dna-technical")).toContainText("1200×800px");
+  await expect(page.getByTestId("dna-palette")).toBeVisible();
+  await expect(page.getByLabel("Tên tham chiếu")).toHaveValue("MOCK — tên gợi ý thử nghiệm");
+  await expect(page.getByLabel("Dòng sản phẩm")).toHaveValue("SEASONAL");
+  await expect(page.getByLabel("Phân loại")).toHaveValue("GENERAL_REFERENCE");
+  await expect(page.getByTestId("tag-picker")).toContainText("linh vật dê");
+  await expect(page.getByTestId("tag-picker")).not.toContainText("combo 2 thảm");
+
+  await page.getByLabel("Tên tham chiếu").fill("Dê DNA E2E");
+  await page.getByRole("button", { name: "Lưu tham chiếu" }).click();
+  await expect(page).toHaveURL(/\/bo-nho\/[a-z0-9-]+$/);
+  await expect(page.getByTestId("reference-title")).toHaveText("Dê DNA E2E");
+  await expect(page.getByTestId("reference-palette")).toBeVisible();
+  await expect(page.getByTestId("dna-history")).toContainText("MOCK");
+  await expect(page.getByTestId("dna-history")).toContainText("đã xác nhận 1 lần");
+  // Existing values are preserved by default: the user's title is not pre-selected for replacement.
+  await expect(page.getByLabel("Áp dụng trường title")).not.toBeChecked();
+  await expect(page.getByTestId("dna-apply")).toBeDisabled();
+});

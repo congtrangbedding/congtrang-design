@@ -156,3 +156,12 @@ HM-EXP-0001 (Dê mang lộc về, 100/100, VERY_HIGH, original comment) and HM-G
 replacement image) are unchanged on SUPPER-APP (verified read-only 2026-12-01). From Phase 05, only a FOUNDER can record
 founder reference evaluations, confirm expert rules and change settings; EDITOR and VIEWER cannot. Backups include all
 evaluations, rule versions and references (BACKUP_AND_RESTORE.md).
+
+## 10. V1.0.1: Artwork DNA Analyzer and founder knowledge
+
+The analyzer only proposes metadata for references; nothing becomes knowledge until a FOUNDER or EDITOR applies selected
+fields (docs/ARTWORK_DNA_ANALYZER.md). It never writes founder scores or comments, expert rules, the Golden classification
+or code, validation statuses or originals (enforced by `apply_reference_dna`, tested). Commercial DNA is a visual
+hypothesis, kept apart from founder-confirmed commercial experience; it is not evidence of sales. Retrieval uses only
+confirmed DNA fields. HM-GOLDEN-SEASONAL-001 can be analysed once its real original is uploaded; its proposed corrections
+are shown for review and never applied automatically.

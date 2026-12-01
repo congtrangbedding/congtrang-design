@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeTagList } from "@/modules/dna/tags";
 import { CLASSIFICATIONS, CONFIDENCE_LEVELS, PRODUCT_LINE_CODES } from "./constants";
 
 /** A score must be an explicit integer 0–100. There is no default. */
@@ -18,7 +19,8 @@ const optionalText = (max: number) =>
 export const tagsSchema = z
   .array(shortText(40).min(1))
   .max(20, "Tối đa 20 thẻ.")
-  .transform((tags) => Array.from(new Set(tags.map((t) => t.toLowerCase()))));
+  // NFC, lowercase, single spaces, de-duplicated (HOMIES_TAG_STANDARD.md). Synonyms are applied to AI suggestions only.
+  .transform((tags) => normalizeTagList(tags));
 
 export const signalsSchema = z.array(shortText(200).min(1)).max(30, "Tối đa 30 tín hiệu.");
 

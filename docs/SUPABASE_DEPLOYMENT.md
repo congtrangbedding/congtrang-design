@@ -27,6 +27,7 @@ project. The display name is not the database name or project ref; the app only 
 | 20261203090000 | phase04_quality_control | — | applied 2026-12-01 (see §2b) |
 | 20261203090100 | phase04_seed | — | applied 2026-12-01 |
 | 20261204090000 | phase05_library_release | — | applied 2026-12-01 (see §2c) |
+| 20261205090000 | v101_artwork_dna | — | **not applied** (awaiting founder approval, see §2d) |
 
 All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
 that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was
@@ -109,6 +110,16 @@ History of the earlier read-only check:
 - Effect on existing data: the single FOUNDER member keeps full rights; existing write policies switch from "member" to
   "writer" (FOUNDER/EDITOR), so behaviour is unchanged for current accounts. No approval exists yet, so the library
   backfill creates nothing.
+
+### 2d. V1.0.1 (Artwork DNA Analyzer) status on the cloud (2026-12-01)
+
+- Not applied. Additive only: one new table `ReferenceArtworkAnalysis` (RLS, immutable), six new nullable / empty-default
+  columns on `ReferenceArtwork`, two functions, `app_health` gains `dnaAnalyzer`. Existing rows, founder evaluations,
+  Golden References and approvals are untouched.
+- To apply after approval: sign-up OFF check → `pnpm backup:cloud` → `pnpm exec supabase db push --remote --dry-run`
+  (must list only `20261205090000_v101_artwork_dna.sql`) → push → `pnpm supabase:check` (DNA analyzer PASS) →
+  `pnpm build && pnpm supabase:smoke-cloud --confirm-cloud` → push the code (Vercel). Apply the migration **before**
+  deploying the code.
 
 ### Applying future migrations (official workflow)
 

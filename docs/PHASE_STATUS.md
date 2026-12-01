@@ -10,6 +10,60 @@
 | 03 | Premium Artwork Engine | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + cloud smoke 39/39). ⏳ Live OpenAI/Gemini UNVERIFIED | see `git log` ("feat: complete phase 03 …") |
 | 04 | Quality Control & Approval | ✅ Implemented + verified locally (Mock + Manual, simulated paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + cloud smoke 39/39). ⏳ Live OpenAI/Gemini vision UNVERIFIED | see `git log` ("feat: complete phase 04 …") |
 | 05 | Master Artwork Library & Release | ✅ DEVELOPMENT_COMPLETE + migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39). ⏳ UAT on production; live AI unverified | `v1.0.0-rc.1` (see `git log`: "feat: complete phase 05 …") |
+| 1.0.1 | HOMIES Artwork DNA Analyzer | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). ⏳ Migration NOT applied to SUPPER-APP (awaiting approval); live OpenAI/Gemini UNVERIFIED | `v1.0.1-rc.1` (see `git log`: "feat: add homies artwork dna analyzer") |
+
+## V1.0.1: HOMIES Artwork DNA Analyzer (2026-12-01) — V1.0.1-rc.1
+
+Feature extension of Bộ nhớ HOMIES (not a new phase, no new navigation item). Details: docs/ARTWORK_DNA_ANALYZER.md,
+docs/HOMIES_TAG_STANDARD.md.
+
+### Reused
+Phase 04 `VisionEvaluationProvider` (OpenAI / Gemini / Mock, no SDK retries), Phase 02 output parsing and cost
+estimate, shared monthly budget (`reserve_ai_usage` / `complete_ai_usage`), image validation (Sharp), private storage
+adapters, `requireMember` / `hasRole`, writer RLS (`is_app_writer`), reference form and detail page, Phase 02 retrieval.
+
+### Delivered (IMPLEMENTED)
+- Deterministic measurement + dominant palette from real pixels (`src/modules/dna/image-dna.ts`).
+- One structured DNA request (`dna-1.0`) with strict Zod / JSON Schema validation and post-processing (`analyze.ts`,
+  `schemas.ts`); modes MANUAL (export prompt / import JSON), AI_STANDARD, optional AI_CROSS_CHECK; labelled MOCK.
+- Smart Tag Engine: controlled vocabulary (10 categories), NFC / lowercase / whitespace / duplicate normalization, synonyms
+  for AI suggestions, combo / ratio / size tags refused, measured ratio tag (`tags.ts`); tag editor component.
+- Thêm tham chiếu: analyse before saving, fill empty fields only, edit, save; analyses linked by checksum.
+- Reference detail: history, re-analysis, compare old / new, field-by-field apply with explicit confirmation.
+- Batch page (sequential, estimate, cancel), Cài đặt → Phân tích DNA tham chiếu (ceiling 5,000 VND/image default).
+- Migration `20261205090000_v101_artwork_dna.sql`: `ReferenceArtworkAnalysis` (immutable, RLS), confirmed DNA columns on
+  `ReferenceArtwork`, `apply_reference_dna`, `link_reference_analyses`, `app_health.dnaAnalyzer`.
+- Retrieval uses confirmed main subject / motifs / secondary styles; context snapshot carries `confirmedDna`.
+
+### Verification (local Supabase stack, 2026-12-01)
+| Check | Result |
+|---|---|
+| `pnpm lint`, `pnpm typecheck` | clean |
+| Vitest | 308 passed (279 previous + 29 new: 14 unit, 14 integration, 1 security) |
+| Playwright | 22 passed (21 previous + DNA flow) |
+| `pnpm build` | OK |
+| Paid API calls | none (fake paid providers in tests) |
+
+### Acceptance criteria
+| # | Criterion | Status |
+|---|---|---|
+| 1–2 | Upload actual artwork; technical metadata measured | ✅ tested (dimensions, size, format, checksum, ratio, palette) |
+| 3 | AI proposes structured metadata | ✅ with Mock / fake providers; ⏳ live providers UNVERIFIED |
+| 4–5 | Tags normalized; every field editable | ✅ |
+| 6 | Existing reference images analysed | ✅ (stored original, checksum verified) |
+| 7–9 | Originals, founder scores, Golden status unchanged | ✅ tested |
+| 10 | Confirmed metadata used in retrieval | ✅ tested (unconfirmed suggestions excluded) |
+| 11–12 | Cost controlled and logged; duplicates prevented | ✅ tested (ceiling, confirmation, cache, key reuse, concurrent request) |
+| 13–14 | History preserved; RLS / authorization | ✅ tested (immutable, VIEWER / outsider refused) |
+| 15 | Tests and build | ✅ |
+
+### Known limitations
+- Live OpenAI / Gemini DNA analysis UNVERIFIED (needs an authorised live test, ~one image).
+- Migration not yet on SUPPER-APP; until it is, do not deploy this code (health would report `dnaAnalyzer` false).
+- New-upload analysis on Vercel is limited to files ≤ 4.5 MB (request body limit); stored references are not affected.
+- No AI scoring of references; no palette-based retrieval; batch runs only while the page stays open.
+- `HM-GOLDEN-SEASONAL-001` still has no uploaded original on the cloud, so it cannot be analysed until the founder uploads it.
+
 
 ## Phase 05: Master Artwork Library & Release (2026-12-01) — V1.0.0-rc.1
 

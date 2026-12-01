@@ -7,14 +7,20 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getMaxUploadBytes } from "@/lib/config";
-import { requireMember } from "@/lib/auth";
+import { hasRole, requireMember } from "@/lib/auth";
 import { formatBytes, formatDateTime } from "@/lib/utils";
+import { getAiSettings } from "@/modules/creative/ai-settings";
+import { listAnalyses } from "@/modules/dna/analyze";
+import type { PaletteColor } from "@/modules/dna/image-dna";
+import { getDnaSettings } from "@/modules/dna/settings";
+import { providerStatuses, toDnaView } from "@/modules/dna/view";
 import { CONFIDENCE_LABEL } from "@/modules/knowledge/constants";
 import { getReference, imageUrlsFor, listProductLines, originalDownloadUrl } from "@/modules/knowledge/references";
 import { createEvaluationAction, updateReferenceAction, uploadOriginalAction } from "../actions";
 import { EvaluationForm } from "../evaluation-form";
 import { ReferenceForm } from "../reference-form";
 import { UploadOriginalForm } from "../upload-original-form";
+import { DnaSection } from "./dna-section";
 
 export const dynamic = "force-dynamic";
 
@@ -34,11 +40,20 @@ function SignalList({ title, items, tone }: { title: string; items: string[]; to
   );
 }
 
-export default async function ReferenceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ReferenceDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ dna?: string }> }) {
   const { id } = await params;
-  const { supabase } = await requireMember();
-  const [ref, productLines] = await Promise.all([getReference(supabase, id), listProductLines(supabase)]);
+  const { dna: dnaFlag } = await searchParams;
+  const member = await requireMember();
+  const { supabase } = member;
+  const [ref, productLines, aiSettings, dnaSettings, analyses] = await Promise.all([
+    getReference(supabase, id),
+    listProductLines(supabase),
+    getAiSettings(supabase),
+    getDnaSettings(supabase),
+    listAnalyses(supabase, id),
+  ]);
   if (!ref || !ref.productLine) notFound();
+  const palette = (ref.colorPalette as PaletteColor[] | null) ?? null;
   const [previews, downloadUrl] = await Promise.all([
     imageUrlsFor(supabase, [ref], "preview"),
     originalDownloadUrl(supabase, ref),
@@ -54,6 +69,11 @@ export default async function ReferenceDetailPage({ params }: { params: Promise<
         <ArrowLeft className="size-4" aria-hidden /> Thư viện tham chiếu
       </Link>
 
+      {dnaFlag === "chua-luu" ? (
+        <Alert variant="warning" className="mb-4">
+          Tham chiếu đã được lưu, nhưng phần xác nhận DNA chưa ghi được. Kết quả phân tích vẫn nằm trong lịch sử bên dưới: hãy áp dụng lại các trường cần thiết.
+        </Alert>
+      ) : null}
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-semibold" data-testid="reference-title">
           {ref.title}
@@ -110,6 +130,34 @@ export default async function ReferenceDetailPage({ params }: { params: Promise<
                 <dd className="flex flex-wrap gap-1">
                   {ref.tags?.length ? ref.tags.map((t) => <Badge key={t}>{t}</Badge>) : "—"}
                 </dd>
+                {ref.mainSubject ? (
+                  <>
+                    <dt className="text-muted-foreground">Chủ thể chính</dt>
+                    <dd>{ref.mainSubject}</dd>
+                  </>
+                ) : null}
+                {ref.secondaryStyles.length ? (
+                  <>
+                    <dt className="text-muted-foreground">Phong cách phụ</dt>
+                    <dd>{ref.secondaryStyles.join(", ")}</dd>
+                  </>
+                ) : null}
+                {ref.decorativeMotifs.length ? (
+                  <>
+                    <dt className="text-muted-foreground">Hoạ tiết</dt>
+                    <dd>{ref.decorativeMotifs.join(", ")}</dd>
+                  </>
+                ) : null}
+                {palette?.length ? (
+                  <>
+                    <dt className="text-muted-foreground">Bảng màu (đo)</dt>
+                    <dd className="flex flex-wrap items-center gap-1" data-testid="reference-palette">
+                      {palette.map((c) => (
+                        <span key={c.hex} className="inline-block size-4 rounded border border-border" style={{ background: c.hex }} title={`${c.hex} ${Math.round(c.proportion * 100)}%`} />
+                      ))}
+                    </dd>
+                  </>
+                ) : null}
                 <dt className="text-muted-foreground">Xác minh bán hàng</dt>
                 <dd>
                   <ValidationBadge value={ref.salesValidation} />
@@ -150,6 +198,27 @@ export default async function ReferenceDetailPage({ params }: { params: Promise<
           </details>
         </div>
       </div>
+
+      <DnaSection
+        referenceId={ref.id}
+        hasImage={ref.imageStatus === "UPLOADED"}
+        canWrite={hasRole(member, ["FOUNDER", "EDITOR"])}
+        providers={providerStatuses(aiSettings)}
+        defaultProvider={dnaSettings.defaultProvider}
+        analyses={analyses.map((a) => toDnaView(a, false))}
+        current={{
+          title: ref.title,
+          productLineCode: ref.productLine.code,
+          style: ref.style ?? "",
+          secondaryStyles: ref.secondaryStyles,
+          tags: ref.tags ?? [],
+          collection: ref.collection ?? "",
+          notes: ref.notes ?? "",
+          mainSubject: ref.mainSubject ?? "",
+          decorativeMotifs: ref.decorativeMotifs,
+          colorPalette: palette,
+        }}
+      />
 
       <section className="mt-10" aria-labelledby="founder-evals">
         <div className="mb-4 flex items-end justify-between">
