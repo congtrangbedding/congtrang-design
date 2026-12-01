@@ -73,6 +73,7 @@ pnpm install
 pnpm dev                  # http://127.0.0.1:3000 against the Supabase project in .env.local
 pnpm supabase:check       # verifies connection, migrations, RLS, private buckets (never prints keys)
 pnpm supabase:add-member <email>   # grant access (needs SUPABASE_SECRET_KEY)
+pnpm supabase:set-password <email> # owner types a new password in a hidden prompt (needs SUPABASE_SECRET_KEY)
 pnpm lint
 pnpm typecheck
 pnpm build

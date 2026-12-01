@@ -108,15 +108,27 @@ Current cloud settings (read via the Auth API and `supabase config diff`):
 | Setting | Cloud value | Required |
 |---|---|---|
 | Email + password provider | on | on |
-| **Allow new users to sign up** | **ON** | **OFF** (founder action) |
+| **Allow new users to sign up** | OFF (verified 2026-12-01) | OFF |
 | Email confirmations | on | on (accounts are created confirmed by an admin) |
 | Minimum password length | 6 | 10 recommended |
 | Site URL | `http://localhost:3000` | deployed domain later (Phase 05) |
-| Auth users / HOMIES members | 0 / 0 | founder account (founder action) |
+| Auth users / HOMIES members | 1 / 1 (FOUNDER `congtrangbedding@…`) | founder account |
 
 While sign-up is on, anyone could create an Auth account, but **cannot read or write any HOMIES data or file**: every
 table and both buckets require an `AppMember` row, which only an admin can add. This was verified on the cloud with a
-signed-in non-member. Switch sign-up off anyway.
+signed-in non-member. Sign-up is now OFF.
+
+### Changing a password
+
+The app has no password-reset page yet (a recovery email would land on the Site URL with nowhere to type a new
+password). The owner sets one from their own terminal instead:
+
+```bash
+pnpm supabase:set-password <email>            # cloud (.env.local); add --env .env.supabase-local for the local stack
+```
+
+The password is typed twice in a hidden prompt (min 12 characters), never accepted as an argument, never printed. The
+script then signs in once with the publishable key to confirm it works and reports the HOMIES role.
 
 ### Roles
 
