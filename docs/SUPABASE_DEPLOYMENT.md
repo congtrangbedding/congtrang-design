@@ -3,71 +3,185 @@
 The founder's existing Supabase project (display name **SUPPER-APP**) hosts HOMIES. Do not create another
 project. The display name is not the database name or project ref; the app only uses the URL and keys in `.env.local`.
 
-## Current state (verified 2026-12-01, read-only)
+## 1. Verified project (Phase 02.1, 2026-12-01)
 
-| Check | Result |
+| Item | Verified value |
 |---|---|
-| Connection with configured URL + publishable key | ✅ reachable |
-| Secret key accepted (admin API) | ✅ |
-| `public` schema exposed via Data API | **empty**: no tables, no functions |
-| Storage buckets | **none** |
-| Auth users | **0** |
-| Other applications' tables in exposed schemas | none found (non-exposed schemas cannot be inspected with these keys) |
+| Project ref (from `NEXT_PUBLIC_SUPABASE_URL`) | `pxgtkyzdrmbgqwpcxhox` |
+| CLI-linked project (`supabase/.temp`, git-ignored) | same ref, name **SUPPER-APP**, the only project in the account |
+| Region / Postgres | ap-northeast-1 / 17.12 · status ACTIVE_HEALTHY |
+| Supabase CLI | 3.4.0 (logged in; access token kept by the CLI, never in the repo) |
 
-**Blocker:** the HOMIES migrations have **not** been applied to SUPPER-APP yet. Applying them needs database-level
-access (Supabase CLI login + database password, or the Dashboard SQL Editor). The publishable/secret API keys
-cannot run DDL, so this was not done automatically.
+## 2. Migration history
 
-## Migrations (apply in this order; all additive)
+| Version | Name | Before Phase 02.1 | After |
+|---|---|---|---|
+| 20261130120000 | phase01_schema | applied | applied |
+| 20261130120100 | phase01_supabase_security | applied | applied |
+| 20261130120200 | phase01_storage | applied | applied |
+| 20261130120300 | phase01_seed | applied | applied |
+| 20261201090000 | phase02_creative_director | applied | applied |
+| 20261201090100 | phase02_seed | applied | applied |
 
-| File | Content |
-|---|---|
-| `20261130120000_phase01_schema.sql` | Phase 01 tables |
-| `20261130120100_phase01_supabase_security.sql` | AppMember, RLS, triggers, functions |
-| `20261130120200_phase01_storage.sql` | private buckets, storage policies, health |
-| `20261130120300_phase01_seed.sql` | product lines, settings, HM-EXP-0001, HM-GOLDEN-SEASONAL-001 |
-| `20261201090000_phase02_creative_director.sql` | Phase 02 tables, RLS, budget + workflow functions |
-| `20261201090100_phase02_seed.sql` | Seasonal rubric v0.1, retrieval limits |
+All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
+that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was
+pushed and no migration was replayed or repaired.
 
-### Option A: CLI (recommended)
+Additional checks:
+- **Schema drift:** a `pg_dump` of the cloud schema and of a local stack built from the same files are line-for-line
+  identical (1,392/1,392 significant lines).
+- **Preflight of the files:** no `DROP TABLE`, `DROP SCHEMA`, `TRUNCATE` or `DELETE FROM`; one `DROP CONSTRAINT`
+  (replaced by a stricter constraint in the same file); no credentials; no test accounts or mock data in seeds.
+- **Cloud contents:** `public` holds only the 18 HOMIES tables, all with RLS and policies. No other application's
+  tables, schemas or buckets exist.
+- **Security advisors:** no errors. Three intentional warnings: `app_health()` callable by anon/authenticated (public
+  health check, booleans and counts only) and `is_app_member()` callable by authenticated (used by every RLS policy).
+
+### Applying future migrations (official workflow)
 
 ```bash
-pnpm exec supabase login
-pnpm exec supabase link --project-ref <PROJECT_REF>     # Dashboard → Project Settings → General
-pnpm exec supabase db push --dry-run                    # review: must list only the 6 HOMIES files
-pnpm exec supabase db push
+pnpm exec supabase migration list --remote     # compare local and remote history
+pnpm exec supabase db push --remote --dry-run  # must list only the new HOMIES files
+pnpm exec supabase db push --remote           # apply (without --remote, CLI 3.x targets the LOCAL stack)
 pnpm supabase:check
 ```
 
-### Option B: SQL Editor
+Never use `supabase db reset --remote`, `migration repair` without understanding the history, `DROP SCHEMA ... CASCADE`,
+or `supabase config push` (it would push the whole local config: localhost Site URL, disabled email confirmations, etc.).
 
-Run each file above once, in order. Then `pnpm supabase:check`.
+## 3. Initial data on the cloud (verified, not re-seeded)
 
-### Shared-project safety
+- Six product lines: FAMILY, GIFT, KIDS, LIVING_SET, SEASONAL, SIGNATURE.
+- HM-EXP-0001 "Dê mang lộc về" (SEASONAL): founder 100/100, VERY_HIGH, verbatim comment; historical AI 94/90 stored as a
+  separate `AI_HISTORICAL` row.
+- HM-GOLDEN-SEASONAL-001: `AWAITING_UPLOAD` (no substitute image).
+- Seasonal Commercial Rubric v0.1: PROPOSED, SEASONAL only. Expert rules: none (nothing auto-confirmed).
+- Settings: `monthlyAiBudgetVnd` 2,000,000 · `qualityTargetScore` 95 · `maxImageOperationsPerProject` 12 ·
+  `retrievalLimits`. The seeds use `ON CONFLICT DO NOTHING`, so founder changes are never overwritten.
+- No AI provider configured (no paid calls possible).
 
-- All HOMIES objects are in `public` with HOMIES-specific names (`ReferenceArtwork`, `DesignProject`, …);
-  the `public` schema was empty, so there are no name collisions today.
-- Migrations only create/alter HOMIES objects, and policies on `storage.objects` are limited to the two
-  `homies-*` buckets. No other schema, table, user or bucket is touched.
-- Run `db push --dry-run` first; if it shows anything other than the HOMIES files, stop.
-- If another app later adds tables to `public`, HOMIES names remain distinct (PascalCase entity names).
+## 4. Storage
 
-## After migrations
+| Bucket | Public | Max size | Types |
+|---|---|---|---|
+| `homies-references` | no | 30 MB | PNG, JPEG, WebP |
+| `homies-previews` | no | 5 MB | WebP |
 
-1. Authentication → Sign In / Providers → **Allow new users to sign up: OFF**.
-2. Authentication → Users → Add user (founder email, strong password, Auto Confirm).
-3. `pnpm supabase:add-member <email>` (or the SQL in docs/SUPABASE_SETUP.md).
-4. `pnpm supabase:check` → all PASS.
-5. Upload the genuine "Dê mang lộc về" image in Bộ nhớ HOMIES.
+Policies: members read and upload; members may delete only objects no `ReferenceArtwork` row references; no update
+policy (objects can never be overwritten). Verified on the cloud: upload, overwrite refused, non-image refused, signed
+URL returns the original byte-for-byte, public URL / anonymous / non-member access refused. Supabase Free: 1 GB total.
 
-## Hosting the web app (not part of Phase 02)
+## 5. Authentication
 
-The app must not depend on the founder's computer. Any Node.js host works (env: the two `NEXT_PUBLIC_SUPABASE_*`
-values, optional AI keys; never `SUPABASE_SECRET_KEY`). Set Supabase Auth → URL Configuration → Site URL to the
-deployed domain. Hosts with small request-body limits (e.g. Vercel ≈ 4.5 MB) need direct-to-storage uploads for
-large originals: to be decided with the hosting choice (Phase 05).
+Current cloud settings (read via the Auth API and `supabase config diff`):
+
+| Setting | Cloud value | Required |
+|---|---|---|
+| Email + password provider | on | on |
+| **Allow new users to sign up** | **ON** | **OFF** (founder action) |
+| Email confirmations | on | on (accounts are created confirmed by an admin) |
+| Minimum password length | 6 | 10 recommended |
+| Site URL | `http://localhost:3000` | deployed domain later (Phase 05) |
+| Auth users / HOMIES members | 0 / 0 | founder account (founder action) |
+
+While sign-up is on, anyone could create an Auth account, but **cannot read or write any HOMIES data or file**: every
+table and both buckets require an `AppMember` row, which only an admin can add. This was verified on the cloud with a
+signed-in non-member. Switch sign-up off anyway.
+
+### Roles
+
+`AppMember.role` is `FOUNDER` (Founder/Admin) or `EDITOR` (Designer/Staff). Both currently have the same data access;
+membership itself is the security boundary. A read-only **Viewer** role does not exist yet. Adding it needs a new
+migration and RLS write checks, and is deferred until the founder approves it.
+
+### Founder account (the founder controls email and password)
+
+1. Dashboard → **Authentication → Sign In / Providers → Email**: switch **Allow new users to sign up** OFF; set
+   **Minimum password length** to 10 or more. Save.
+2. **Authentication → Users → Add user → Create new user**: founder email, a strong password chosen by the founder,
+   tick **Auto Confirm User**.
+3. On the founder's computer: `pnpm supabase:add-member <founder-email>` (role FOUNDER). Staff:
+   `pnpm supabase:add-member <email> --role EDITOR` after step 2 for their address.
+4. `pnpm supabase:check`: every line PASS, including "At least one HOMIES member exists".
+5. `pnpm dev` → http://127.0.0.1:3000 → sign in. The sidebar must show **SUPABASE CLOUD**.
+
+No passwords are stored in the repository or created by scripts. (Invitation emails are not used: the app has no
+set-password page in V1.0.)
+
+## 6. Cloud smoke test (non-destructive)
+
+```bash
+pnpm build                                     # production build with .env.local (cloud)
+pnpm supabase:smoke-cloud --confirm-cloud      # or add --skip-app to skip the browser part
+```
+
+What it touches and how it cleans up:
+- Two temporary Auth users `homies-smoke-*-<run>@example.com` with random passwords that are never printed; one gets
+  a temporary `EDITOR` membership. Both are deleted at the end (membership cascades).
+- One 16×16 probe PNG at `homies-references/smoke-test/<run>.png`, deleted at the end; never registered as a reference.
+- The Phase 02 workflow runs through the real SQL functions as the member, **inside one transaction that ends with
+  ROLLBACK** and also contains a commit guard (a deferred foreign key that can never be satisfied), so it cannot be
+  committed. Phase 02 history rows are immutable by design, so committed smoke rows could never be removed.
+- It snapshots the cloud before and after (row counts of all 18 tables, checksums of product lines, references,
+  evaluations, rules, rubrics and settings, user count, storage listing) and fails unless they are identical.
+
+Result on 2026-12-01: **39 passed, 0 failed**. See docs/PHASE_STATUS.md.
+
+## 7. Backup and recovery
+
+Supabase Free has **no automatic backups**. Back up before every migration and regularly (e.g. weekly).
+
+### Database
+
+```bash
+D=backups/$(date +%Y%m%d)
+mkdir -p $D
+pnpm exec supabase db dump --remote -f $D/schema.sql                       # schema, policies, functions
+pnpm exec supabase db dump --remote --data-only -f $D/data.sql             # data of the HOMIES tables
+pnpm exec supabase db dump --remote --data-only --schema supabase_migrations -f $D/migration_history.sql
+```
+
+`backups/` is git-ignored. The dumps contain founder data: keep them private (encrypted disk or a private drive).
+A backup was taken before Phase 02.1: `backups/20261201-pre-phase02.1/`.
+
+### Storage (original images)
+
+The originals are the most valuable data. Copy both buckets:
+
+```bash
+pnpm exec supabase storage cp -r ss:///homies-references $D/storage/homies-references --remote
+pnpm exec supabase storage cp -r ss:///homies-previews   $D/storage/homies-previews   --remote
+```
+
+Each `ReferenceArtwork` row stores the SHA-256 checksum of its original, so a restored file can be verified.
+
+### Safe recovery
+
+1. Never restore over a live project with data you have not backed up first (take a fresh dump).
+2. Prefer restoring into a **new, empty** Supabase project: link it, `supabase db push` (recreates schema, RLS, buckets),
+   then load `data.sql` with `psql` (`--single-transaction`; history triggers may need `SET session_replication_role = replica`
+   during the import, done only by the owner), then upload the storage folders to the same paths.
+3. Run `pnpm supabase:check` and `pnpm supabase:smoke-cloud --confirm-cloud` against the restored project.
+4. Point `.env.local` at it only after both pass.
+
+## 8. Local vs cloud separation
+
+| | Cloud (SUPPER-APP) | Local stack |
+|---|---|---|
+| Env file | `.env.local` | `.env.supabase-local` (written by `pnpm supabase:start`) |
+| Commands | `pnpm dev`, `pnpm build`, `pnpm start`, `supabase:check`, `supabase:add-member`, `supabase:smoke-cloud` | `pnpm dev:local`, `pnpm test`, `pnpm test:e2e`, `supabase:reset` |
+| UI indicator | **SUPABASE CLOUD** (green) | **LOCAL DEVELOPMENT** (amber) |
+| `/api/health` | `"environment": "CLOUD"` | `"environment": "LOCAL"` |
+| Destructive setup | never | tests wipe and re-seed (local only) |
+
+Test helpers refuse any non-localhost Supabase URL. `pnpm supabase:reset` only targets the local stack.
+
+## 9. Hosting the web app (not part of Phase 02/02.1)
+
+Any Node.js host works (env: the two `NEXT_PUBLIC_SUPABASE_*` values, optional AI keys; never `SUPABASE_SECRET_KEY`).
+Set Auth → URL Configuration → Site URL to the deployed domain. Hosts with small request-body limits (e.g. Vercel
+≈ 4.5 MB) need direct-to-storage uploads for large originals: to be decided with the hosting choice (Phase 05).
 
 ## Supabase Free limits
 
-1 GB storage, 500 MB database, 50 MB per file, project pauses after 7 days without activity, no automatic
-backups (manual procedure in docs/SUPABASE_SETUP.md).
+1 GB storage, 500 MB database, 50 MB per file, project pauses after 7 days without activity, no automatic backups.

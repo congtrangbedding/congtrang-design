@@ -5,10 +5,81 @@
 | 00 | Documentation & architecture | ✅ Complete (2026-11-30) | `1cbfba8` |
 | 01 | Foundation & HOMIES Knowledge | ✅ Complete (local Prisma build) | `86dab14` |
 | 01b | Supabase architecture update | ✅ Verified on a local Supabase stack. ⏳ SUPPER-APP: connected, migrations NOT applied | `ecd7b2f` |
-| 02 | AI Creative Director | ✅ Implemented + verified locally (Mock + Manual). ⏳ Live OpenAI/Gemini and SUPPER-APP pending | see `git log` ("feat: complete phase 02 …") |
+| 02 | AI Creative Director | ✅ Implemented + verified locally (Mock + Manual). ⏳ Live OpenAI/Gemini pending | `dfd0bea` |
+| 02.1 | Supabase Cloud activation | ✅ SUPPER-APP verified: 6/6 migrations, data, RLS, storage, cloud smoke 39/39. ⏳ Founder account + sign-up OFF (founder actions) | see `git log` ("chore: activate supabase cloud infrastructure") |
 | 03 | Premium Artwork Engine | Not started | — |
 | 04 | Quality Control & Approval | Not started | — |
 | 05 | Master Artwork Library & Release | Not started | — |
+
+## Phase 02.1: Supabase Cloud activation (2026-12-01)
+
+### Inspection (actual state, not assumed)
+| Check | Result |
+|---|---|
+| Project | ref `pxgtkyzdrmbgqwpcxhox` = **SUPPER-APP** (URL in `.env.local` = CLI-linked project = only project in the account), ACTIVE_HEALTHY, Postgres 17 |
+| Supabase CLI | 3.4.0, logged in (`--remote` targets the linked project; CLI 3.x defaults to local) |
+| Migration history (before) | **all 6 HOMIES migrations already applied** (by the founder after Phase 02) |
+| `db push --dry-run` | "Remote database is up to date": nothing pushed, nothing replayed or repaired |
+| Schema drift (cloud dump vs local build of the same files) | none: 1,392/1,392 lines identical |
+| Remote tables | 18 HOMIES tables in `public`, all RLS + policies; no unrelated apps, tables or buckets |
+| Data | 6 product lines, HM-EXP-0001 (founder + separate AI_HISTORICAL), HM-GOLDEN-SEASONAL-001 AWAITING_UPLOAD, rubric v0.1 PROPOSED, 4 settings, 0 rules, 0 projects, 0 usage |
+| Storage | `homies-references` (private, 30 MB, PNG/JPEG/WebP), `homies-previews` (private, 5 MB, WebP), 0 objects |
+| Auth | email provider on; **public sign-up ON**; min password 6; **0 users, 0 members** |
+| Security advisors | no errors; 3 intentional warnings (`app_health`, `is_app_member`) |
+| Backup before any change | `backups/20261201-pre-phase02.1/` (schema, data, migration history; git-ignored) |
+
+### Changes made
+- **No database change.** No migration pushed, no seed re-run (data already correct), no setting changed.
+- Environment indicator: **SUPABASE CLOUD** / **LOCAL DEVELOPMENT** in the sidebar and login page; `/api/health`
+  reports `environment`. Derived from the URL host; no URL or key is displayed.
+- `pnpm supabase:smoke-cloud --confirm-cloud` (`scripts/smoke-cloud.ts`): non-destructive cloud smoke test.
+- Docs: SUPABASE_DEPLOYMENT (rewritten: verified state, founder account, roles, backup/recovery, local vs cloud),
+  README, CLAUDE.md, SUPABASE_SETUP (CLI 3.x `--remote` flags).
+- Tests: unit test for the indicator; E2E checks the LOCAL badge and health `environment`.
+
+### Cloud smoke test (SUPPER-APP, non-destructive): 39 passed, 0 failed
+Anonymous denial · non-member denial (signed in; reads 0 rows, inserts and write functions refused with 42501) ·
+member sign-in · six product lines · HM-EXP-0001 founder + separate AI scores · Golden Reference metadata · settings ·
+rubric · private storage (upload, no overwrite, non-image refused, byte-identical signed URL, public/anon/non-member
+refused) · knowledge retrieval · Manual provider package · Phase 02 workflow (project HM-PRJ-0001 → manual concepts →
+selection → manual brief v1 → approval → 3 combo plans with byte-identical exact texts → 12 prompts byte-identical to
+the Prompt Factory → export) · immutability and duplicate-request guards · production app started twice against the
+cloud (health CLOUD, login page, badge, HM-EXP-0001 visible, non-member refused) · data persists across restart ·
+cleanup verified (counts, checksums, users, storage identical to before).
+
+The Phase 02 write workflow ran inside a transaction that is always rolled back (with a commit guard), because Phase 02
+history rows are immutable and committed smoke rows could not be removed. Temporary users and the probe file were
+deleted. Independent check after the run: 0 users, 0 members, 0 projects, 0 usage rows, 0 storage objects.
+
+### Local regression (local Supabase stack, not the cloud)
+| Check | Result |
+|---|---|
+| `pnpm lint` / `pnpm typecheck` | ✅ / ✅ |
+| `pnpm test` | ✅ 13 files, 169 tests |
+| `pnpm test:e2e` | ✅ 17 tests |
+| `pnpm build` (with `.env.local` = cloud) | ✅ |
+
+### Acceptance status
+| Criterion | Status |
+|---|---|
+| Correct SUPPER-APP project verified | ✅ |
+| All required migrations applied; required tables exist | ✅ (applied before 02.1; verified) |
+| Private buckets exist | ✅ |
+| Six product lines; initial founder knowledge preserved | ✅ |
+| RLS verified against cloud | ✅ (anon, signed-in non-member, member) |
+| Application reads and writes cloud data | ✅ reads committed; writes verified via storage (committed + removed) and a rolled-back transaction |
+| Phase 02 data persists in cloud | ⚠️ persistence of knowledge across app restart verified; Phase 02 rows were deliberately not committed (immutable) |
+| No unrelated data modified; no test contamination; no paid calls | ✅ |
+| Regression tests pass | ✅ |
+| **Authentication with the founder's own account** | ⏳ **PENDING**: no founder account exists yet (mechanism verified with temporary accounts) |
+| **Public sign-up disabled** | ⏳ **PENDING** founder action (dashboard toggle; data is protected by AppMember meanwhile) |
+
+### Known limitations
+1. Founder account and sign-up switch are founder actions (docs/SUPABASE_DEPLOYMENT.md §5).
+2. No Viewer (read-only) role; FOUNDER and EDITOR have equal access. Deferred until approved.
+3. The first real Phase 02 project will be created by the founder; its persistence is then visible in the app.
+4. Supabase Free: no automatic backups (manual procedure §7), pauses after 7 days idle, 1 GB storage.
+5. Auth Site URL is still `http://localhost:3000` (only matters for email links; set it when hosting, Phase 05).
 
 ## Phase 02: AI Creative Director (2026-12-01)
 

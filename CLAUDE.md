@@ -86,7 +86,22 @@ pnpm test:e2e             # Playwright: builds + runs the app against the LOCAL 
 pnpm dev:local            # app against the LOCAL stack
 
 pnpm legacy:migrate [--apply]      # copy pre-Supabase local data (dry run by default)
+
+# Cloud (SUPPER-APP, ref pxgtkyzdrmbgqwpcxhox). Supabase CLI 3.x targets LOCAL unless --remote is given.
+pnpm exec supabase migration list --remote
+pnpm exec supabase db push --remote --dry-run      # then without --dry-run, after a backup
+pnpm build && pnpm supabase:smoke-cloud --confirm-cloud   # non-destructive cloud smoke test
 ```
+
+## Cloud rules (Phase 02.1)
+
+- `.env.local` = SUPPER-APP cloud (real founder data). `.env.supabase-local` = local stack (tests). The UI shows
+  **SUPABASE CLOUD** / **LOCAL DEVELOPMENT**; `/api/health` returns `environment`.
+- Never run `pnpm test`, `pnpm test:e2e`, `supabase db reset --remote`, `supabase config push` or seed imports against
+  the cloud. Back up (`supabase db dump --remote`, see docs/SUPABASE_DEPLOYMENT.md §7) before any cloud migration.
+- Cloud writes for verification only via `scripts/smoke-cloud.ts` (temporary users, rolled-back transaction, cleanup
+  verified). Phase 02 history rows are immutable: never commit test rows to the cloud.
+- Hosted SQL through the CLI needs `--read-only` for inspection; `--yes` only with the user's explicit approval.
 
 New schema change = new file in `supabase/migrations/` (never edit an applied migration),
 then `pnpm supabase:reset && pnpm supabase:types`, then tests.
@@ -119,6 +134,12 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
   provider/budget config in Cài đặt. See docs/AI_CREATIVE_DIRECTOR.md and docs/AI_PROVIDER_CONFIGURATION.md.
 - Never: silently fall back to Mock on provider failure, hardcode model IDs or prices, save unvalidated AI output,
   auto-confirm AI-proposed rules, or combine several artworks in one image prompt.
+
+## Code map (Phase 02.1: cloud activation)
+
+- `src/lib/supabase/env.ts`: `supabaseTarget(url)` / `environmentLabel()`; `src/components/environment-badge.tsx`.
+- `scripts/smoke-cloud.ts`: cloud smoke test (refuses local URLs or a CLI linked to another project).
+- `backups/` (git-ignored): cloud dumps; contains founder data.
 
 ## Test safety
 

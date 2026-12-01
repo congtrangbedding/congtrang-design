@@ -51,8 +51,8 @@ Pick **one** option.
 ```bash
 pnpm exec supabase login                         # opens the browser once
 pnpm exec supabase link --project-ref <PROJECT_REF>   # Project Settings → General → Reference ID; asks for the DB password
-pnpm exec supabase db push --dry-run             # shows the 4 migrations it will apply
-pnpm exec supabase db push                       # applies them
+pnpm exec supabase db push --remote --dry-run    # shows the HOMIES migrations it will apply
+pnpm exec supabase db push --remote              # applies them (CLI 3.x: without --remote it targets the local stack)
 ```
 
 **Option B: SQL Editor (no CLI)**
@@ -163,8 +163,8 @@ verified before upload, and re-running is harmless.
 ### Backups (manual on Free)
 
 ```bash
-pnpm exec supabase db dump --linked -f backups/homies-schema.sql
-pnpm exec supabase db dump --linked --data-only -f backups/homies-data.sql
+pnpm exec supabase db dump --remote -f backups/homies-schema.sql
+pnpm exec supabase db dump --remote --data-only -f backups/homies-data.sql
 ```
 
 Images: download the `homies-references` bucket from the Dashboard (Storage) periodically.

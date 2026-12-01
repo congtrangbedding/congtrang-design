@@ -17,6 +17,16 @@ test("health check reports database, product lines and storage OK", async ({ req
   expect(body.checks.productLines.detail).toBe("6/6");
   expect(body.checks.rls.ok).toBe(true);
   expect(body.checks.storage.ok).toBe(true);
+  expect(body.environment).toBe("LOCAL");
+});
+
+test("environment badge shows LOCAL DEVELOPMENT (never credentials)", async ({ page }) => {
+  await page.goto("/");
+  const badge = page.getByTestId("environment-badge");
+  await expect(badge).toHaveText("LOCAL DEVELOPMENT");
+  await expect(badge).toHaveAttribute("data-target", "LOCAL");
+  const html = await page.content();
+  expect(html).not.toContain("sb_secret_");
 });
 
 test("dashboard renders six product lines and real counts", async ({ page }) => {

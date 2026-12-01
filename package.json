@@ -54,6 +54,7 @@
     "supabase:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts",
     "supabase:check": "tsx scripts/check-supabase.ts",
     "supabase:add-member": "tsx scripts/add-member.ts",
+    "supabase:smoke-cloud": "tsx scripts/smoke-cloud.ts",
     "legacy:migrate": "tsx scripts/migrate-local-to-supabase.ts",
     "legacy:db:up": "docker compose up -d db"
   },

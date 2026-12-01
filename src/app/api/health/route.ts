@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import type { Database } from "@/lib/supabase/database.types";
-import { readSupabasePublicEnv } from "@/lib/supabase/env";
+import { readSupabasePublicEnv, supabaseTarget } from "@/lib/supabase/env";
 
 export const dynamic = "force-dynamic";
 
@@ -47,5 +47,8 @@ export async function GET() {
   }
 
   const ok = Object.values(checks).every((c) => c.ok);
-  return NextResponse.json({ status: ok ? "ok" : "degraded", checks, time: new Date().toISOString() }, { status: ok ? 200 : 503 });
+  return NextResponse.json(
+    { status: ok ? "ok" : "degraded", environment: supabaseTarget(env.url), checks, time: new Date().toISOString() },
+    { status: ok ? 200 : 503 },
+  );
 }

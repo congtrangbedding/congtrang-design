@@ -1,6 +1,7 @@
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { readSupabasePublicEnv } from "@/lib/supabase/env";
+import { EnvironmentBadge } from "@/components/environment-badge";
+import { environmentLabel, readSupabasePublicEnv } from "@/lib/supabase/env";
 import { LoginForm } from "./login-form";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { tiep, loi } = await searchParams;
   const configured = readSupabasePublicEnv() !== null;
   return (
-    <div className="flex min-h-screen items-center justify-center bg-sidebar px-4">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-sidebar px-4">
+      <EnvironmentBadge env={environmentLabel()} />
       <Card className="w-full max-w-sm">
         <CardHeader>
           <div className="text-xl font-bold tracking-[0.2em] text-sidebar">HOMIES</div>

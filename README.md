@@ -4,10 +4,10 @@ Internal application for HOMIES to develop a small number of distinctive,
 commercially attractive **Master Artworks** for home-textile products, guided by
 the founder's expert knowledge and finished by human approval.
 
-> **Status:** Phase 01 + Phase 02 (AI Creative Director) implemented and verified on a **local** Supabase stack.
-> The founder's Supabase project (SUPPER-APP) is reachable but its migrations are **not applied yet**
-> (see docs/SUPABASE_DEPLOYMENT.md). Live OpenAI/Gemini use is **pending** configuration.
-> Next: Phase 03. Not started. See `docs/PHASE_STATUS.md`.
+> **Status:** Phase 01 + Phase 02 (AI Creative Director) live on **Supabase Cloud (SUPPER-APP)**: all 6 migrations
+> applied, initial knowledge present, RLS and private storage verified by a non-destructive cloud smoke test (Phase 02.1).
+> **Pending founder actions:** create the founder account, switch off public sign-up (see docs/SUPABASE_DEPLOYMENT.md).
+> Live OpenAI/Gemini use is **pending** configuration. Next: Phase 03. Not started. See `docs/PHASE_STATUS.md`.
 
 ## Modules
 
@@ -46,17 +46,37 @@ pnpm supabase:check          # all PASS?
 pnpm dev                     # http://127.0.0.1:3000 → sign in
 ```
 
-Health check: `GET /api/health` (public; booleans and counts only).
+Health check: `GET /api/health` (public; booleans and counts only; `environment` is `CLOUD` or `LOCAL`).
+
+### Local vs cloud
+
+| Command | Supabase it uses | Data |
+|---|---|---|
+| `pnpm dev`, `pnpm build`, `pnpm start` | **SUPPER-APP cloud** (`.env.local`) | real founder data |
+| `pnpm dev:local` | local Docker stack (`.env.supabase-local`) | test data, wiped by tests |
+| `pnpm test`, `pnpm test:e2e` | local stack only (refuse non-localhost URLs) | wiped + re-seeded |
+| `pnpm supabase:smoke-cloud --confirm-cloud` | cloud, non-destructive (see below) | leaves no trace |
+
+The sidebar and login page show **SUPABASE CLOUD** or **LOCAL DEVELOPMENT** (no URLs or keys).
+Only one `next dev` can run per folder; `pnpm test:e2e` rebuilds `.next` with the local env, so run
+`pnpm build` again before `pnpm start` against the cloud.
 
 ### Development and verification (local Supabase in Docker)
 
 ```bash
 pnpm supabase:start          # local stack + .env.supabase-local
-pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e
+pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e && pnpm build
 ```
 
 Tests run only against the local stack (they refuse non-localhost URLs) and never call paid APIs.
 First E2E run on a new machine: `pnpm exec playwright install chromium`.
+
+### Cloud smoke test (non-destructive)
+
+`pnpm build && pnpm supabase:smoke-cloud --confirm-cloud` (needs `SUPABASE_SECRET_KEY` and a linked Supabase CLI).
+It uses two temporary users (random passwords, never printed), a probe file under `smoke-test/`, and runs the Phase 02
+workflow inside a transaction that is always rolled back; it then deletes what it created and verifies the cloud data
+is identical to before. It never calls a paid AI API.
 
 ## Environment variables
 
@@ -80,14 +100,15 @@ AI model names and prices are configured in the app (Cài đặt), not in env.
   Originals can never be overwritten or deleted by the app.
 - The app uses only the publishable key. `SUPABASE_SECRET_KEY` is for admin scripts on the
   owner's computer. Never commit `.env.local`, never put the secret key in a `NEXT_PUBLIC_` variable.
-- Supabase Free has no automatic backups: see the backup section of docs/SUPABASE_SETUP.md.
+- Supabase Free has no automatic backups: see "Backup and recovery" in docs/SUPABASE_DEPLOYMENT.md.
+  Local backups go to `backups/` (git-ignored; contains founder data, keep it private).
 - The pre-Supabase local database (`homies-db`) is kept; `pnpm legacy:migrate` copies its data safely.
 
 ## Documentation
 
 - [CLAUDE.md](CLAUDE.md): working rules for AI and engineers
 - [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md): founder setup steps
-- [docs/SUPABASE_DEPLOYMENT.md](docs/SUPABASE_DEPLOYMENT.md): SUPPER-APP status and migration steps
+- [docs/SUPABASE_DEPLOYMENT.md](docs/SUPABASE_DEPLOYMENT.md): SUPPER-APP cloud state, migrations, founder account, backup and recovery
 - [docs/AI_CREATIVE_DIRECTOR.md](docs/AI_CREATIVE_DIRECTOR.md): Phase 02 workflow
 - [docs/AI_PROVIDER_CONFIGURATION.md](docs/AI_PROVIDER_CONFIGURATION.md): API keys, models, prices, budget
 - [docs/PROJECT_SCOPE.md](docs/PROJECT_SCOPE.md)

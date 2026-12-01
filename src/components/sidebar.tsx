@@ -3,6 +3,8 @@
 import { BookOpen, Images, LayoutDashboard, Lightbulb, LogOut, Palette, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { EnvironmentBadge } from "@/components/environment-badge";
+import type { SupabaseTarget } from "@/lib/supabase/env";
 import { cn } from "@/lib/utils";
 
 /** Exactly six primary navigation items (docs/UI_STANDARD.md). Do not add more without approval. */
@@ -18,13 +20,22 @@ export const NAV_ITEMS = [
   { href: "/cai-dat", label: "Cài đặt", icon: Settings, phase: 1 },
 ] as const;
 
-export function Sidebar({ email, signOut }: { email: string | null; signOut: () => Promise<void> }) {
+export function Sidebar({
+  email,
+  signOut,
+  environment,
+}: {
+  email: string | null;
+  signOut: () => Promise<void>;
+  environment: { target: SupabaseTarget; label: string } | null;
+}) {
   const pathname = usePathname();
   return (
     <aside className="flex w-full shrink-0 flex-col bg-sidebar text-sidebar-foreground md:fixed md:inset-y-0 md:left-0 md:w-64">
       <div className="px-6 pb-4 pt-6">
         <div className="text-xl font-bold tracking-[0.2em]">HOMIES</div>
         <div className="mt-1 text-xs text-sidebar-muted">AI Design Studio · Lean Premium</div>
+        <EnvironmentBadge env={environment} className="mt-2" />
       </div>
       <nav aria-label="Điều hướng chính" className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible">
         {NAV_ITEMS.map((item) => {
