@@ -17,7 +17,7 @@
 Root causes, changes and live-check command: docs/AI_PROVIDER_CONFIGURATION.md §8. Verified locally: lint, typecheck,
 Vitest 332 (308 + 24 new: request shape, reasoning effort, no retries, error classification, incomplete responses,
 unknown billing outcome, duplicate prevention, reconciliation, budget), Playwright 22, build. No paid call made.
-Pushed to GitHub with V1.0.1 (founder approval, option A). ⏳ Live OpenAI smoke test and CB11 concept run await founder authorisation. The existing cloud timeout row
+Pushed to GitHub with V1.0.1 (founder approval, option A). ✅ Live OpenAI text smoke test passed (gpt-6.2-sol, reasoning low, 5.8 s, ~19 VND, exact Vietnamese text). ⏳ CB11 concept run awaits founder authorisation. The existing cloud timeout row
 (2026-12-01 10:38 UTC, 240.97 s, possibly two billed attempts) is FAILED/not counted and cannot be edited by the app:
 check the OpenAI Usage page for that time.
 

@@ -112,3 +112,8 @@ Changes (all OpenAI/Gemini text and vision calls: concepts, briefs, rule extract
   52000 --output-vnd-per-1m 260000 --max-cost-vnd 1000 --confirm-paid`.
 
 Recommended settings for GPT-6.2 Sol in Cài đặt: reasoning `low`, max output tokens 8000, timeout 240 s.
+
+Live check result (founder-authorised, 2026-12-01): `gpt-6.2-sol`, `reasoning.effort = low`, Responses API + strict
+JSON Schema, maxRetries 0 → model access OK, status completed in 5.8 s, 114 input / 48 output tokens (~19 VND), exact
+Vietnamese text "Lộc Xuân Sum Vầy" returned unchanged. Request id `req_54170828b38b4a95b37df4934f69aeb8`. This verifies
+the shared OpenAI text adapter and that GPT-6.2 Sol accepts `low`; a full CB11 concept run is still to be authorised.
