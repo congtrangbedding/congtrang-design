@@ -135,6 +135,20 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
 - Never: silently fall back to Mock on provider failure, hardcode model IDs or prices, save unvalidated AI output,
   auto-confirm AI-proposed rules, or combine several artworks in one image prompt.
 
+## Code map (Phase 03: Premium Artwork Engine)
+
+- `src/modules/artwork/`: `providers/` (`types.ts` ImageProvider + structured errors, `capabilities.ts` model profiles from
+  official docs 2026-12-01, `mock.ts`, `openai.ts` Images API, `gemini.ts` generateContent, `registry.ts`), `aspect.ts`
+  (size/ratio planning, never stretch), `image.ts` (validation limits, previews, technical checks, crop/pad), `typography.ts`
+  (bundled OFL fonts, cmap coverage check, text layer, HOMIES signature), `prompt.ts`, `cost.ts`, `image-settings.ts`,
+  `storage.ts` (keys, quota, local recovery copies), `engine.ts` (confirm → estimate → job → bounded steps → recover/retry/
+  reconcile/refine), `versions.ts` (manual import/revision, derivatives, decisions, workspace).
+- UI: `src/app/(studio)/studio` (list = step 1; `[id]?buoc=2..5&tp=<plan>`), `src/components/artwork/*`, Cài đặt → Tạo ảnh / Lưu trữ.
+- Migrations `20261202090000_phase03_artwork_engine.sql` + `…090100_phase03_seed.sql`. Bucket `homies-candidates`.
+- Rules: never resend a non-PENDING attempt; no SDK auto-retries; unknown outcomes need reconciliation; a paid image is saved
+  locally before anything else can fail; derivatives/edits are new versions; nothing in Phase 03 is "approved".
+- Live paid test: `pnpm smoke:image …` (manual only). Tests inject fake providers via `EngineDeps.providerFactory`.
+
 ## Code map (Phase 02.1: cloud activation)
 
 - `src/lib/supabase/env.ts`: `supabaseTarget(url)` / `environmentLabel()`; `src/components/environment-badge.tsx`.

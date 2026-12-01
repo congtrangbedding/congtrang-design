@@ -55,6 +55,7 @@
     "supabase:check": "tsx scripts/check-supabase.ts",
     "supabase:add-member": "tsx scripts/add-member.ts",
     "supabase:smoke-cloud": "tsx scripts/smoke-cloud.ts",
+    "smoke:image": "tsx scripts/smoke-image-provider.ts",
     "legacy:migrate": "tsx scripts/migrate-local-to-supabase.ts",
     "legacy:db:up": "docker compose up -d db"
   },

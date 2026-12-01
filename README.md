@@ -4,10 +4,10 @@ Internal application for HOMIES to develop a small number of distinctive,
 commercially attractive **Master Artworks** for home-textile products, guided by
 the founder's expert knowledge and finished by human approval.
 
-> **Status:** Phase 01 + Phase 02 (AI Creative Director) live on **Supabase Cloud (SUPPER-APP)**: all 6 migrations
-> applied, initial knowledge present, RLS and private storage verified by a non-destructive cloud smoke test (Phase 02.1).
-> **Pending founder actions:** create the founder account, switch off public sign-up (see docs/SUPABASE_DEPLOYMENT.md).
-> Live OpenAI/Gemini use is **pending** configuration. Next: Phase 03. Not started. See `docs/PHASE_STATUS.md`.
+> **Status:** Phases 01–03 implemented. Phase 03 (Premium Artwork Engine) is verified **locally** with Mock and Manual
+> providers. Live OpenAI/Gemini image generation is **UNVERIFIED** until the paid smoke test is run. SUPPER-APP cloud runs
+> Phases 01–02. The Phase 03 migration is **not yet applied** there, pending the founder actions in docs/PHASE_STATUS.md.
+> Next: Phase 04. Not started.
 
 ## Modules
 
@@ -16,7 +16,7 @@ the founder's expert knowledge and finished by human approval.
 | — | Dashboard | Tổng quan | ✅ Phase 01 |
 | 01 | HOMIES Knowledge | Bộ nhớ HOMIES | ✅ Phase 01 |
 | 02 | AI Creative Director | Phát triển ý tưởng | ✅ Phase 02 (Mock + Manual verified; OpenAI/Gemini pending) |
-| 03 | Premium Artwork Studio | Artwork Studio | Not implemented (Phases 03–04) |
+| 03 | Premium Artwork Studio | Artwork Studio | ✅ Phase 03 engine (Manual + Mock verified; OpenAI/Gemini live unverified). QC/approval: Phase 04 |
 | 04 | Master Artwork Library | Kho Artwork | Not implemented (Phase 05) |
 | — | Settings | Cài đặt | ✅ Basic (Phase 01) |
 
@@ -71,6 +71,11 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e && pnpm build
 Tests run only against the local stack (they refuse non-localhost URLs) and never call paid APIs.
 First E2E run on a new machine: `pnpm exec playwright install chromium`.
 
+### Live image provider smoke test (paid, manual, disabled by default)
+
+`pnpm smoke:image --provider openai|gemini --model <id> --max-cost-vnd <max> --confirm-paid`: exactly one request,
+saves the image and metadata to `backups/live-smoke/`. Never run by the test suites. See docs/IMAGE_PROVIDER_SETUP.md.
+
 ### Cloud smoke test (non-destructive)
 
 `pnpm build && pnpm supabase:smoke-cloud --confirm-cloud` (needs `SUPABASE_SECRET_KEY` and a linked Supabase CLI).
@@ -88,6 +93,7 @@ is identical to before. It never calls a paid AI API.
 | `OPENAI_API_KEY` | server-side AI provider | optional |
 | `GEMINI_API_KEY` | server-side AI provider | optional |
 | `MAX_UPLOAD_MB` | upload limit (1–30) | optional |
+| `HOMIES_RECOVERY_DIR` | local safety copies of paid images whose upload failed (default `.homies-recovery/`) | optional |
 | `LEGACY_DATABASE_URL`, `LEGACY_STORAGE_DIR` | `pnpm legacy:migrate` | optional |
 
 AI model names and prices are configured in the app (Cài đặt), not in env.
@@ -111,6 +117,11 @@ AI model names and prices are configured in the app (Cài đặt), not in env.
 - [docs/SUPABASE_DEPLOYMENT.md](docs/SUPABASE_DEPLOYMENT.md): SUPPER-APP cloud state, migrations, founder account, backup and recovery
 - [docs/AI_CREATIVE_DIRECTOR.md](docs/AI_CREATIVE_DIRECTOR.md): Phase 02 workflow
 - [docs/AI_PROVIDER_CONFIGURATION.md](docs/AI_PROVIDER_CONFIGURATION.md): API keys, models, prices, budget
+- [docs/PREMIUM_ARTWORK_ENGINE.md](docs/PREMIUM_ARTWORK_ENGINE.md): Phase 03 workflow, modes, jobs, typography, recovery
+- [docs/IMAGE_PROVIDER_SETUP.md](docs/IMAGE_PROVIDER_SETUP.md): OpenAI/Gemini image models, capabilities, prices, live smoke test
+- [docs/ARTWORK_VERSIONING.md](docs/ARTWORK_VERSIONING.md): candidates, versions, lineage, decisions
+- [docs/AI_BUDGET_CONTROL.md](docs/AI_BUDGET_CONTROL.md): shared monthly budget, reservations, reconciliation
+- [docs/STORAGE_MANAGEMENT.md](docs/STORAGE_MANAGEMENT.md): buckets, quota, backups, recovery copies
 - [docs/PROJECT_SCOPE.md](docs/PROJECT_SCOPE.md)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - [docs/UI_STANDARD.md](docs/UI_STANDARD.md)

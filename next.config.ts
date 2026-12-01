@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
     },
   },
   poweredByHeader: false,
+  // Bundled OFL fonts used by the server-side text layer / HOMIES signature (Phase 03).
+  outputFileTracingIncludes: { "/studio/**": ["./assets/fonts/**"] },
 };
 
 export default nextConfig;

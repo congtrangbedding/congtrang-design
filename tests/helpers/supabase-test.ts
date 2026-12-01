@@ -17,9 +17,10 @@ export const TEST_USERS = {
 const SEED_SQL = [
   path.resolve(import.meta.dirname, "../../supabase/migrations/20261130120300_phase01_seed.sql"),
   path.resolve(import.meta.dirname, "../../supabase/migrations/20261201090100_phase02_seed.sql"),
+  path.resolve(import.meta.dirname, "../../supabase/migrations/20261202090100_phase03_seed.sql"),
 ];
 const seedSql = () => SEED_SQL.map((f) => readFileSync(f, "utf8")).join("\n");
-const BUCKET_IDS = ["homies-references", "homies-previews"];
+const BUCKET_IDS = ["homies-references", "homies-previews", "homies-candidates"];
 
 export function localEnv() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
@@ -97,7 +98,7 @@ export async function resetLocalData(): Promise<void> {
   }
   await withPg(async (c) => {
     await c.query(
-      'TRUNCATE "GenerationPrompt", "ArtworkPlan", "DesignBrief", "CreativeConcept", "CreativeRun", "CreativeContextSnapshot", "AiUsageLog", "RuleProposal", "DesignProject", "EvaluationRubric", "_RuleSourceEvaluations", "_ExpertRuleToProductLine", "ExpertRule", "ExpertEvaluation", "ReferenceArtwork", "ProductLine", "ApplicationSetting" CASCADE',
+      'TRUNCATE "ArtworkSelectionEvent", "ArtworkTechnicalCheck", "ArtworkRefinementRequest", "ArtworkVersion", "ArtworkCandidate", "ArtworkGenerationAttempt", "ArtworkGenerationJob", "ArtworkContextConfirmation", "GenerationPrompt", "ArtworkPlan", "DesignBrief", "CreativeConcept", "CreativeRun", "CreativeContextSnapshot", "AiUsageLog", "RuleProposal", "DesignProject", "EvaluationRubric", "_RuleSourceEvaluations", "_ExpertRuleToProductLine", "ExpertRule", "ExpertEvaluation", "ReferenceArtwork", "ProductLine", "ApplicationSetting" CASCADE',
     );
     await c.query(seedSql());
   });

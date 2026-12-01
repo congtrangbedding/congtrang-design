@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireMember } from "@/lib/auth";
+import { updateImageSettings, updateStudioLimits } from "@/modules/artwork/image-settings";
 import { updateAiSettings, updateRetrievalLimits } from "@/modules/creative/ai-settings";
 import { DomainError, type ActionState } from "@/modules/knowledge/errors";
 import { parseNumberField, parseVndField } from "@/modules/knowledge/schemas";
@@ -79,4 +80,55 @@ export async function saveProductLineProfileAction(lineId: string, _prev: Action
   if (error) return { ok: false, message: "Không lưu được hồ sơ dòng sản phẩm." };
   revalidatePath("/", "layout");
   return { ok: true, message: "Đã lưu hồ sơ." };
+}
+
+export async function saveImageSettingsAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  const int = (k: string) => {
+    const v = num(fd, k);
+    return v === null ? null : Math.round(v);
+  };
+  try {
+    await updateImageSettings(supabase, {
+      openai: {
+        model: str(fd, "imgOpenaiModel"),
+        quality: str(fd, "imgOpenaiQuality") || "high",
+        outputFormat: str(fd, "imgOpenaiFormat") || "png",
+        longEdgePx: int("imgOpenaiLongEdge") ?? 1536,
+        maxVndPerImage: int("imgOpenaiMax"),
+        textInputVndPer1M: num(fd, "imgOpenaiTextIn"),
+        imageInputVndPer1M: num(fd, "imgOpenaiImageIn"),
+        imageOutputVndPer1M: num(fd, "imgOpenaiImageOut"),
+      },
+      gemini: {
+        model: str(fd, "imgGeminiModel"),
+        imageSize: str(fd, "imgGeminiSize") || "2K",
+        maxVndPerImage: int("imgGeminiMax"),
+        inputVndPer1M: num(fd, "imgGeminiIn"),
+        outputVndPer1M: num(fd, "imgGeminiOut"),
+      },
+      timeoutSeconds: int("imgTimeout") ?? 180,
+    });
+  } catch (e) {
+    if (e instanceof DomainError) return { ok: false, message: e.message };
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Đã lưu cấu hình tạo ảnh." };
+}
+
+export async function saveStudioLimitsAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await updateStudioLimits(supabase, {
+      imageConcurrencyLimit: num(fd, "imageConcurrencyLimit"),
+      imageAttemptStaleMinutes: num(fd, "imageAttemptStaleMinutes"),
+      storageQuotaMb: num(fd, "storageQuotaMb"),
+    });
+  } catch (e) {
+    if (e instanceof DomainError) return { ok: false, message: e.message };
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Đã lưu giới hạn Artwork Studio." };
 }

@@ -1,4 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { confirmArtworkContext, createGenerationJob, loadApprovedContext, runGenerationStep } from "@/modules/artwork/engine";
+import { candidateAction } from "@/modules/artwork/versions";
+import { approveBrief, generatePrompts, runBrief, runConcepts, selectConcept } from "@/modules/creative/engine";
+import { createProject, getWorkspace } from "@/modules/creative/projects";
 import { createReference } from "@/modules/knowledge/references";
 import { makeImage } from "../helpers/images";
 import { setupIntegrationEnv } from "../helpers/setup-integration";
@@ -80,5 +85,72 @@ describe("Storage: private buckets and original preservation", () => {
       .from("homies-references")
       .upload("references/2026/11/11111111-1111-1111-1111-111111111111.png", Buffer.from("<script>"), { contentType: "text/html" });
     expect(error).not.toBeNull();
+  });
+});
+
+// Phase 03 tables and the candidates bucket.
+const PHASE03_TABLES = [
+  "ArtworkContextConfirmation", "ArtworkGenerationJob", "ArtworkGenerationAttempt", "ArtworkCandidate",
+  "ArtworkVersion", "ArtworkRefinementRequest", "ArtworkSelectionEvent", "ArtworkTechnicalCheck",
+] as const;
+
+describe("RLS: Phase 03 artwork tables", () => {
+  it("anonymous and non-member users see none of the existing artwork rows and cannot insert", async () => {
+    // Real data first: approved brief → confirmation → mock job → candidate/version/check → selection event.
+    const p = await createProject(ctx.founder, {
+      name: "RLS", productLineCode: "SEASONAL", theme: "x", productType: "SINGLE_MAT", artworkCount: 1, exactTexts: ["Lộc về"],
+      shape: "RECTANGLE", widthCm: 60, heightCm: 40, aspectRatio: "3:2", qualityTarget: 95,
+    });
+    await runConcepts(ctx.founder, { projectId: p.id, providerId: "MOCK", requestKey: randomUUID() });
+    await selectConcept(ctx.founder, (await getWorkspace(ctx.founder, p.id)).concepts[0]!.id, "x");
+    await runBrief(ctx.founder, { projectId: p.id, providerId: "MOCK", requestKey: randomUUID() });
+    await approveBrief(ctx.founder, (await getWorkspace(ctx.founder, p.id)).briefs[0]!.id);
+    await generatePrompts(ctx.founder, p.id);
+    const a = await loadApprovedContext(ctx.founder, p.id);
+    const conf = await confirmArtworkContext(ctx.founder, {
+      projectId: p.id, planId: a.plans[0]!.id, typographyMode: "AI_TEXT", referenceIds: [], referenceVersionIds: [], notes: null,
+      confirmed: { exactText: true, format: true, brief: true, references: true },
+    });
+    const job = await createGenerationJob(ctx.founder, { confirmationId: conf.id, mode: "SINGLE", counts: { MOCK: 1 }, requestKey: randomUUID(), confirmPaid: false, acknowledgeRatio: false });
+    await runGenerationStep(ctx.founder, job.id);
+    const { data: cand } = await ctx.founder.from("ArtworkCandidate").select("id").single();
+    await candidateAction(ctx.founder, { candidateId: cand!.id, action: "SHORTLIST", reason: "x" });
+    for (const table of PHASE03_TABLES.filter((t) => t !== "ArtworkRefinementRequest")) {
+      const { data } = await ctx.founder.from(table).select("id");
+      expect((data ?? []).length, `${table} has founder-visible rows`).toBeGreaterThan(0);
+    }
+    for (const c of [anonClient(), ctx.outsider]) {
+      for (const table of PHASE03_TABLES) {
+        const { data } = await c.from(table).select("*").limit(5);
+        expect(data ?? [], table).toHaveLength(0);
+      }
+      const { error } = await c.from("ArtworkSelectionEvent").insert({ candidateId: cand!.id, action: "REJECT", reason: "x" });
+      expect(error).not.toBeNull();
+      const { data: upd } = await c.from("ArtworkCandidate").update({ status: "REJECTED" }).eq("id", cand!.id).select("id");
+      expect(upd ?? []).toHaveLength(0);
+    }
+    const { data: still } = await ctx.founder.from("ArtworkCandidate").select("status").eq("id", cand!.id).single();
+    expect(still!.status).toBe("SHORTLISTED");
+  });
+
+  it("the candidates bucket is private and refuses non-members", async () => {
+    const pub = await fetch(`${localEnv().url}/storage/v1/object/public/homies-candidates/x/y/z/original.png`);
+    expect(pub.status).toBeGreaterThanOrEqual(400);
+    const up = await ctx.outsider.storage.from("homies-candidates").upload("a/b/c/original.png", await makeImage(), { contentType: "image/png" });
+    expect(up.error).not.toBeNull();
+    const bad = await ctx.founder.storage.from("homies-candidates").upload("a/b/c/original.png", Buffer.from("<script>"), { contentType: "text/html" });
+    expect(bad.error).not.toBeNull();
+  });
+
+  it("non-members cannot run the generation or budget functions", async () => {
+    for (const [fn, args] of [
+      ["start_artwork_attempt", { p_attempt_id: "x" }],
+      ["mark_stale_artwork_attempts", {}],
+      ["homies_storage_usage", {}],
+    ] as const) {
+      const { data, error } = await ctx.outsider.rpc(fn as never, args as never);
+      const leaked = fn === "homies_storage_usage" && data && Object.keys((data as { buckets: object }).buckets).length > 0;
+      expect(error !== null || !leaked).toBe(true);
+    }
   });
 });

@@ -16,7 +16,10 @@ describe("database connectivity (local Supabase)", () => {
       database: true,
       productLines: 6,
       rlsEnabled: true,
+      phase02: true,
+      phase03: true,
       buckets: [
+        { id: "homies-candidates", public: false },
         { id: "homies-previews", public: false },
         { id: "homies-references", public: false },
       ],

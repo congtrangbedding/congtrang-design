@@ -22,6 +22,8 @@ project. The display name is not the database name or project ref; the app only 
 | 20261130120300 | phase01_seed | applied | applied |
 | 20261201090000 | phase02_creative_director | applied | applied |
 | 20261201090100 | phase02_seed | applied | applied |
+| 20261202090000 | phase03_artwork_engine | — | **not applied** (Phase 03, see §2a) |
+| 20261202090100 | phase03_seed | — | **not applied** |
 
 All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
 that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was
@@ -36,6 +38,24 @@ Additional checks:
   tables, schemas or buckets exist.
 - **Security advisors:** no errors. Three intentional warnings: `app_health()` callable by anon/authenticated (public
   health check, booleans and counts only) and `is_app_member()` callable by authenticated (used by every RLS policy).
+
+### 2a. Phase 03 status on the cloud (checked 2026-12-01, read-only)
+
+- All 6 Phase 01/02 migrations are applied. A FOUNDER member exists (`pnpm supabase:check` passes).
+- **Outstanding before cloud activation is complete:** public sign-up is still **ON** (Auth settings), and the
+  HM-GOLDEN-SEASONAL-001 image has not been uploaded. Following the Phase 03 instruction to block remote production
+  writes until activation is verified, the Phase 03 migrations were **not** pushed to SUPPER-APP.
+- To activate Phase 03 on the cloud, once sign-up is OFF and you approve the push:
+  1. Back up (§7), including `homies-candidates` once it exists.
+  2. `pnpm exec supabase db push --remote --dry-run`. The output must list exactly `20261202090000_phase03_artwork_engine.sql` and
+     `20261202090100_phase03_seed.sql`.
+  3. `pnpm exec supabase db push --remote`.
+  4. `pnpm supabase:check`: "Phase 03 … applied" and "Bucket homies-candidates … private" must PASS.
+  5. `pnpm build && pnpm supabase:smoke-cloud --confirm-cloud` (it now also counts the Phase 03 tables and the candidates
+     bucket, and leaves no trace).
+- The migration is additive. It adds 8 tables, one `AiUsageLog` column (`chargeAssumed`, default false), a private bucket, and
+  functions. It also replaces `reserve_ai_usage`/`ai_usage_month`/`app_health` with compatible versions (the shared spend now
+  counts possibly-charged failures). Existing rows are untouched.
 
 ### Applying future migrations (official workflow)
 

@@ -53,8 +53,11 @@ const TABLES = [
   "ProductLine", "ReferenceArtwork", "ExpertEvaluation", "ExpertRule", "ApplicationSetting", "_ExpertRuleToProductLine",
   "_RuleSourceEvaluations", "AppMember", "EvaluationRubric", "DesignProject", "CreativeContextSnapshot", "AiUsageLog",
   "CreativeRun", "CreativeConcept", "DesignBrief", "ArtworkPlan", "GenerationPrompt", "RuleProposal",
+  // Phase 03 (counted when the Phase 03 migration has been applied; skipped otherwise)
+  "ArtworkContextConfirmation", "ArtworkGenerationJob", "ArtworkGenerationAttempt", "ArtworkCandidate",
+  "ArtworkVersion", "ArtworkRefinementRequest", "ArtworkSelectionEvent", "ArtworkTechnicalCheck",
 ] as const;
-const BUCKETS = ["homies-references", "homies-previews"] as const;
+const BUCKETS = ["homies-references", "homies-previews", "homies-candidates"] as const;
 const PROBE_DIR = "smoke-test";
 const APP_PORT = 3200;
 const sha = (s: string | Buffer) => createHash("sha256").update(s).digest("hex");
@@ -68,6 +71,10 @@ async function snapshot(admin: HomiesClient) {
   const counts: Record<string, number> = {};
   for (const t of TABLES) {
     const { count, error } = await admin.from(t).select("*", { count: "exact", head: true });
+    if (error && t.startsWith("Artwork") && t !== "ArtworkPlan") {
+      counts[t] = -1; // table not present yet (Phase 03 migration not applied)
+      continue;
+    }
     if (error) throw new Error(`count ${t}: ${error.message}`);
     counts[t] = count ?? 0;
   }
@@ -94,6 +101,10 @@ async function snapshot(admin: HomiesClient) {
   const storage: Record<string, string[]> = {};
   for (const b of BUCKETS) {
     const { data, error } = await admin.storage.from(b).list("", { limit: 1000 });
+    if (error && b === "homies-candidates") {
+      storage[b] = ["(bucket not present)"];
+      continue;
+    }
     if (error) throw new Error(error.message);
     storage[b] = (data ?? []).map((o) => o.name).sort();
   }

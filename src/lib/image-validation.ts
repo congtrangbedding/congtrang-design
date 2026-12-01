@@ -23,7 +23,9 @@ const MIME: Record<ValidatedImage["format"], string> = {
  * Validates the actual image CONTENT (not the filename or declared MIME type):
  * size, real format via decoder, dimensions, and a full decode to catch corrupt files.
  */
-export async function validateImage(data: Buffer, maxBytes: number): Promise<ValidatedImage> {
+export type ImageLimits = { minSidePx: number; maxSidePx: number; maxPixels: number };
+
+export async function validateImage(data: Buffer, maxBytes: number, limits: ImageLimits = IMAGE_LIMITS): Promise<ValidatedImage> {
   if (data.length === 0) throw new ImageValidationError("Tệp trống.");
   if (data.length > maxBytes) {
     throw new ImageValidationError(
@@ -33,8 +35,11 @@ export async function validateImage(data: Buffer, maxBytes: number): Promise<Val
 
   let meta: Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
   try {
-    meta = await sharp(data, { limitInputPixels: IMAGE_LIMITS.maxPixels }).metadata();
-  } catch {
+    meta = await sharp(data, { limitInputPixels: limits.maxPixels }).metadata();
+  } catch (e) {
+    if (e instanceof Error && /pixel limit/i.test(e.message)) {
+      throw new ImageValidationError(`Ảnh quá lớn (vượt ${Math.round(limits.maxPixels / 1e6)} triệu điểm ảnh).`);
+    }
     throw new ImageValidationError("Không đọc được nội dung ảnh. Chỉ chấp nhận PNG, JPEG hoặc WebP hợp lệ.");
   }
 
@@ -46,16 +51,16 @@ export async function validateImage(data: Buffer, maxBytes: number): Promise<Val
 
   const { width, height } = meta;
   if (!width || !height) throw new ImageValidationError("Không xác định được kích thước ảnh.");
-  if (Math.min(width, height) < IMAGE_LIMITS.minSidePx) {
-    throw new ImageValidationError(`Ảnh quá nhỏ (${width}×${height}). Cạnh ngắn tối thiểu ${IMAGE_LIMITS.minSidePx}px.`);
+  if (Math.min(width, height) < limits.minSidePx) {
+    throw new ImageValidationError(`Ảnh quá nhỏ (${width}×${height}). Cạnh ngắn tối thiểu ${limits.minSidePx}px.`);
   }
-  if (Math.max(width, height) > IMAGE_LIMITS.maxSidePx) {
-    throw new ImageValidationError(`Ảnh quá lớn (${width}×${height}). Cạnh dài tối đa ${IMAGE_LIMITS.maxSidePx}px.`);
+  if (Math.max(width, height) > limits.maxSidePx || width * height > limits.maxPixels) {
+    throw new ImageValidationError(`Ảnh quá lớn (${width}×${height}). Cạnh dài tối đa ${limits.maxSidePx}px, tối đa ${Math.round(limits.maxPixels / 1e6)} triệu điểm ảnh.`);
   }
 
   try {
     // Full decode: rejects truncated or corrupt files that still have a valid header.
-    await sharp(data, { limitInputPixels: IMAGE_LIMITS.maxPixels, failOn: "error" }).stats();
+    await sharp(data, { limitInputPixels: limits.maxPixels, failOn: "error" }).stats();
   } catch {
     throw new ImageValidationError("Ảnh bị hỏng hoặc không đầy đủ.");
   }

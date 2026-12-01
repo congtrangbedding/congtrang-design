@@ -77,14 +77,14 @@ isOneToOne: false
                   ]
                 },"AiUsageLog": {
                   Row: {
-                    "actualCostVnd": number | null,"completedAt": string | null,"costStatus": Database["public"]['Enums']["CostStatus"],"createdAt": string,"createdBy": string | null,"errorCode": string | null,"errorMessage": string | null,"estimatedCostVnd": number,"id": string,"inputTokens": number | null,"model": string | null,"operation": string,"outputTokens": number | null,"projectId": string | null,"provider": Database["public"]['Enums']["AiProvider"],"requestKey": string,"status": Database["public"]['Enums']["UsageStatus"]
+                    "actualCostVnd": number | null,"chargeAssumed": boolean,"completedAt": string | null,"costStatus": Database["public"]['Enums']["CostStatus"],"createdAt": string,"createdBy": string | null,"errorCode": string | null,"errorMessage": string | null,"estimatedCostVnd": number,"id": string,"inputTokens": number | null,"model": string | null,"operation": string,"outputTokens": number | null,"projectId": string | null,"provider": Database["public"]['Enums']["AiProvider"],"requestKey": string,"status": Database["public"]['Enums']["UsageStatus"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "actualCostVnd"?: number | null,"completedAt"?: string | null,"costStatus"?: Database["public"]['Enums']["CostStatus"],"createdAt"?: string,"createdBy"?: string | null,"errorCode"?: string | null,"errorMessage"?: string | null,"estimatedCostVnd"?: number,"id"?: string,"inputTokens"?: number | null,"model"?: string | null,"operation": string,"outputTokens"?: number | null,"projectId"?: string | null,"provider": Database["public"]['Enums']["AiProvider"],"requestKey": string,"status"?: Database["public"]['Enums']["UsageStatus"]
+                    "actualCostVnd"?: number | null,"chargeAssumed"?: boolean,"completedAt"?: string | null,"costStatus"?: Database["public"]['Enums']["CostStatus"],"createdAt"?: string,"createdBy"?: string | null,"errorCode"?: string | null,"errorMessage"?: string | null,"estimatedCostVnd"?: number,"id"?: string,"inputTokens"?: number | null,"model"?: string | null,"operation": string,"outputTokens"?: number | null,"projectId"?: string | null,"provider": Database["public"]['Enums']["AiProvider"],"requestKey": string,"status"?: Database["public"]['Enums']["UsageStatus"]
                   }
                   Update: {
-                    "actualCostVnd"?: number | null,"completedAt"?: string | null,"costStatus"?: Database["public"]['Enums']["CostStatus"],"createdAt"?: string,"createdBy"?: string | null,"errorCode"?: string | null,"errorMessage"?: string | null,"estimatedCostVnd"?: number,"id"?: string,"inputTokens"?: number | null,"model"?: string | null,"operation"?: string,"outputTokens"?: number | null,"projectId"?: string | null,"provider"?: Database["public"]['Enums']["AiProvider"],"requestKey"?: string,"status"?: Database["public"]['Enums']["UsageStatus"]
+                    "actualCostVnd"?: number | null,"chargeAssumed"?: boolean,"completedAt"?: string | null,"costStatus"?: Database["public"]['Enums']["CostStatus"],"createdAt"?: string,"createdBy"?: string | null,"errorCode"?: string | null,"errorMessage"?: string | null,"estimatedCostVnd"?: number,"id"?: string,"inputTokens"?: number | null,"model"?: string | null,"operation"?: string,"outputTokens"?: number | null,"projectId"?: string | null,"provider"?: Database["public"]['Enums']["AiProvider"],"requestKey"?: string,"status"?: Database["public"]['Enums']["UsageStatus"]
                   }
                   Relationships: [
                     {
@@ -123,6 +123,176 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"ArtworkCandidate": {
+                  Row: {
+                    "artworkPlanId": string,"briefId": string,"code": string,"createdAt": string,"createdBy": string | null,"currentVersionId": string | null,"favorite": boolean,"id": string,"jobId": string | null,"projectId": string,"sourceModel": string | null,"sourceProvider": Database["public"]['Enums']["AiProvider"],"status": Database["public"]['Enums']["CandidateStatus"],"updatedAt": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "artworkPlanId": string,"briefId": string,"code": string,"createdAt"?: string,"createdBy"?: string | null,"currentVersionId"?: string | null,"favorite"?: boolean,"id"?: string,"jobId"?: string | null,"projectId": string,"sourceModel"?: string | null,"sourceProvider": Database["public"]['Enums']["AiProvider"],"status"?: Database["public"]['Enums']["CandidateStatus"],"updatedAt"?: string
+                  }
+                  Update: {
+                    "artworkPlanId"?: string,"briefId"?: string,"code"?: string,"createdAt"?: string,"createdBy"?: string | null,"currentVersionId"?: string | null,"favorite"?: boolean,"id"?: string,"jobId"?: string | null,"projectId"?: string,"sourceModel"?: string | null,"sourceProvider"?: Database["public"]['Enums']["AiProvider"],"status"?: Database["public"]['Enums']["CandidateStatus"],"updatedAt"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ArtworkCandidate_artworkPlanId_fkey"
+      columns: ["artworkPlanId"]
+isOneToOne: false
+      referencedRelation: "ArtworkPlan"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkCandidate_briefId_fkey"
+      columns: ["briefId"]
+isOneToOne: false
+      referencedRelation: "DesignBrief"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkCandidate_currentVersionId_fkey"
+      columns: ["currentVersionId"]
+isOneToOne: false
+      referencedRelation: "ArtworkVersion"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkCandidate_jobId_fkey"
+      columns: ["jobId"]
+isOneToOne: false
+      referencedRelation: "ArtworkGenerationJob"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkCandidate_projectId_fkey"
+      columns: ["projectId"]
+isOneToOne: false
+      referencedRelation: "DesignProject"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ArtworkContextConfirmation": {
+                  Row: {
+                    "artworkPlanId": string,"briefId": string,"confirmedBy": string | null,"createdAt": string,"id": string,"projectId": string,"referenceIds": (string)[],"referenceVersionIds": (string)[],"snapshot": NonNullable<Json>,"typographyMode": Database["public"]['Enums']["TypographyMode"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "artworkPlanId": string,"briefId": string,"confirmedBy"?: string | null,"createdAt"?: string,"id"?: string,"projectId": string,"referenceIds"?: (string)[],"referenceVersionIds"?: (string)[],"snapshot": NonNullable<Json>,"typographyMode": Database["public"]['Enums']["TypographyMode"]
+                  }
+                  Update: {
+                    "artworkPlanId"?: string,"briefId"?: string,"confirmedBy"?: string | null,"createdAt"?: string,"id"?: string,"projectId"?: string,"referenceIds"?: (string)[],"referenceVersionIds"?: (string)[],"snapshot"?: NonNullable<Json>,"typographyMode"?: Database["public"]['Enums']["TypographyMode"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ArtworkContextConfirmation_artworkPlanId_fkey"
+      columns: ["artworkPlanId"]
+isOneToOne: false
+      referencedRelation: "ArtworkPlan"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkContextConfirmation_briefId_fkey"
+      columns: ["briefId"]
+isOneToOne: false
+      referencedRelation: "DesignBrief"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkContextConfirmation_projectId_fkey"
+      columns: ["projectId"]
+isOneToOne: false
+      referencedRelation: "DesignProject"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ArtworkGenerationAttempt": {
+                  Row: {
+                    "artworkPlanId": string,"baseVersionId": string | null,"completedAt": string | null,"createdAt": string,"durationMs": number | null,"errorCode": string | null,"errorMessage": string | null,"estimatedCostVnd": number,"id": string,"jobId": string,"model": string | null,"operation": string,"params": NonNullable<Json>,"possiblyCharged": boolean,"projectId": string,"promptSnapshot": string,"provider": Database["public"]['Enums']["AiProvider"],"providerRequestId": string | null,"recoveryRef": string | null,"referenceIds": (string)[],"resultVersionId": string | null,"retryOfAttemptId": string | null,"slot": number,"startedAt": string | null,"status": Database["public"]['Enums']["ArtworkAttemptStatus"],"usageLogId": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "artworkPlanId": string,"baseVersionId"?: string | null,"completedAt"?: string | null,"createdAt"?: string,"durationMs"?: number | null,"errorCode"?: string | null,"errorMessage"?: string | null,"estimatedCostVnd"?: number,"id"?: string,"jobId": string,"model"?: string | null,"operation": string,"params"?: NonNullable<Json>,"possiblyCharged"?: boolean,"projectId": string,"promptSnapshot": string,"provider": Database["public"]['Enums']["AiProvider"],"providerRequestId"?: string | null,"recoveryRef"?: string | null,"referenceIds"?: (string)[],"resultVersionId"?: string | null,"retryOfAttemptId"?: string | null,"slot": number,"startedAt"?: string | null,"status"?: Database["public"]['Enums']["ArtworkAttemptStatus"],"usageLogId"?: string | null
+                  }
+                  Update: {
+                    "artworkPlanId"?: string,"baseVersionId"?: string | null,"completedAt"?: string | null,"createdAt"?: string,"durationMs"?: number | null,"errorCode"?: string | null,"errorMessage"?: string | null,"estimatedCostVnd"?: number,"id"?: string,"jobId"?: string,"model"?: string | null,"operation"?: string,"params"?: NonNullable<Json>,"possiblyCharged"?: boolean,"projectId"?: string,"promptSnapshot"?: string,"provider"?: Database["public"]['Enums']["AiProvider"],"providerRequestId"?: string | null,"recoveryRef"?: string | null,"referenceIds"?: (string)[],"resultVersionId"?: string | null,"retryOfAttemptId"?: string | null,"slot"?: number,"startedAt"?: string | null,"status"?: Database["public"]['Enums']["ArtworkAttemptStatus"],"usageLogId"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ArtworkGenerationAttempt_artworkPlanId_fkey"
+      columns: ["artworkPlanId"]
+isOneToOne: false
+      referencedRelation: "ArtworkPlan"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkGenerationAttempt_baseVersionId_fkey"
+      columns: ["baseVersionId"]
+isOneToOne: false
+      referencedRelation: "ArtworkVersion"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkGenerationAttempt_jobId_fkey"
+      columns: ["jobId"]
+isOneToOne: false
+      referencedRelation: "ArtworkGenerationJob"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkGenerationAttempt_projectId_fkey"
+      columns: ["projectId"]
+isOneToOne: false
+      referencedRelation: "DesignProject"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkGenerationAttempt_resultVersionId_fkey"
+      columns: ["resultVersionId"]
+isOneToOne: false
+      referencedRelation: "ArtworkVersion"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkGenerationAttempt_retryOfAttemptId_fkey"
+      columns: ["retryOfAttemptId"]
+isOneToOne: true
+      referencedRelation: "ArtworkGenerationAttempt"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkGenerationAttempt_usageLogId_fkey"
+      columns: ["usageLogId"]
+isOneToOne: false
+      referencedRelation: "AiUsageLog"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ArtworkGenerationJob": {
+                  Row: {
+                    "artworkPlanId": string,"briefId": string,"completedAt": string | null,"confirmationId": string,"createdAt": string,"createdBy": string | null,"estimatedCostVnd": number,"id": string,"mode": Database["public"]['Enums']["ArtworkJobMode"],"projectId": string,"requestedCount": number,"requestKey": string,"settings": NonNullable<Json>,"status": Database["public"]['Enums']["ArtworkJobStatus"],"updatedAt": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "artworkPlanId": string,"briefId": string,"completedAt"?: string | null,"confirmationId": string,"createdAt"?: string,"createdBy"?: string | null,"estimatedCostVnd"?: number,"id"?: string,"mode": Database["public"]['Enums']["ArtworkJobMode"],"projectId": string,"requestedCount": number,"requestKey": string,"settings"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["ArtworkJobStatus"],"updatedAt"?: string
+                  }
+                  Update: {
+                    "artworkPlanId"?: string,"briefId"?: string,"completedAt"?: string | null,"confirmationId"?: string,"createdAt"?: string,"createdBy"?: string | null,"estimatedCostVnd"?: number,"id"?: string,"mode"?: Database["public"]['Enums']["ArtworkJobMode"],"projectId"?: string,"requestedCount"?: number,"requestKey"?: string,"settings"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["ArtworkJobStatus"],"updatedAt"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ArtworkGenerationJob_artworkPlanId_fkey"
+      columns: ["artworkPlanId"]
+isOneToOne: false
+      referencedRelation: "ArtworkPlan"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkGenerationJob_briefId_fkey"
+      columns: ["briefId"]
+isOneToOne: false
+      referencedRelation: "DesignBrief"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkGenerationJob_confirmationId_fkey"
+      columns: ["confirmationId"]
+isOneToOne: false
+      referencedRelation: "ArtworkContextConfirmation"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkGenerationJob_projectId_fkey"
+      columns: ["projectId"]
+isOneToOne: false
+      referencedRelation: "DesignProject"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ArtworkPlan": {
                   Row: {
                     "aspectRatio": string,"briefId": string,"createdAt": string,"designCode": string,"exactText": string,"heightCm": number,"id": string,"plan": NonNullable<Json>,"position": number,"projectId": string,"shape": Database["public"]['Enums']["ArtworkShape"],"widthCm": number
@@ -146,6 +316,140 @@ isOneToOne: false
       columns: ["projectId"]
 isOneToOne: false
       referencedRelation: "DesignProject"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ArtworkRefinementRequest": {
+                  Row: {
+                    "baseVersionId": string,"candidateId": string,"createdAt": string,"createdBy": string | null,"id": string,"instructions": string,"jobId": string | null,"method": string,"provider": Database["public"]['Enums']["AiProvider"] | null,"resultVersionId": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "baseVersionId": string,"candidateId": string,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"instructions": string,"jobId"?: string | null,"method": string,"provider"?: Database["public"]['Enums']["AiProvider"] | null,"resultVersionId"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "baseVersionId"?: string,"candidateId"?: string,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"instructions"?: string,"jobId"?: string | null,"method"?: string,"provider"?: Database["public"]['Enums']["AiProvider"] | null,"resultVersionId"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ArtworkRefinementRequest_baseVersionId_fkey"
+      columns: ["baseVersionId"]
+isOneToOne: false
+      referencedRelation: "ArtworkVersion"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkRefinementRequest_candidateId_fkey"
+      columns: ["candidateId"]
+isOneToOne: false
+      referencedRelation: "ArtworkCandidate"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkRefinementRequest_jobId_fkey"
+      columns: ["jobId"]
+isOneToOne: false
+      referencedRelation: "ArtworkGenerationJob"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkRefinementRequest_resultVersionId_fkey"
+      columns: ["resultVersionId"]
+isOneToOne: false
+      referencedRelation: "ArtworkVersion"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ArtworkSelectionEvent": {
+                  Row: {
+                    "action": string,"blind": boolean,"candidateId": string,"createdAt": string,"createdBy": string | null,"id": string,"reason": string | null,"versionId": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"blind"?: boolean,"candidateId": string,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"reason"?: string | null,"versionId"?: string | null
+                  }
+                  Update: {
+                    "action"?: string,"blind"?: boolean,"candidateId"?: string,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"reason"?: string | null,"versionId"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ArtworkSelectionEvent_candidateId_fkey"
+      columns: ["candidateId"]
+isOneToOne: false
+      referencedRelation: "ArtworkCandidate"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkSelectionEvent_versionId_fkey"
+      columns: ["versionId"]
+isOneToOne: false
+      referencedRelation: "ArtworkVersion"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ArtworkTechnicalCheck": {
+                  Row: {
+                    "checks": NonNullable<Json>,"createdAt": string,"id": string,"status": Database["public"]['Enums']["TechnicalCheckStatus"],"versionId": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checks": NonNullable<Json>,"createdAt"?: string,"id"?: string,"status": Database["public"]['Enums']["TechnicalCheckStatus"],"versionId": string
+                  }
+                  Update: {
+                    "checks"?: NonNullable<Json>,"createdAt"?: string,"id"?: string,"status"?: Database["public"]['Enums']["TechnicalCheckStatus"],"versionId"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ArtworkTechnicalCheck_versionId_fkey"
+      columns: ["versionId"]
+isOneToOne: true
+      referencedRelation: "ArtworkVersion"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ArtworkVersion": {
+                  Row: {
+                    "artworkPlanId": string,"attemptId": string | null,"candidateId": string,"createdAt": string,"createdBy": string | null,"derivation": Json | null,"externalSource": string | null,"fileSizeBytes": number,"height": number,"id": string,"instructions": string | null,"kind": Database["public"]['Enums']["ArtworkVersionKind"],"mimeType": string,"model": string | null,"notes": string | null,"parentVersionId": string | null,"previewKey": string,"previewSizeBytes": number,"projectId": string,"prompt": string | null,"provider": Database["public"]['Enums']["AiProvider"] | null,"refinementRequestId": string | null,"sha256": string,"storageKey": string,"versionNumber": number,"width": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "artworkPlanId": string,"attemptId"?: string | null,"candidateId": string,"createdAt"?: string,"createdBy"?: string | null,"derivation"?: Json | null,"externalSource"?: string | null,"fileSizeBytes": number,"height": number,"id"?: string,"instructions"?: string | null,"kind": Database["public"]['Enums']["ArtworkVersionKind"],"mimeType": string,"model"?: string | null,"notes"?: string | null,"parentVersionId"?: string | null,"previewKey": string,"previewSizeBytes": number,"projectId": string,"prompt"?: string | null,"provider"?: Database["public"]['Enums']["AiProvider"] | null,"refinementRequestId"?: string | null,"sha256": string,"storageKey": string,"versionNumber": number,"width": number
+                  }
+                  Update: {
+                    "artworkPlanId"?: string,"attemptId"?: string | null,"candidateId"?: string,"createdAt"?: string,"createdBy"?: string | null,"derivation"?: Json | null,"externalSource"?: string | null,"fileSizeBytes"?: number,"height"?: number,"id"?: string,"instructions"?: string | null,"kind"?: Database["public"]['Enums']["ArtworkVersionKind"],"mimeType"?: string,"model"?: string | null,"notes"?: string | null,"parentVersionId"?: string | null,"previewKey"?: string,"previewSizeBytes"?: number,"projectId"?: string,"prompt"?: string | null,"provider"?: Database["public"]['Enums']["AiProvider"] | null,"refinementRequestId"?: string | null,"sha256"?: string,"storageKey"?: string,"versionNumber"?: number,"width"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ArtworkVersion_artworkPlanId_fkey"
+      columns: ["artworkPlanId"]
+isOneToOne: false
+      referencedRelation: "ArtworkPlan"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkVersion_attemptId_fkey"
+      columns: ["attemptId"]
+isOneToOne: false
+      referencedRelation: "ArtworkGenerationAttempt"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkVersion_candidateId_fkey"
+      columns: ["candidateId"]
+isOneToOne: false
+      referencedRelation: "ArtworkCandidate"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkVersion_parentVersionId_fkey"
+      columns: ["parentVersionId"]
+isOneToOne: false
+      referencedRelation: "ArtworkVersion"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkVersion_projectId_fkey"
+      columns: ["projectId"]
+isOneToOne: false
+      referencedRelation: "DesignProject"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkVersion_refinementRequestId_fkey"
+      columns: ["refinementRequestId"]
+isOneToOne: false
+      referencedRelation: "ArtworkRefinementRequest"
       referencedColumns: ["id"]
     }
                   ]
@@ -465,6 +769,29 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"artwork_candidate_action":
+{ Args: { "p_action": string,"p_blind"?: boolean,"p_candidate_id": string,"p_reason": string,"p_version_id"?: string }; Returns: {
+              "artworkPlanId": string,
+"briefId": string,
+"code": string,
+"createdAt": string,
+"createdBy": string | null,
+"currentVersionId": string | null,
+"favorite": boolean,
+"id": string,
+"jobId": string | null,
+"projectId": string,
+"sourceModel": string | null,
+"sourceProvider": Database["public"]['Enums']["AiProvider"],
+"status": Database["public"]['Enums']["CandidateStatus"],
+"updatedAt": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "ArtworkCandidate"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "attach_original_image":
 { Args: { "p_id": string,"p_image": Json }; Returns: {
               "classification": Database["public"]['Enums']["ReferenceClassification"],
@@ -500,9 +827,13 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"cancel_artwork_job":
+{ Args: { "p_job_id": string }; Returns: number
+                           },
 "complete_ai_usage":
 { Args: { "p_actual_cost_vnd"?: number,"p_error_code"?: string,"p_error_message"?: string,"p_id": string,"p_input_tokens"?: number,"p_output_tokens"?: number,"p_status": Database["public"]['Enums']["UsageStatus"] }; Returns: {
               "actualCostVnd": number | null,
+"chargeAssumed": boolean,
 "completedAt": string | null,
 "costStatus": Database["public"]['Enums']["CostStatus"],
 "createdAt": string,
@@ -523,6 +854,30 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "AiUsageLog"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"create_artwork_job":
+{ Args: { "p_base_version_id"?: string,"p_confirmation_id": string,"p_mode": Database["public"]['Enums']["ArtworkJobMode"],"p_request_key": string,"p_settings": Json,"p_slots": Json }; Returns: {
+              "artworkPlanId": string,
+"briefId": string,
+"completedAt": string | null,
+"confirmationId": string,
+"createdAt": string,
+"createdBy": string | null,
+"estimatedCostVnd": number,
+"id": string,
+"mode": Database["public"]['Enums']["ArtworkJobMode"],
+"projectId": string,
+"requestedCount": number,
+"requestKey": string,
+"settings": NonNullable<Json>,
+"status": Database["public"]['Enums']["ArtworkJobStatus"],
+"updatedAt": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "ArtworkGenerationJob"
         isOneToOne: false
         isSetofReturn: true
       } },
@@ -600,12 +955,88 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"finish_artwork_attempt":
+{ Args: { "p_actual_cost_vnd"?: number,"p_attempt_id": string,"p_error_code"?: string,"p_error_message"?: string,"p_input_tokens"?: number,"p_model"?: string,"p_output_tokens"?: number,"p_possibly_charged"?: boolean,"p_recovery_ref"?: string,"p_request_id"?: string,"p_status": Database["public"]['Enums']["ArtworkAttemptStatus"] }; Returns: {
+              "artworkPlanId": string,
+"baseVersionId": string | null,
+"completedAt": string | null,
+"createdAt": string,
+"durationMs": number | null,
+"errorCode": string | null,
+"errorMessage": string | null,
+"estimatedCostVnd": number,
+"id": string,
+"jobId": string,
+"model": string | null,
+"operation": string,
+"params": NonNullable<Json>,
+"possiblyCharged": boolean,
+"projectId": string,
+"promptSnapshot": string,
+"provider": Database["public"]['Enums']["AiProvider"],
+"providerRequestId": string | null,
+"recoveryRef": string | null,
+"referenceIds": (string)[],
+"resultVersionId": string | null,
+"retryOfAttemptId": string | null,
+"slot": number,
+"startedAt": string | null,
+"status": Database["public"]['Enums']["ArtworkAttemptStatus"],
+"usageLogId": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "ArtworkGenerationAttempt"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"homies_storage_usage":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "is_app_member":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "knowledge_stats":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"mark_stale_artwork_attempts":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"reconcile_artwork_attempt":
+{ Args: { "p_actual_cost_vnd": number,"p_attempt_id": string,"p_charged": boolean,"p_note": string }; Returns: {
+              "artworkPlanId": string,
+"baseVersionId": string | null,
+"completedAt": string | null,
+"createdAt": string,
+"durationMs": number | null,
+"errorCode": string | null,
+"errorMessage": string | null,
+"estimatedCostVnd": number,
+"id": string,
+"jobId": string,
+"model": string | null,
+"operation": string,
+"params": NonNullable<Json>,
+"possiblyCharged": boolean,
+"projectId": string,
+"promptSnapshot": string,
+"provider": Database["public"]['Enums']["AiProvider"],
+"providerRequestId": string | null,
+"recoveryRef": string | null,
+"referenceIds": (string)[],
+"resultVersionId": string | null,
+"retryOfAttemptId": string | null,
+"slot": number,
+"startedAt": string | null,
+"status": Database["public"]['Enums']["ArtworkAttemptStatus"],
+"usageLogId": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "ArtworkGenerationAttempt"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "record_failed_run":
 { Args: { "p_error": string,"p_kind": Database["public"]['Enums']["CreativeRunKind"],"p_model": string,"p_project_id": string,"p_provider": Database["public"]['Enums']["AiProvider"],"p_snapshot_id": string,"p_usage_log_id": string }; Returns: {
               "contextSnapshotId": string | null,
@@ -632,6 +1063,7 @@ isOneToOne: false
 "reserve_ai_usage":
 { Args: { "p_estimated_cost_vnd": number,"p_model": string,"p_operation": string,"p_project_id": string,"p_provider": Database["public"]['Enums']["AiProvider"],"p_request_key": string }; Returns: {
               "actualCostVnd": number | null,
+"chargeAssumed": boolean,
 "completedAt": string | null,
 "costStatus": Database["public"]['Enums']["CostStatus"],
 "createdAt": string,
@@ -655,6 +1087,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"retry_failed_artwork_attempts":
+{ Args: { "p_job_id": string }; Returns: number
+                           },
 "revise_rule":
 { Args: { "p_change_note": string,"p_product_line_codes"?: (string)[],"p_rationale"?: string,"p_rule_code": string,"p_source_evaluation_ids"?: (string)[],"p_statement": string }; Returns: {
               "changeNote": string | null,
@@ -670,6 +1105,41 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "ExpertRule"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"save_artwork_version":
+{ Args: { "p_attempt_id": string,"p_candidate_id": string,"p_check_status": Database["public"]['Enums']["TechnicalCheckStatus"],"p_checks": Json,"p_meta": Json,"p_parent_version_id": string,"p_plan_id": string,"p_refinement_id": string }; Returns: {
+              "artworkPlanId": string,
+"attemptId": string | null,
+"candidateId": string,
+"createdAt": string,
+"createdBy": string | null,
+"derivation": Json | null,
+"externalSource": string | null,
+"fileSizeBytes": number,
+"height": number,
+"id": string,
+"instructions": string | null,
+"kind": Database["public"]['Enums']["ArtworkVersionKind"],
+"mimeType": string,
+"model": string | null,
+"notes": string | null,
+"parentVersionId": string | null,
+"previewKey": string,
+"previewSizeBytes": number,
+"projectId": string,
+"prompt": string | null,
+"provider": Database["public"]['Enums']["AiProvider"] | null,
+"refinementRequestId": string | null,
+"sha256": string,
+"storageKey": string,
+"versionNumber": number,
+"width": number
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "ArtworkVersion"
         isOneToOne: false
         isSetofReturn: true
       } },
@@ -870,6 +1340,76 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"skip_artwork_attempt":
+{ Args: { "p_attempt_id": string,"p_message": string }; Returns: {
+              "artworkPlanId": string,
+"baseVersionId": string | null,
+"completedAt": string | null,
+"createdAt": string,
+"durationMs": number | null,
+"errorCode": string | null,
+"errorMessage": string | null,
+"estimatedCostVnd": number,
+"id": string,
+"jobId": string,
+"model": string | null,
+"operation": string,
+"params": NonNullable<Json>,
+"possiblyCharged": boolean,
+"projectId": string,
+"promptSnapshot": string,
+"provider": Database["public"]['Enums']["AiProvider"],
+"providerRequestId": string | null,
+"recoveryRef": string | null,
+"referenceIds": (string)[],
+"resultVersionId": string | null,
+"retryOfAttemptId": string | null,
+"slot": number,
+"startedAt": string | null,
+"status": Database["public"]['Enums']["ArtworkAttemptStatus"],
+"usageLogId": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "ArtworkGenerationAttempt"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"start_artwork_attempt":
+{ Args: { "p_attempt_id": string }; Returns: {
+              "artworkPlanId": string,
+"baseVersionId": string | null,
+"completedAt": string | null,
+"createdAt": string,
+"durationMs": number | null,
+"errorCode": string | null,
+"errorMessage": string | null,
+"estimatedCostVnd": number,
+"id": string,
+"jobId": string,
+"model": string | null,
+"operation": string,
+"params": NonNullable<Json>,
+"possiblyCharged": boolean,
+"projectId": string,
+"promptSnapshot": string,
+"provider": Database["public"]['Enums']["AiProvider"],
+"providerRequestId": string | null,
+"recoveryRef": string | null,
+"referenceIds": (string)[],
+"resultVersionId": string | null,
+"retryOfAttemptId": string | null,
+"slot": number,
+"startedAt": string | null,
+"status": Database["public"]['Enums']["ArtworkAttemptStatus"],
+"usageLogId": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "ArtworkGenerationAttempt"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "update_reference_metadata":
 { Args: { "p_classification": Database["public"]['Enums']["ReferenceClassification"],"p_collection"?: string,"p_id": string,"p_notes"?: string,"p_product_line_code": string,"p_style"?: string,"p_tags"?: (string)[],"p_title": string }; Returns: {
               "classification": Database["public"]['Enums']["ReferenceClassification"],
@@ -907,7 +1447,7 @@ isOneToOne: false
       } }
           }
           Enums: {
-            "AiProvider": "MOCK"|"MANUAL"|"OPENAI"|"GEMINI","ArtworkShape": "RECTANGLE"|"SQUARE"|"ROUND"|"OVAL"|"CUSTOM","BriefStatus": "DRAFT"|"APPROVED","ConceptStatus": "CANDIDATE"|"SELECTED"|"REJECTED","Confidence": "LOW"|"MEDIUM"|"HIGH"|"VERY_HIGH","CostStatus": "NONE"|"ESTIMATED"|"ACTUAL","CreativeRunKind": "CONCEPTS"|"BRIEF"|"RULE_EXTRACTION","DesignProjectStatus": "DRAFT"|"CONCEPTS_READY"|"CONCEPT_SELECTED"|"BRIEF_DRAFT"|"BRIEF_APPROVED"|"PROMPTS_READY","EvaluatorType": "FOUNDER"|"AI_HISTORICAL","ImageStatus": "AWAITING_UPLOAD"|"UPLOADED","ProductType": "SINGLE_MAT"|"COMBO_2"|"COMBO_3"|"CUSTOM_COLLECTION","PromptTarget": "OPENAI_IMAGE"|"GEMINI_IMAGE"|"MANUAL_CHATGPT"|"MANUAL_GEMINI","ReferenceClassification": "GOLDEN_REFERENCE"|"POSITIVE_REFERENCE"|"NEGATIVE_REFERENCE"|"GENERAL_REFERENCE","RuleStatus": "PROPOSED"|"CONFIRMED"|"ARCHIVED","RunStatus": "SUCCEEDED"|"FAILED","UsageStatus": "PENDING"|"SUCCEEDED"|"FAILED"|"BLOCKED","ValidationStatus": "PENDING"|"PASSED"|"FAILED"
+            "AiProvider": "MOCK"|"MANUAL"|"OPENAI"|"GEMINI","ArtworkAttemptStatus": "PENDING"|"RUNNING"|"SUCCEEDED"|"FAILED"|"CANCELLED"|"UNKNOWN_PROVIDER_STATUS"|"RECOVERY_PENDING","ArtworkJobMode": "MANUAL"|"SINGLE"|"PREMIUM"|"REFINEMENT","ArtworkJobStatus": "PENDING"|"RUNNING"|"SUCCEEDED"|"PARTIALLY_SUCCEEDED"|"FAILED"|"CANCELLED"|"UNKNOWN_PROVIDER_STATUS","ArtworkShape": "RECTANGLE"|"SQUARE"|"ROUND"|"OVAL"|"CUSTOM","ArtworkVersionKind": "GENERATED"|"MANUAL_IMPORT"|"PROVIDER_EDIT"|"MANUAL_REVISION"|"TEXT_LAYER"|"SIGNATURE"|"CROP_PAD","BriefStatus": "DRAFT"|"APPROVED","CandidateStatus": "ACTIVE"|"SHORTLISTED"|"REJECTED"|"ARCHIVED"|"SELECTED_FOR_REVIEW","ConceptStatus": "CANDIDATE"|"SELECTED"|"REJECTED","Confidence": "LOW"|"MEDIUM"|"HIGH"|"VERY_HIGH","CostStatus": "NONE"|"ESTIMATED"|"ACTUAL","CreativeRunKind": "CONCEPTS"|"BRIEF"|"RULE_EXTRACTION","DesignProjectStatus": "DRAFT"|"CONCEPTS_READY"|"CONCEPT_SELECTED"|"BRIEF_DRAFT"|"BRIEF_APPROVED"|"PROMPTS_READY","EvaluatorType": "FOUNDER"|"AI_HISTORICAL","ImageStatus": "AWAITING_UPLOAD"|"UPLOADED","ProductType": "SINGLE_MAT"|"COMBO_2"|"COMBO_3"|"CUSTOM_COLLECTION","PromptTarget": "OPENAI_IMAGE"|"GEMINI_IMAGE"|"MANUAL_CHATGPT"|"MANUAL_GEMINI","ReferenceClassification": "GOLDEN_REFERENCE"|"POSITIVE_REFERENCE"|"NEGATIVE_REFERENCE"|"GENERAL_REFERENCE","RuleStatus": "PROPOSED"|"CONFIRMED"|"ARCHIVED","RunStatus": "SUCCEEDED"|"FAILED","TechnicalCheckStatus": "PASSED"|"WARNING"|"FAILED","TypographyMode": "AI_TEXT"|"TEXT_LAYER","UsageStatus": "PENDING"|"SUCCEEDED"|"FAILED"|"BLOCKED","ValidationStatus": "PENDING"|"PASSED"|"FAILED"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1027,7 +1567,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "AiProvider": ["MOCK", "MANUAL", "OPENAI", "GEMINI"],"ArtworkShape": ["RECTANGLE", "SQUARE", "ROUND", "OVAL", "CUSTOM"],"BriefStatus": ["DRAFT", "APPROVED"],"ConceptStatus": ["CANDIDATE", "SELECTED", "REJECTED"],"Confidence": ["LOW", "MEDIUM", "HIGH", "VERY_HIGH"],"CostStatus": ["NONE", "ESTIMATED", "ACTUAL"],"CreativeRunKind": ["CONCEPTS", "BRIEF", "RULE_EXTRACTION"],"DesignProjectStatus": ["DRAFT", "CONCEPTS_READY", "CONCEPT_SELECTED", "BRIEF_DRAFT", "BRIEF_APPROVED", "PROMPTS_READY"],"EvaluatorType": ["FOUNDER", "AI_HISTORICAL"],"ImageStatus": ["AWAITING_UPLOAD", "UPLOADED"],"ProductType": ["SINGLE_MAT", "COMBO_2", "COMBO_3", "CUSTOM_COLLECTION"],"PromptTarget": ["OPENAI_IMAGE", "GEMINI_IMAGE", "MANUAL_CHATGPT", "MANUAL_GEMINI"],"ReferenceClassification": ["GOLDEN_REFERENCE", "POSITIVE_REFERENCE", "NEGATIVE_REFERENCE", "GENERAL_REFERENCE"],"RuleStatus": ["PROPOSED", "CONFIRMED", "ARCHIVED"],"RunStatus": ["SUCCEEDED", "FAILED"],"UsageStatus": ["PENDING", "SUCCEEDED", "FAILED", "BLOCKED"],"ValidationStatus": ["PENDING", "PASSED", "FAILED"]
+            "AiProvider": ["MOCK", "MANUAL", "OPENAI", "GEMINI"],"ArtworkAttemptStatus": ["PENDING", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED", "UNKNOWN_PROVIDER_STATUS", "RECOVERY_PENDING"],"ArtworkJobMode": ["MANUAL", "SINGLE", "PREMIUM", "REFINEMENT"],"ArtworkJobStatus": ["PENDING", "RUNNING", "SUCCEEDED", "PARTIALLY_SUCCEEDED", "FAILED", "CANCELLED", "UNKNOWN_PROVIDER_STATUS"],"ArtworkShape": ["RECTANGLE", "SQUARE", "ROUND", "OVAL", "CUSTOM"],"ArtworkVersionKind": ["GENERATED", "MANUAL_IMPORT", "PROVIDER_EDIT", "MANUAL_REVISION", "TEXT_LAYER", "SIGNATURE", "CROP_PAD"],"BriefStatus": ["DRAFT", "APPROVED"],"CandidateStatus": ["ACTIVE", "SHORTLISTED", "REJECTED", "ARCHIVED", "SELECTED_FOR_REVIEW"],"ConceptStatus": ["CANDIDATE", "SELECTED", "REJECTED"],"Confidence": ["LOW", "MEDIUM", "HIGH", "VERY_HIGH"],"CostStatus": ["NONE", "ESTIMATED", "ACTUAL"],"CreativeRunKind": ["CONCEPTS", "BRIEF", "RULE_EXTRACTION"],"DesignProjectStatus": ["DRAFT", "CONCEPTS_READY", "CONCEPT_SELECTED", "BRIEF_DRAFT", "BRIEF_APPROVED", "PROMPTS_READY"],"EvaluatorType": ["FOUNDER", "AI_HISTORICAL"],"ImageStatus": ["AWAITING_UPLOAD", "UPLOADED"],"ProductType": ["SINGLE_MAT", "COMBO_2", "COMBO_3", "CUSTOM_COLLECTION"],"PromptTarget": ["OPENAI_IMAGE", "GEMINI_IMAGE", "MANUAL_CHATGPT", "MANUAL_GEMINI"],"ReferenceClassification": ["GOLDEN_REFERENCE", "POSITIVE_REFERENCE", "NEGATIVE_REFERENCE", "GENERAL_REFERENCE"],"RuleStatus": ["PROPOSED", "CONFIRMED", "ARCHIVED"],"RunStatus": ["SUCCEEDED", "FAILED"],"TechnicalCheckStatus": ["PASSED", "WARNING", "FAILED"],"TypographyMode": ["AI_TEXT", "TEXT_LAYER"],"UsageStatus": ["PENDING", "SUCCEEDED", "FAILED", "BLOCKED"],"ValidationStatus": ["PENDING", "PASSED", "FAILED"]
           }
         }
 } as const

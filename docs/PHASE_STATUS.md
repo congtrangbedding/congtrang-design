@@ -7,9 +7,95 @@
 | 01b | Supabase architecture update | ✅ Verified on a local Supabase stack. ⏳ SUPPER-APP: connected, migrations NOT applied | `ecd7b2f` |
 | 02 | AI Creative Director | ✅ Implemented + verified locally (Mock + Manual). ⏳ Live OpenAI/Gemini pending | `dfd0bea` |
 | 02.1 | Supabase Cloud activation | ✅ SUPPER-APP verified: 6/6 migrations, data, RLS, storage, cloud smoke 39/39. ⏳ Founder account + sign-up OFF (founder actions) | see `git log` ("chore: activate supabase cloud infrastructure") |
-| 03 | Premium Artwork Engine | Not started | — |
+| 03 | Premium Artwork Engine | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). ⏳ Live OpenAI/Gemini UNVERIFIED; cloud migration not applied | see `git log` ("feat: complete phase 03 …") |
 | 04 | Quality Control & Approval | Not started | — |
 | 05 | Master Artwork Library & Release | Not started | — |
+
+## Phase 03: Premium Artwork Engine (2026-12-01)
+
+### Previous phases and cloud (verified first, read-only)
+| Check | Result |
+|---|---|
+| Git | clean at `9c2aa93`; Phase 01, 02, 02.1 commits present |
+| SUPPER-APP migrations | 6/6 Phase 01–02 applied (`migration list --remote`) |
+| Member / Auth | 1 confirmed user, 1 FOUNDER member ✅ · **public sign-up still ON** ❌ |
+| Golden reference image | still AWAITING_UPLOAD (not uploaded to the cloud) |
+| Cloud data | no projects, briefs or usage yet |
+| Keys in `.env.local` | OPENAI_API_KEY set (value not read/printed) · GEMINI_API_KEY empty |
+| Decision | cloud activation incomplete → **no remote writes**; Phase 03 developed and verified on the local stack; Phase 03 migration **not** pushed |
+
+### Delivered (IMPLEMENTED)
+- Migration `20261202090000_phase03_artwork_engine.sql` (+ seed `…090100`): 8 tables with RLS/policies and protection
+  triggers, `homies-candidates` private bucket and policies, job/budget/version/decision SQL functions,
+  `AiUsageLog.chargeAssumed` + shared spend definition. Additive.
+- ImageProvider abstraction: Mock, OpenAI (Images API, official SDK), Gemini (generateContent + imageConfig, official SDK),
+  Manual workflow; capability profiles from the official docs (2026-12-01), structured errors, no SDK auto-retries.
+- Artwork Studio (5 steps, inside the existing "Artwork Studio" nav item; still 6 nav items): approved-brief list,
+  immutable confirmation, mode/provider/estimate, bounded-step runner with early stop, retry-failed-only, reconcile
+  unknown, recover stored results, gallery + side-by-side + blind mode + full-screen zoom, version history + before/after,
+  provider refinement + manual revision, exact Vietnamese text layer (bundled OFL fonts, cmap-verified), HOMIES signature,
+  crop/pad (never stretch), favourite/shortlist/reject/archive/select-for-review with reasons.
+- Combo: per-plan tabs, independent confirmations/jobs/candidates, expected vs actual, missing artworks listed, an
+  existing artwork usable as a collection reference.
+- Budget: shared monthly budget, per-attempt atomic reservation, concurrency limit 2, 12 ops/project, BLOCKED rows,
+  actual cost from token usage, possibly-charged failures counted.
+- Storage: quota monitoring (70/85/95 %), pre-generation and pre-upload checks, local recovery copies.
+- Settings: image providers (status, model, quality/size, max cost per image, token prices), Studio limits, storage per bucket.
+- Live smoke command `pnpm smoke:image` (manual, paid, single request, disabled by default).
+- Docs: PREMIUM_ARTWORK_ENGINE, IMAGE_PROVIDER_SETUP, ARTWORK_VERSIONING, AI_BUDGET_CONTROL, STORAGE_MANAGEMENT (new);
+  CLAUDE, README, PROJECT_SCOPE, ARCHITECTURE §3/§4.3, AI_PROVIDER_CONFIGURATION, SUPABASE_DEPLOYMENT §2a, ROADMAP.
+
+### Verification
+| Level | What | Result |
+|---|---|---|
+| TESTED WITH MOCK | MockImageProvider + fake paid providers (no network) for budget, unknown outcome, retry, recovery, premium | ✅ |
+| TESTED LOCALLY | `pnpm lint` / `pnpm typecheck` | ✅ / ✅ |
+| TESTED LOCALLY | `pnpm test` (local Supabase) | ✅ 15 files, **218 tests** (Phase 03: 48 new: 20 integration, 3 security, 25 unit) |
+| TESTED LOCALLY | RLS mutation check (RLS off on `ArtworkVersion`, then `ArtworkCandidate`) | ✅ security test failed both times; passed after restore |
+| TESTED LOCALLY | `pnpm test:e2e` (production build on local stack) | ✅ **19 tests** (incl. full Studio flow and settings) |
+| TESTED LOCALLY | `pnpm build` (with `.env.local` = cloud env) | ✅ |
+| VERIFIED ON CLOUD | Phase 01–02 state, member, migration history, `/api/health` of the new build against SUPPER-APP | ✅ read-only; health reports `phase03: false` + candidates bucket missing (expected) |
+| VERIFIED ON CLOUD | Phase 03 features | ⏳ **PENDING**: migration not applied (see SUPABASE_DEPLOYMENT §2a) |
+| VERIFIED WITH REAL API | OpenAI Image, Gemini Image | ⏳ **UNVERIFIED**: no paid call was made; run `pnpm smoke:image …` when authorised |
+
+### Acceptance criteria
+| # | Criterion | Status |
+|---|---|---|
+| 1 | Existing application functional | ✅ all previous tests pass |
+| 2 | Approved Phase 02 briefs used | ✅ (unapproved briefs refused by trigger) |
+| 3 | Manual imports | ✅ |
+| 4 | Provider interfaces | ✅ |
+| 5–6 | OpenAI / Gemini integration implemented | ✅ implemented, tested with simulated SDK clients; live UNVERIFIED |
+| 7 | Candidate comparison | ✅ |
+| 8–9 | Combo plans independent; missing tracked | ✅ |
+| 10–12 | Versions preserved, refinement, originals never overwritten | ✅ (DB triggers + write-once storage, tested) |
+| 13–14 | Vietnamese text layer; safe signature | ✅ |
+| 15 | Technical validation | ✅ basic (no print-ready claim) |
+| 16–17 | Budget enforced; duplicate charges prevented where possible | ✅ (concurrent reservation test) |
+| 18 | Private storage + RLS verified | ✅ locally; cloud pending migration |
+| 19 | Storage limits respected | ✅ |
+| 20 | Local regression + build | ✅ |
+| Prod | Cloud activation, real provider smoke tests, deployment execution strategy | ⏳ pending (sign-up ON; migration not applied; live APIs unverified; hosting not chosen) |
+
+### Known limitations
+1. Live OpenAI/Gemini behaviour (model availability, exact params accepted, real latency, usage fields, moderation) is
+   unverified. Gemini uses `generateContent`; Google's newer docs also describe an Interactions API.
+2. Per-image prices for gpt-image-2.5/2.6 are not published as a table. The founder must set a conservative maximum per image.
+3. Execution is browser-driven (no background worker). Closing the page stops generation, and long steps need a host that allows
+   ~3-minute requests.
+4. Recovery copies need a persistent disk; on serverless hosts an upload failure after a paid call may be unrecoverable
+   (reported, never re-billed automatically).
+5. Manual multi-upload is limited to ~32 MB per submission (server-action body limit).
+6. Character consistency across a combo is not guaranteed; references only guide the provider.
+7. No AI checks of the rendered Vietnamese text (Phase 04). Mode A text must be checked by eye.
+8. Freeing storage is a manual owner operation (no deletion in the app).
+9. The build uses the cloud env and the cloud lacks the Phase 03 schema: Artwork Studio shows an explanatory message there,
+   and `/api/health` reports `degraded` until the migration is applied.
+
+### Phase 04 readiness
+Engine ready locally. Before Phase 04: switch off public sign-up, upload the golden image, back up, apply the Phase 03 migration to
+SUPPER-APP (approved push), configure at least one image provider (model + max cost per image), and run one authorised
+`pnpm smoke:image` per provider.
 
 ## Phase 02.1: Supabase Cloud activation (2026-12-01)
 

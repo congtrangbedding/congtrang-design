@@ -62,16 +62,19 @@ Git checkpoint. Phases never start automatically.
 
 ## 3. Key abstractions
 
-### ImageProvider
+### ImageProvider (as built in Phase 03: `src/modules/artwork/providers/`)
 ```ts
 interface ImageProvider {
-  id: 'manual' | 'openai' | 'gemini' | 'mock';
-  isConfigured(): boolean;                       // env key present
-  estimateCost(op: ImageOperation): CostEstimate; // from configurable pricing
-  generate(req: GenerateRequest): Promise<ImageResult>;
-  refine?(req: RefineRequest): Promise<ImageResult>;  // targeted edit
+  id: 'MOCK' | 'OPENAI' | 'GEMINI';             // MANUAL = upload workflow, no provider object
+  model: string | null; isPaid: boolean;
+  notConfiguredReason: string | null;           // key/model missing, model shut down, not an image model
+  capabilities: ImageCapabilities | null;       // sizes/ratios, qualities, max references, edit support, status
+  generate(req: ImageGenerateRequest): Promise<ImageResult>;
+  edit(req: ImageEditRequest): Promise<ImageResult>;
 }
 ```
+- Errors are structured (`ImageProviderError`: code, `possiblyCharged`, `outcomeUnknown`); never replaced by mock output.
+- Costs: `cost.ts` (max per image from settings → reservation; token prices → actual). Details: docs/IMAGE_PROVIDER_SETUP.md.
 - `manual`: no API; user imports a file created externally.
 - Each candidate is produced by an **independent** call (QC Layer 2).
 - Model names and prices come from settings, never hardcoded constants.
@@ -179,6 +182,27 @@ Workflow functions (SECURITY INVOKER, one transaction each): `reserve_ai_usage`,
 `ai_usage_month`, `save_concept_run`, `record_failed_run`, `select_concept`, `reject_concepts`,
 `save_concept_edit`, `save_brief_version`, `save_brief_run`, `approve_brief`, `save_generation_prompts`,
 `save_rule_proposals`. Details: docs/AI_CREATIVE_DIRECTOR.md.
+
+### 4.3 As built in Phase 03 (additive migration `20261202090000` + seed `20261202090100`)
+
+| Table | Purpose |
+|---|---|
+| `ArtworkContextConfirmation` | immutable founder confirmation per artwork plan (snapshot of exact text, format, brief fields, prompts, references, typography mode); only for the current APPROVED brief (trigger) |
+| `ArtworkGenerationJob` | one request (mode, counts, unique request key, estimated cost); status derived from attempts |
+| `ArtworkGenerationAttempt` | one provider call: params, prompt snapshot, references, status, usage link, request id, error, `possiblyCharged`, retry link, recovery ref |
+| `ArtworkCandidate` | one independent candidate per successful attempt or manual import; `…-A01-C01`; decision status, favourite, current version |
+| `ArtworkVersion` | immutable versions with parent lineage, kind, storage keys, sha256, dimensions, prompt/instructions/derivation |
+| `ArtworkRefinementRequest` | instructions + base version + method + result |
+| `ArtworkSelectionEvent` | append-only founder decisions (reason, blind flag) |
+| `ArtworkTechnicalCheck` | basic technical validation per version (PASSED/WARNING/FAILED + items) |
+
+Plus: `AiUsageLog.chargeAssumed`; shared spend `private.ai_spent_month()` (reservations + successes + possibly-charged failures)
+used by `reserve_ai_usage` and `ai_usage_month`; private bucket `homies-candidates`; functions `create_artwork_job`,
+`start_artwork_attempt`, `finish_artwork_attempt`, `skip_artwork_attempt`, `mark_stale_artwork_attempts`,
+`reconcile_artwork_attempt`, `cancel_artwork_job`, `retry_failed_artwork_attempts`, `save_artwork_version`,
+`artwork_candidate_action`, `homies_storage_usage`. Settings seeded: `imageConcurrencyLimit` 2, `imageAttemptStaleMinutes` 15,
+`storageQuotaMb` 1024, `storageWarningPercents` [70,85,95]. Details: docs/PREMIUM_ARTWORK_ENGINE.md, docs/ARTWORK_VERSIONING.md,
+docs/AI_BUDGET_CONTROL.md, docs/STORAGE_MANAGEMENT.md.
 
 ## 5. Knowledge retrieval (V1)
 

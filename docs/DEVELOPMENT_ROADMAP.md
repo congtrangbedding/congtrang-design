@@ -38,7 +38,7 @@ SUPPER-APP migrations are pending founder configuration. See docs/PHASE_STATUS.m
 - QC Layer 01 (Input Control)
 - Text-call cost estimation through configurable pricing
 
-## PHASE 03: Premium Artwork Engine
+## PHASE 03: Premium Artwork Engine ✅ implemented (local); live APIs and cloud migration pending (see PHASE_STATUS)
 
 - `ImageProvider`: manual import, OpenAI, Gemini, mock
 - Modes MANUAL / SINGLE / PREMIUM; 2–3 default candidates, 4–6 premium, early stop

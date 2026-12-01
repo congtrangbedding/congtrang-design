@@ -47,12 +47,13 @@ Primary (exactly one per artwork): `FAMILY`, `KIDS`, `LIVING_SET`, `SEASONAL`,
 - Retrieval of relevant knowledge (metadata-based)
 - Concept development → Master Design Brief → image-generation prompt
 
-### Module 03: Premium Artwork Studio (Artwork Studio)
-- Providers: Manual, OpenAI Image, Gemini Image
-- Modes: `MANUAL`, `SINGLE`, `PREMIUM`
-- Candidate comparison, independent AI evaluation, founder evaluation
-- Quality control, targeted refinement, version history
-- Budget limits, human approval
+### Module 03: Premium Artwork Studio (Artwork Studio): ✅ Phase 03 (engine) · Phase 04 (QC + approval)
+- Providers: Manual, OpenAI Image, Gemini Image (+ Mock for testing)
+- Modes: `MANUAL`, `SINGLE`, `PREMIUM`; combo plans processed independently; missing artworks tracked
+- Candidate comparison (side-by-side, blind), shortlist/reject/archive, hand-off to review
+- Targeted refinement and deterministic derivatives (exact text layer, HOMIES signature, crop/pad), immutable version history
+- Budget reservation, project operation limit, storage quota, basic technical validation
+- Phase 04: independent AI evaluation, founder evaluation, 5-layer QC gate, human approval
 
 ### Module 04: Master Artwork Library (Kho Artwork)
 - Immutable approved artwork storage with original-file preservation

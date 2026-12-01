@@ -6,6 +6,7 @@ import type { SignedUrlStorage } from "./types";
 export const BUCKETS = {
   references: "homies-references",
   previews: "homies-previews",
+  candidates: "homies-candidates",
 } as const;
 
 export class StorageWriteError extends Error {}
@@ -80,4 +81,8 @@ export function referenceStorage(client: HomiesClient) {
 
 export function previewStorage(client: HomiesClient) {
   return new SupabaseStorage(client, BUCKETS.previews);
+}
+
+export function candidateStorage(client: HomiesClient) {
+  return new SupabaseStorage(client, BUCKETS.candidates);
 }

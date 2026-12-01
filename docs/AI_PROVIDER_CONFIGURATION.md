@@ -1,5 +1,8 @@
 # AI Provider Configuration
 
+> **Image generation (Phase 03)** has its own settings (Cài đặt → Tạo ảnh): see **docs/IMAGE_PROVIDER_SETUP.md**.
+> The same server-side keys are used; the monthly budget is shared (docs/AI_BUDGET_CONTROL.md).
+
 Phase 02 works fully **without** any paid provider (Mock for testing, Manual for real ChatGPT/Gemini use).
 OpenAI and Gemini API execution are optional.
 

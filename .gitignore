@@ -35,3 +35,6 @@ src/generated/
 /.e2e-storage/
 # Playwright login sessions (local test accounts)
 /playwright/.auth/
+
+# Phase 03: local safety copies of paid images whose upload failed (contain artwork; never commit)
+/.homies-recovery/

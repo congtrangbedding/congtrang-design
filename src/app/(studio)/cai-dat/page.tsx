@@ -4,18 +4,22 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireMember } from "@/lib/auth";
 import { formatDateTime, formatVnd } from "@/lib/utils";
+import { getImageSettings, getStudioLimits } from "@/modules/artwork/image-settings";
+import { imageProviderStatuses } from "@/modules/artwork/providers/registry";
+import { getStorageUsage, mb } from "@/modules/artwork/storage";
 import { getAiSettings, getRetrievalLimits } from "@/modules/creative/ai-settings";
 import { providerStatuses } from "@/modules/creative/providers/registry";
 import { listProductLines } from "@/modules/knowledge/references";
 import { getSettings } from "@/modules/settings/settings";
 import { saveProductLineProfileAction } from "./actions";
 import { AiSettingsForm, RetrievalLimitsForm } from "./ai-settings-form";
+import { ImageSettingsForm, StudioLimitsForm } from "./image-settings-form";
 import { SettingsForm } from "./settings-form";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Cài đặt" };
 
-type MonthUsage = { spentVnd: number; actualVnd: number; succeeded: number; failed: number; blocked: number; paidRequests: number };
+type MonthUsage = { spentVnd: number; reservedVnd: number; actualVnd: number; succeeded: number; failed: number; blocked: number; paidRequests: number };
 
 export default async function SettingsPage() {
   const { supabase } = await requireMember();
@@ -27,8 +31,12 @@ export default async function SettingsPage() {
     supabase.rpc("ai_usage_month"),
     supabase.from("AiUsageLog").select("*").order("createdAt", { ascending: false }).limit(15),
   ]);
-  const usage = (month.data ?? { spentVnd: 0, actualVnd: 0, succeeded: 0, failed: 0, blocked: 0, paidRequests: 0 }) as unknown as MonthUsage;
+  const usage = (month.data ?? { spentVnd: 0, reservedVnd: 0, actualVnd: 0, succeeded: 0, failed: 0, blocked: 0, paidRequests: 0 }) as unknown as MonthUsage;
   const statuses = providerStatuses(ai);
+  const [imageSettings, studioLimits, health] = await Promise.all([getImageSettings(supabase), getStudioLimits(supabase), supabase.rpc("app_health")]);
+  const storage = await getStorageUsage(supabase, studioLimits.warningPercents).catch(() => null);
+  const imageStatuses = imageProviderStatuses(imageSettings);
+  const buckets = ((health.data as unknown as { buckets?: { id: string; public: boolean }[] } | null)?.buckets ?? []);
 
   return (
     <>
@@ -52,7 +60,12 @@ export default async function SettingsPage() {
               {formatVnd(usage.spentVnd)} <span className="text-sm font-normal text-muted-foreground">/ {formatVnd(settings.monthlyAiBudgetVnd)}</span>
             </p>
             <p className="text-xs text-muted-foreground">Gồm chi phí thực tế (token thật × giá cấu hình) và ước tính của yêu cầu đang chạy.</p>
+            <p>Đang giữ chỗ (chưa hoàn tất): {formatVnd(usage.reservedVnd ?? 0)}</p>
+            <p>Còn lại: {formatVnd(Math.max(0, settings.monthlyAiBudgetVnd - usage.spentVnd))}</p>
             <p>Thành công: {usage.succeeded} · Lỗi: {usage.failed} · Bị chặn: {usage.blocked} · Có phí: {usage.paidRequests}</p>
+            <p className="text-xs text-muted-foreground">
+              Giới hạn: {settings.maxImageOperationsPerProject} lượt tạo/chỉnh ảnh mỗi dự án · {studioLimits.concurrency} yêu cầu ảnh đồng thời. Lỗi có thể đã bị tính phí vẫn được tính vào ngân sách.
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -96,6 +109,76 @@ export default async function SettingsPage() {
             </CardHeader>
             <CardContent>
               <RetrievalLimitsForm values={limits} />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[2fr_1fr]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Tạo ảnh (Artwork Studio)</CardTitle>
+            <CardDescription>
+              Key chỉ ở máy chủ (OPENAI_API_KEY, GEMINI_API_KEY). Model và giá do bạn nhập theo tài liệu và bảng giá hiện tại; không có giá trị cài sẵn. Thiếu chi phí tối đa
+              mỗi ảnh → không chạy có phí. Thủ công luôn bật.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ImageSettingsForm values={imageSettings} />
+          </CardContent>
+        </Card>
+        <div className="flex flex-col gap-6">
+          <Card data-testid="image-provider-status">
+            <CardHeader>
+              <CardTitle>Trạng thái tạo ảnh</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="flex flex-col gap-3 text-sm">
+                {imageStatuses.map((s) => (
+                  <li key={s.id} className="flex flex-col">
+                    <span className="flex items-center gap-2">
+                      <Badge variant={s.ready ? "success" : "outline"}>{s.ready ? "Sẵn sàng" : "Chưa sẵn sàng"}</Badge>
+                      {s.label}
+                    </span>
+                    <span className="text-xs text-muted-foreground">{s.note}</span>
+                    {s.isPaid ? (
+                      <span className="text-xs text-muted-foreground">
+                        API key: {s.keyConfigured ? "đã cấu hình" : "chưa có"} · Model: {s.model ?? "—"}
+                        {s.modelStatus ? ` (${s.modelStatus})` : ""} · Chất lượng/kích thước: {s.qualities.join(", ") || "—"} · {s.sizing} · Tham chiếu tối đa: {s.maxReferenceImages}
+                        {s.modelNote ? ` · ${s.modelNote}` : ""}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+          <Card data-testid="storage-status">
+            <CardHeader>
+              <CardTitle>Lưu trữ</CardTitle>
+              {storage ? (
+                <CardDescription>
+                  {mb(storage.usedBytes)} / {mb(storage.quotaBytes)} ({storage.percent.toFixed(1)}%) · Cảnh báo ở {storage.warningPercents.join("%, ")}%
+                </CardDescription>
+              ) : (
+                <CardDescription>Chưa đo được dung lượng: Supabase đang kết nối chưa có migration Giai đoạn 03.</CardDescription>
+              )}
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2 text-xs">
+              {storage && storage.level !== "OK" ? <Badge variant={storage.level === "WARN" ? "warning" : "destructive"}>Vượt ngưỡng cảnh báo</Badge> : null}
+              {storage ? <p>Ảnh ứng viên gốc: {mb(storage.candidateOriginalBytes)} · Xem trước: {mb(storage.candidatePreviewBytes)}</p> : null}
+              <ul>
+                {["homies-references", "homies-previews", "homies-candidates"].map((id) => {
+                  const b = buckets.find((x) => x.id === id);
+                  return (
+                    <li key={id}>
+                      {id}: {b ? (b.public ? "CÔNG KHAI (sai cấu hình!)" : "riêng tư") : "không có"}
+                      {storage ? ` · ${mb(storage.buckets[id]?.bytes ?? 0)} · ${storage.buckets[id]?.objects ?? 0} tệp` : ""}
+                    </li>
+                  );
+                })}
+              </ul>
+              <StudioLimitsForm values={studioLimits} />
             </CardContent>
           </Card>
         </div>
