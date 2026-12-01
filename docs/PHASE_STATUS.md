@@ -6,8 +6,8 @@
 | 01 | Foundation & HOMIES Knowledge | ✅ Complete (local Prisma build) | `86dab14` |
 | 01b | Supabase architecture update | ✅ Verified on a local Supabase stack. ⏳ SUPPER-APP: connected, migrations NOT applied | `ecd7b2f` |
 | 02 | AI Creative Director | ✅ Implemented + verified locally (Mock + Manual). ⏳ Live OpenAI/Gemini pending | `dfd0bea` |
-| 02.1 | Supabase Cloud activation | ✅ SUPPER-APP verified: 6/6 migrations, data, RLS, storage, cloud smoke 39/39. ⏳ Founder account + sign-up OFF (founder actions) | see `git log` ("chore: activate supabase cloud infrastructure") |
-| 03 | Premium Artwork Engine | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). ⏳ Live OpenAI/Gemini UNVERIFIED; cloud migration not applied | see `git log` ("feat: complete phase 03 …") |
+| 02.1 | Supabase Cloud activation | ✅ SUPPER-APP verified: 6/6 migrations, data, RLS, storage, cloud smoke 39/39. Founder account ✅, public sign-up OFF ✅ (2026-12-01) | see `git log` ("chore: activate supabase cloud infrastructure") |
+| 03 | Premium Artwork Engine | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + cloud smoke 39/39). ⏳ Live OpenAI/Gemini UNVERIFIED | see `git log` ("feat: complete phase 03 …") |
 | 04 | Quality Control & Approval | Not started | — |
 | 05 | Master Artwork Library & Release | Not started | — |
 
@@ -55,7 +55,8 @@
 | TESTED LOCALLY | `pnpm test:e2e` (production build on local stack) | ✅ **19 tests** (incl. full Studio flow and settings) |
 | TESTED LOCALLY | `pnpm build` (with `.env.local` = cloud env) | ✅ |
 | VERIFIED ON CLOUD | Phase 01–02 state, member, migration history, `/api/health` of the new build against SUPPER-APP | ✅ read-only; health reports `phase03: false` + candidates bucket missing (expected) |
-| VERIFIED ON CLOUD | Phase 03 features | ⏳ **PENDING**: migration not applied (see SUPABASE_DEPLOYMENT §2a) |
+| VERIFIED ON CLOUD | Phase 03 migration (applied 2026-12-01 after sign-up OFF + backup) | ✅ `supabase:check` all PASS (Phase 03 + private `homies-candidates`); cloud smoke 39/39, no trace left |
+| VERIFIED ON CLOUD | Phase 03 generation flow with real data | ⏳ not exercised on the cloud (no paid call; golden image not uploaded) |
 | VERIFIED WITH REAL API | OpenAI Image, Gemini Image | ⏳ **UNVERIFIED**: no paid call was made; run `pnpm smoke:image …` when authorised |
 
 ### Acceptance criteria
@@ -75,7 +76,7 @@
 | 18 | Private storage + RLS verified | ✅ locally; cloud pending migration |
 | 19 | Storage limits respected | ✅ |
 | 20 | Local regression + build | ✅ |
-| Prod | Cloud activation, real provider smoke tests, deployment execution strategy | ⏳ pending (sign-up ON; migration not applied; live APIs unverified; hosting not chosen) |
+| Prod | Cloud activation, real provider smoke tests, deployment execution strategy | ✅ cloud migration applied, sign-up OFF · ⏳ live APIs unverified; hosting not chosen |
 
 ### Known limitations
 1. Live OpenAI/Gemini behaviour (model availability, exact params accepted, real latency, usage fields, moderation) is
@@ -89,12 +90,10 @@
 6. Character consistency across a combo is not guaranteed; references only guide the provider.
 7. No AI checks of the rendered Vietnamese text (Phase 04). Mode A text must be checked by eye.
 8. Freeing storage is a manual owner operation (no deletion in the app).
-9. The build uses the cloud env and the cloud lacks the Phase 03 schema: Artwork Studio shows an explanatory message there,
-   and `/api/health` reports `degraded` until the migration is applied.
+9. ~~Cloud lacked the Phase 03 schema~~: resolved 2026-12-01 (migration applied; `/api/health` reports `ok`).
 
 ### Phase 04 readiness
-Engine ready locally. Before Phase 04: switch off public sign-up, upload the golden image, back up, apply the Phase 03 migration to
-SUPPER-APP (approved push), configure at least one image provider (model + max cost per image), and run one authorised
+Engine ready locally and on SUPPER-APP (sign-up OFF and migration applied 2026-12-01). Before Phase 04: upload the golden image, configure at least one image provider (model + max cost per image), and run one authorised
 `pnpm smoke:image` per provider.
 
 ## Phase 02.1: Supabase Cloud activation (2026-12-01)

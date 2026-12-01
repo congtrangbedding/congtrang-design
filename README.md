@@ -6,7 +6,7 @@ the founder's expert knowledge and finished by human approval.
 
 > **Status:** Phases 01–03 implemented. Phase 03 (Premium Artwork Engine) is verified **locally** with Mock and Manual
 > providers. Live OpenAI/Gemini image generation is **UNVERIFIED** until the paid smoke test is run. SUPPER-APP cloud runs
-> Phases 01–02. The Phase 03 migration is **not yet applied** there, pending the founder actions in docs/PHASE_STATUS.md.
+> Phases 01–03 (Phase 03 migration applied 2026-12-01; public sign-up OFF).
 > Next: Phase 04. Not started.
 
 ## Modules

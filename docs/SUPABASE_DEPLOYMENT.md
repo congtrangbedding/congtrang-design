@@ -22,8 +22,8 @@ project. The display name is not the database name or project ref; the app only 
 | 20261130120300 | phase01_seed | applied | applied |
 | 20261201090000 | phase02_creative_director | applied | applied |
 | 20261201090100 | phase02_seed | applied | applied |
-| 20261202090000 | phase03_artwork_engine | — | **not applied** (Phase 03, see §2a) |
-| 20261202090100 | phase03_seed | — | **not applied** |
+| 20261202090000 | phase03_artwork_engine | — | applied 2026-12-01 (see §2a) |
+| 20261202090100 | phase03_seed | — | applied 2026-12-01 |
 
 All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
 that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was
@@ -39,7 +39,17 @@ Additional checks:
 - **Security advisors:** no errors. Three intentional warnings: `app_health()` callable by anon/authenticated (public
   health check, booleans and counts only) and `is_app_member()` callable by authenticated (used by every RLS policy).
 
-### 2a. Phase 03 status on the cloud (checked 2026-12-01, read-only)
+### 2a. Phase 03 status on the cloud
+
+**Applied 2026-12-01** with the founder's approval, after public sign-up was switched OFF (verified:
+`/auth/v1/settings` → `disable_signup: true`). Steps run: backup to `backups/20261201-pre-phase03/` (schema, data,
+migration history; both buckets were empty) → dry run listed exactly the two Phase 03 files → `db push --remote` →
+`pnpm supabase:check` all PASS (Phase 03 applied, `homies-candidates` private) → `pnpm build && pnpm supabase:smoke-cloud
+--confirm-cloud` 39/39 PASS, cloud data identical to before. Phase 03 features themselves (generation, candidates) have
+not been exercised on the cloud; the golden image is still not uploaded and live image APIs are unverified.
+
+History of the earlier check (read-only, before the push):
+
 
 - All 6 Phase 01/02 migrations are applied. A FOUNDER member exists (`pnpm supabase:check` passes).
 - **Outstanding before cloud activation is complete:** public sign-up is still **ON** (Auth settings), and the
