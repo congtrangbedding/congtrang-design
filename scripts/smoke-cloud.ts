@@ -379,21 +379,26 @@ async function main() {
     const codes = (lines.data ?? []).map((l) => l.code).join(",");
     record("Six HOMIES product lines", codes === "FAMILY,GIFT,KIDS,LIVING_SET,SEASONAL,SIGNATURE", codes);
     const evals = await c.from("ExpertEvaluation").select("code, evaluatorType, aestheticScore, commercialScore, confidence, comment");
-    const f = evals.data?.find((e) => e.evaluatorType === "FOUNDER");
+    const f = evals.data?.find((e) => e.code === "HM-EXP-0001");
     const ai = evals.data?.find((e) => e.evaluatorType === "AI_HISTORICAL");
     const comment = "màu sắc bắt mắt dễ tạo ấn tượng cho khách hàng ngay cái nhìn đầu tiên, mẫu mã độc quyền không dễ bị sao chép, đúng xu hướng mùa vụ sắp tới.";
     record("HM-EXP-0001 founder 100/100 VERY_HIGH, verbatim comment",
       f?.code === "HM-EXP-0001" && f.aestheticScore === 100 && f.commercialScore === 100 && f.confidence === "VERY_HIGH" && f.comment?.normalize("NFC") === comment.normalize("NFC"));
-    record("Historical AI evaluation stored separately (94 / 90)", ai?.aestheticScore === 94 && ai.commercialScore === 90 && evals.data?.length === 2);
+    record("Historical AI evaluation stored separately (94 / 90)", ai?.aestheticScore === 94 && ai.commercialScore === 90, `${evals.data?.length ?? 0} evaluation(s) in total`);
     const golden = await c.from("ReferenceArtwork").select("goldenCode, imageStatus, title").eq("goldenCode", "HM-GOLDEN-SEASONAL-001").maybeSingle();
-    record("Golden Reference HM-GOLDEN-SEASONAL-001 (AWAITING_UPLOAD, no substitute image)", golden.data?.imageStatus === "AWAITING_UPLOAD", golden.data?.imageStatus);
+    // Either still awaiting the founder's original, or uploaded by the founder (never a generated substitute).
+    const goldenImg = await c.from("ReferenceArtwork").select("imageStatus, storageKey, sha256, sourceArtworkVersionId").eq("goldenCode", "HM-GOLDEN-SEASONAL-001").maybeSingle();
+    const gi = goldenImg.data;
+    record("Golden Reference HM-GOLDEN-SEASONAL-001 (awaiting upload, or the founder's uploaded original)",
+      !!gi && (gi.imageStatus === "AWAITING_UPLOAD" ? !gi.storageKey : Boolean(gi.storageKey && gi.sha256)), golden.data?.imageStatus);
     const settings = await c.from("ApplicationSetting").select("key, value");
     const s = Object.fromEntries((settings.data ?? []).map((r) => [r.key, r.value]));
     record("Settings: budget 2,000,000 VND · quality 95 · 12 image operations",
       Number(s.monthlyAiBudgetVnd) === 2_000_000 && Number(s.qualityTargetScore) === 95 && Number(s.maxImageOperationsPerProject) === 12);
     const rubric = await c.from("EvaluationRubric").select("version, status, productLine:ProductLine(code)");
-    record("Seasonal rubric v0.1 (PROPOSED, SEASONAL only)",
-      rubric.data?.length === 1 && rubric.data[0]?.version === "v0.1" && rubric.data[0]?.status === "PROPOSED" && (rubric.data[0]?.productLine as { code: string } | null)?.code === "SEASONAL");
+    const v01 = rubric.data?.find((r) => r.version === "v0.1");
+    record("Seasonal rubric v0.1 preserved (SEASONAL; later versions are the founder's)",
+      !!v01 && (v01.productLine as { code: string } | null)?.code === "SEASONAL", (rubric.data ?? []).map((r) => `${r.version}:${r.status}`).join(", "));
     const usageMonth = await c.rpc("ai_usage_month");
     record("Budget function readable by member", !usageMonth.error);
 
@@ -430,8 +435,8 @@ async function main() {
     const suggestion = await suggestContext(c, project);
     const { payload } = await buildContext(c, project, { withImages: false });
     const goldenRef = payload.references.find((r) => r.goldenCode === "HM-GOLDEN-SEASONAL-001");
-    record("Knowledge retrieval selects HM-GOLDEN-SEASONAL-001 for a SEASONAL project (image marked unavailable)",
-      !!goldenRef && goldenRef.imageAvailable === false && suggestion.golden.length >= 1);
+    record("Knowledge retrieval selects HM-GOLDEN-SEASONAL-001 for a SEASONAL project (image availability matches its status)",
+      !!goldenRef && goldenRef.imageAvailable === (gi?.imageStatus === "UPLOADED") && suggestion.golden.length >= 1);
     const pkg = conceptsPrompt(payload);
     const schema = toProviderJsonSchema(conceptsOutputSchema);
     record("Manual provider package (prompt + JSON schema) built from cloud knowledge",

@@ -27,7 +27,7 @@ project. The display name is not the database name or project ref; the app only 
 | 20261203090000 | phase04_quality_control | — | applied 2026-12-01 (see §2b) |
 | 20261203090100 | phase04_seed | — | applied 2026-12-01 |
 | 20261204090000 | phase05_library_release | — | applied 2026-12-01 (see §2c) |
-| 20261205090000 | v101_artwork_dna | — | **not applied** (awaiting founder approval, see §2d) |
+| 20261205090000 | v101_artwork_dna | — | applied 2026-12-01 (see §2d) |
 
 All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
 that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was
@@ -113,7 +113,12 @@ History of the earlier read-only check:
 
 ### 2d. V1.0.1 (Artwork DNA Analyzer) status on the cloud (2026-12-01)
 
-- Not applied. Additive only: one new table `ReferenceArtworkAnalysis` (RLS, immutable), six new nullable / empty-default
+- **Applied 2026-12-01** with the founder's approval: sign-up OFF verified → backup
+  `backups/cloud-2026-12-01T11-15-17/` (39 tables, 6 storage files) → dry run listed only the V1.0.1 file → push →
+  `pnpm supabase:check` all PASS (incl. V1.0.1) → cloud smoke 39/39, data identical to before. The smoke script now
+  checks invariants instead of the initial seed state, because the founder has since uploaded the Golden original, added
+  founder evaluations and rubric versions (all preserved).
+- Earlier preparation: Additive only: one new table `ReferenceArtworkAnalysis` (RLS, immutable), six new nullable / empty-default
   columns on `ReferenceArtwork`, two functions, `app_health` gains `dnaAnalyzer`. Existing rows, founder evaluations,
   Golden References and approvals are untouched.
 - To apply after approval: sign-up OFF check → `pnpm backup:cloud` → `pnpm exec supabase db push --remote --dry-run`

@@ -9,7 +9,7 @@ confirmed DNA in retrieval. Migration `20261205090000_v101_artwork_dna.sql` (add
 | Gate | Status |
 |---|---|
 | DEVELOPMENT_COMPLETE | ✅ lint, typecheck, Vitest 308, Playwright 22, build |
-| CLOUD_VERIFIED | ⏳ V1.0.1 migration not yet applied to SUPPER-APP (founder approval needed) |
+| CLOUD_VERIFIED | ✅ V1.0.1 migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39) |
 | AI_PRODUCTION_READY (DNA) | ⏳ no live OpenAI/Gemini DNA call verified |
 
 ---

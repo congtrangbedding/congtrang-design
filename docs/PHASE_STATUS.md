@@ -10,14 +10,14 @@
 | 03 | Premium Artwork Engine | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + cloud smoke 39/39). ⏳ Live OpenAI/Gemini UNVERIFIED | see `git log` ("feat: complete phase 03 …") |
 | 04 | Quality Control & Approval | ✅ Implemented + verified locally (Mock + Manual, simulated paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + cloud smoke 39/39). ⏳ Live OpenAI/Gemini vision UNVERIFIED | see `git log` ("feat: complete phase 04 …") |
 | 05 | Master Artwork Library & Release | ✅ DEVELOPMENT_COMPLETE + migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39). ⏳ UAT on production; live AI unverified | `v1.0.0-rc.1` (see `git log`: "feat: complete phase 05 …") |
-| 1.0.1 | HOMIES Artwork DNA Analyzer | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). ⏳ Migration NOT applied to SUPPER-APP (awaiting approval); live OpenAI/Gemini UNVERIFIED | `v1.0.1-rc.1` (see `git log`: "feat: add homies artwork dna analyzer") |
+| 1.0.1 | HOMIES Artwork DNA Analyzer | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39); code pushed with the OpenAI hotfix. ⏳ live OpenAI/Gemini UNVERIFIED | `v1.0.1-rc.1` (see `git log`: "feat: add homies artwork dna analyzer") |
 
 ## Hotfix 2026-12-01: OpenAI provider timeout and structured responses
 
 Root causes, changes and live-check command: docs/AI_PROVIDER_CONFIGURATION.md §8. Verified locally: lint, typecheck,
 Vitest 332 (308 + 24 new: request shape, reasoning effort, no retries, error classification, incomplete responses,
 unknown billing outcome, duplicate prevention, reconciliation, budget), Playwright 22, build. No paid call made.
-⏳ Not deployed; live OpenAI smoke test and CB11 concept run await founder authorisation. The existing cloud timeout row
+Pushed to GitHub with V1.0.1 (founder approval, option A). ⏳ Live OpenAI smoke test and CB11 concept run await founder authorisation. The existing cloud timeout row
 (2026-12-01 10:38 UTC, 240.97 s, possibly two billed attempts) is FAILED/not counted and cannot be edited by the app:
 check the OpenAI Usage page for that time.
 
@@ -68,7 +68,6 @@ adapters, `requireMember` / `hasRole`, writer RLS (`is_app_writer`), reference f
 
 ### Known limitations
 - Live OpenAI / Gemini DNA analysis UNVERIFIED (needs an authorised live test, ~one image).
-- Migration not yet on SUPPER-APP; until it is, do not deploy this code (health would report `dnaAnalyzer` false).
 - New-upload analysis on Vercel is limited to files ≤ 4.5 MB (request body limit); stored references are not affected.
 - No AI scoring of references; no palette-based retrieval; batch runs only while the page stays open.
 - `HM-GOLDEN-SEASONAL-001` still has no uploaded original on the cloud, so it cannot be analysed until the founder uploads it.

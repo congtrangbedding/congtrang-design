@@ -5,8 +5,8 @@ commercially attractive **Master Artworks** for home-textile products, guided by
 the founder's expert knowledge and finished by human approval.
 
 > **Status: V1.0.1-rc.1 (release candidate).** Phases 01–05 + the Artwork DNA Analyzer implemented and verified
-> **locally** (Vitest 308, Playwright 22, production build). SUPPER-APP cloud runs Phases 01–05; the V1.0.1 migration
-> awaits founder approval. Live OpenAI/Gemini calls are **UNVERIFIED** (no paid call made). Release gates:
+> **locally** (Vitest 308, Playwright 22, production build). SUPPER-APP cloud runs Phases 01–05 + V1.0.1 (applied
+> 2026-12-01). Live OpenAI/Gemini calls are **UNVERIFIED** (no paid call made). Release gates:
 > docs/RELEASE_NOTES_V1.0.md.
 
 ## Modules
