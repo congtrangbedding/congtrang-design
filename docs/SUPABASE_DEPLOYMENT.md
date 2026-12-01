@@ -24,8 +24,8 @@ project. The display name is not the database name or project ref; the app only 
 | 20261201090100 | phase02_seed | applied | applied |
 | 20261202090000 | phase03_artwork_engine | — | applied 2026-12-01 (see §2a) |
 | 20261202090100 | phase03_seed | — | applied 2026-12-01 |
-| 20261203090000 | phase04_quality_control | — | **not applied** (Phase 04, see §2b) |
-| 20261203090100 | phase04_seed | — | **not applied** |
+| 20261203090000 | phase04_quality_control | — | applied 2026-12-01 (see §2b) |
+| 20261203090100 | phase04_seed | — | applied 2026-12-01 |
 
 All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
 that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was
@@ -69,7 +69,16 @@ History of the earlier check (read-only, before the push):
   functions. It also replaces `reserve_ai_usage`/`ai_usage_month`/`app_health` with compatible versions (the shared spend now
   counts possibly-charged failures). Existing rows are untouched.
 
-### 2b. Phase 04 status on the cloud (checked 2026-12-01, read-only)
+### 2b. Phase 04 status on the cloud
+
+**Applied 2026-12-01** with the founder's approval: sign-up OFF verified → backup `backups/20261201-pre-phase04/`
+(schema, data, migration history; buckets empty) → dry run listed exactly the two Phase 04 files → `db push --remote` →
+`pnpm supabase:check` all PASS (incl. Phase 04) → `pnpm build && pnpm supabase:smoke-cloud --confirm-cloud` 39/39,
+cloud data identical to before. Phase 04 features have not been exercised with real cloud data; live AI APIs unverified.
+The Vercel deployment shows Phase 04 only after the new code is pushed and deployed.
+
+History of the earlier read-only check:
+
 
 - Cloud: Phase 01–03 applied, public sign-up OFF, 1 FOUNDER member, HM-GOLDEN-SEASONAL-001 still AWAITING_UPLOAD.
   `pnpm supabase:check` reports "Phase 04 … applied: FAIL" (expected). The Vercel deployment's `/api/health` is `ok`

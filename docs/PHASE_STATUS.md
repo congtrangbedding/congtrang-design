@@ -8,7 +8,7 @@
 | 02 | AI Creative Director | ✅ Implemented + verified locally (Mock + Manual). ⏳ Live OpenAI/Gemini pending | `dfd0bea` |
 | 02.1 | Supabase Cloud activation | ✅ SUPPER-APP verified: 6/6 migrations, data, RLS, storage, cloud smoke 39/39. Founder account ✅, public sign-up OFF ✅ (2026-12-01) | see `git log` ("chore: activate supabase cloud infrastructure") |
 | 03 | Premium Artwork Engine | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + cloud smoke 39/39). ⏳ Live OpenAI/Gemini UNVERIFIED | see `git log` ("feat: complete phase 03 …") |
-| 04 | Quality Control & Approval | ✅ Implemented + verified locally (Mock + Manual, simulated paid providers). ⏳ Cloud migration NOT applied; live OpenAI/Gemini vision UNVERIFIED | see `git log` ("feat: complete phase 04 …") |
+| 04 | Quality Control & Approval | ✅ Implemented + verified locally (Mock + Manual, simulated paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + cloud smoke 39/39). ⏳ Live OpenAI/Gemini vision UNVERIFIED | see `git log` ("feat: complete phase 04 …") |
 | 05 | Master Artwork Library & Release | Not started | — |
 
 ## Phase 04: Quality Control & Approval (2026-12-01)
@@ -49,7 +49,8 @@
 | TESTED LOCALLY | `supabase db reset` (all migrations from scratch) + `pnpm test` | ✅ 17 files, **266 tests** (Phase 04: 27 integration, 21 unit, 1 security) |
 | TESTED LOCALLY | `pnpm test:e2e` | ✅ **21 tests** (incl. full QC → approval → knowledge flow, settings/rubrics) |
 | TESTED LOCALLY | `pnpm build` (cloud env) | ✅ |
-| VERIFIED ON CLOUD | Phase 04 | ⏳ **PENDING**: migration not applied (read-only check: `supabase:check` Phase 04 FAIL, as expected) |
+| VERIFIED ON CLOUD | Phase 04 migration (applied 2026-12-01 after sign-up OFF check + backup) | ✅ `supabase:check` all PASS; cloud smoke 39/39, no trace left |
+| VERIFIED ON CLOUD | Phase 04 workflow with real cloud data | ⏳ not exercised yet |
 | VERIFIED WITH REAL API | OpenAI / Gemini vision evaluation, cross-check | ⏳ **IMPLEMENTED — LIVE API UNVERIFIED** |
 
 ### Acceptance criteria
@@ -78,8 +79,8 @@
 8. Review states are derived, not stored (by design).
 
 ### Phase 05 readiness
-Implementation ready locally. Before Phase 05 / production use: approve and apply the Phase 04 migration on SUPPER-APP
-(§2b), upload the HM-GOLDEN-SEASONAL-001 image, configure a vision-capable model + prices, run one authorised live
+Implementation ready locally and on SUPPER-APP (migration applied 2026-12-01). Before Phase 05 / production use: deploy the new
+code to Vercel, upload the HM-GOLDEN-SEASONAL-001 image, configure a vision-capable model + prices, run one authorised live
 evaluation per provider, and evaluate real artworks to build alignment data.
 
 ## Phase 03: Premium Artwork Engine (2026-12-01)

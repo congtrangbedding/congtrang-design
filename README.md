@@ -6,8 +6,8 @@ the founder's expert knowledge and finished by human approval.
 
 > **Status:** Phases 01–04 implemented. Phase 04 (Quality Control & Approval) is verified **locally** with Mock and
 > Manual providers (Vitest 266, Playwright 21). Live OpenAI/Gemini image generation and visual evaluation are
-> **UNVERIFIED** (no paid call made). SUPPER-APP cloud runs Phases 01–03; the Phase 04 migration is **not yet applied**
-> there (docs/SUPABASE_DEPLOYMENT.md §2b). Next: Phase 05. Not started.
+> **UNVERIFIED** (no paid call made). SUPPER-APP cloud runs Phases 01–04 (Phase 04 migration applied 2026-12-01;
+> docs/SUPABASE_DEPLOYMENT.md §2b). Next: Phase 05. Not started.
 
 ## Modules
 
