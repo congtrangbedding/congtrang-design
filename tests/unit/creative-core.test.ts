@@ -230,6 +230,20 @@ describe("cost estimation", () => {
 });
 
 describe("provider JSON schema", () => {
+  it("contains only plain objects (it is passed to the Manual panel, a Client Component)", () => {
+    const s = toProviderJsonSchema(conceptsOutputSchema);
+    const check = (v: unknown) => {
+      if (Array.isArray(v)) return v.forEach(check);
+      if (v && typeof v === "object") {
+        expect(Object.getPrototypeOf(v)).toBe(Object.prototype);
+        // Zod 4 adds a hidden "~standard" property; React refuses such objects.
+        expect(Reflect.ownKeys(v)).toEqual(Object.keys(v));
+        Object.values(v).forEach(check);
+      }
+    };
+    check(s);
+  });
+
   it("is strict: every object lists all properties as required and forbids extras", () => {
     const s = toProviderJsonSchema(conceptsOutputSchema);
     const check = (n: Record<string, unknown>) => {

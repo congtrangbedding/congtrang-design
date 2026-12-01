@@ -210,5 +210,7 @@ export function toProviderJsonSchema(schema: z.ZodType): Record<string, unknown>
     }
   };
   walk(json);
-  return json;
+  // Plain JSON objects only: the schema is passed from Server to Client Components (Manual panel),
+  // which rejects objects with non-plain prototypes.
+  return JSON.parse(JSON.stringify(json)) as Record<string, unknown>;
 }
