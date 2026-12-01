@@ -4,6 +4,7 @@ export const STUDIO_STEPS = [
   { step: 3, label: "Chế độ & chi phí" },
   { step: 4, label: "Tạo / tải ảnh" },
   { step: 5, label: "So sánh & chỉnh sửa" },
+  { step: 6, label: "Kiểm duyệt & phê duyệt" },
 ] as const;
 
 export const JOB_STATUS_LABEL: Record<string, string> = {
@@ -31,7 +32,7 @@ export const CANDIDATE_STATUS_LABEL: Record<string, string> = {
   SHORTLISTED: "Danh sách chọn",
   REJECTED: "Đã loại",
   ARCHIVED: "Đã lưu trữ",
-  SELECTED_FOR_REVIEW: "Chờ kiểm duyệt (GĐ 04)",
+  SELECTED_FOR_REVIEW: "Chờ kiểm duyệt",
 };
 
 export const VERSION_KIND_LABEL: Record<string, string> = {

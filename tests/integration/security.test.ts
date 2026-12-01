@@ -7,7 +7,7 @@ import { createProject, getWorkspace } from "@/modules/creative/projects";
 import { createReference } from "@/modules/knowledge/references";
 import { makeImage } from "../helpers/images";
 import { setupIntegrationEnv } from "../helpers/setup-integration";
-import { anonClient, localEnv } from "../helpers/supabase-test";
+import { anonClient, localEnv, rawQuery } from "../helpers/supabase-test";
 
 const ctx = setupIntegrationEnv();
 
@@ -151,6 +151,31 @@ describe("RLS: Phase 03 artwork tables", () => {
       const { data, error } = await ctx.outsider.rpc(fn as never, args as never);
       const leaked = fn === "homies_storage_usage" && data && Object.keys((data as { buckets: object }).buckets).length > 0;
       expect(error !== null || !leaked).toBe(true);
+    }
+  });
+});
+
+// Phase 04: every quality table has RLS + policies (row-level behaviour with real data: tests/integration/quality.test.ts).
+describe("RLS: Phase 04 quality tables", () => {
+  it("RLS is enabled with member read policies; no DELETE grant for authenticated users", async () => {
+    const tables = ["ArtworkQcReport", "ArtworkHumanCheck", "ArtworkAiEvaluation", "FounderArtworkEvaluation", "ArtworkPairwisePreference", "QualityLoopRun", "ArtworkApproval", "CollectionApproval", "GoldenPromotion"];
+    const rows = await rawQuery<{ relname: string; rls: boolean; policies: string; del: boolean }>(
+      `SELECT c.relname, c.relrowsecurity AS rls,
+              (SELECT string_agg(policyname, ',') FROM pg_policies p WHERE p.tablename = c.relname) AS policies,
+              has_table_privilege('authenticated', c.oid, 'DELETE') AS del
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relname = ANY($1)`,
+      [tables],
+    );
+    expect(rows).toHaveLength(tables.length);
+    for (const r of rows) {
+      expect(r.rls, r.relname).toBe(true);
+      expect(r.policies, r.relname).toContain("members read");
+      expect(r.del, r.relname).toBe(false);
+    }
+    for (const t of tables) {
+      const { data } = await anonClient().from(t as "ArtworkApproval").select("*").limit(1);
+      expect(data ?? []).toHaveLength(0);
     }
   });
 });

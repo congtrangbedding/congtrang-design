@@ -43,7 +43,7 @@ export default async function StudioPage() {
 
   return (
     <>
-      <PageHeader title="Artwork Studio" description="Biến Master Design Brief đã duyệt thành các phương án artwork thật. Phê duyệt cuối cùng thuộc Giai đoạn 04." />
+      <PageHeader title="Artwork Studio" description="Biến Master Design Brief đã duyệt thành các phương án artwork thật. Kiểm duyệt chất lượng và phê duyệt Master Artwork ở bước 6." />
       <div className="mb-6 grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>

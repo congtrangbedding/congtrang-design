@@ -150,6 +150,24 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
   locally before anything else can fail; derivatives/edits are new versions; nothing in Phase 03 is "approved".
 - Live paid test: `pnpm smoke:image …` (manual only). Tests inject fake providers via `EngineDeps.providerFactory`.
 
+## Code map (Phase 04: Quality Control & Approval)
+
+- `src/modules/quality/`: `technical-qc.ts` (deterministic checks on real bytes, text-layer / signature metadata),
+  `text-check.ts` (NFC compare + Vietnamese diacritic diff), `rubric.ts` (versioned rubrics, criterion validation),
+  `providers.ts` (VisionEvaluationProvider: Mock, OpenAI, Gemini; Manual = export/import), `schemas.ts`, `evaluate.ts`
+  (actual image + knowledge context → reservation → one call → validation → immutable row; cross-check, adjudication),
+  `analysis.ts` (pure: disagreement, recommendations, review state, alignment), `review.ts` (founder evaluation, human
+  checks, pairwise, gate/approve/revoke, collection, golden promotion, workspace), `loop.ts` (bounded loop, off by
+  default), `rules.ts` (rules from artwork evaluations, always PROPOSED), `metrics.ts`, `settings.ts`.
+- UI: Artwork Studio Bước 6 `studio/[id]/step-quality.tsx` + `studio/quality-actions.ts`; Bộ nhớ HOMIES → Đánh giá
+  artwork `bo-nho/danh-gia-artwork`; Cài đặt → Kiểm duyệt `cai-dat/quality-settings.tsx`; dashboard quality metrics.
+- Migrations `20261203090000_phase04_quality_control.sql` + `…090100_phase04_seed.sql`.
+- Rules: `approval_gate()` (SQL) is the single source of truth and the approval trigger enforces it; approval is founder
+  only, version-specific, never deleted (revoke with reason); QC/evaluations never transfer between versions; NOT_CHECKED
+  is never PASS; exact text always needs a human confirmation; AI scores never overwritten; no automatic approval or
+  promotion; tests inject `visionFactory` / `providerFactory` (no paid calls). Test accounts include
+  `editor@homies.test` (EDITOR role).
+
 ## Code map (Phase 02.1: cloud activation)
 
 - `src/lib/supabase/env.ts`: `supabaseTarget(url)` / `environmentLabel()`; `src/components/environment-badge.tsx`.

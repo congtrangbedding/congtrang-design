@@ -133,3 +133,19 @@ without a rubric until the founder defines one (no invented weights).
 - **AI rule extraction** (Bộ nhớ HOMIES → Đề xuất quy tắc bằng AI) only creates `PROPOSED` rules with title,
   confidence, uncertainty, reasoning and verbatim supporting quotes. One-artwork evidence is capped at MEDIUM
   confidence and limited to that artwork's product line. The founder approves each rule explicitly.
+
+## 8. Artwork evaluations and the feedback loop (Phase 04)
+
+- Founder evaluations of generated artworks are stored per version (`FounderArtworkEvaluation`), independent of AI
+  evaluations, with explicit scores (no defaults), confidence, first impression, positive signals (9 options + custom),
+  negative signals, commercial rationale, recommendations and a decision.
+- Bộ nhớ HOMIES → **Đánh giá artwork**: select evaluations and let AI propose rules. Proposals are PROPOSED ExpertRule
+  versions with `RuleProposal.sourceArtworkEvaluationIds` and details (styles, examples, scope limitations, conflicts,
+  possible duplicates). Quotes must be verbatim; a single evaluation gives at most MEDIUM confidence for its own product
+  line; duplicates are flagged, never merged. The founder confirms in Quy tắc chuyên gia.
+- Golden Reference promotion of an approved artwork records the founder's evaluation as the reference's FOUNDER
+  evaluation. HM-GOLDEN-SEASONAL-001 and HM-EXP-0001 are unchanged; one reference is never a universal style.
+- Rubrics: Seasonal v0.1 is preserved as DRAFT (PROPOSED). New versions for any product line can be drafted in Cài đặt
+  (weights must total 100) and only a founder activates them; old versions are retired, never edited. Product lines
+  without a rubric get no criterion scores.
+- AI ↔ founder alignment: FOUNDER_ALIGNMENT.md.

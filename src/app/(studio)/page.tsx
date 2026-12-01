@@ -6,6 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { requireMember } from "@/lib/auth";
 import { formatBytes, formatVnd } from "@/lib/utils";
 import { FREE_STORAGE_QUOTA_BYTES, getDashboardData } from "@/modules/dashboard/dashboard";
+import { NOT_ENOUGH_DATA } from "@/modules/quality/constants";
+import { getQualityMetrics } from "@/modules/quality/metrics";
+import { phase04Available } from "@/modules/quality/review";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Tổng quan" };
@@ -25,6 +28,7 @@ function Stat({ label, value, note, testId }: { label: string; value: React.Reac
 export default async function DashboardPage() {
   const { supabase } = await requireMember();
   const data = await getDashboardData(supabase);
+  const q = (await phase04Available(supabase)) ? await getQualityMetrics(supabase) : null;
   const usedBytes = data.originalBytes + data.previewBytes;
   const { settings } = data;
 
@@ -45,8 +49,8 @@ export default async function DashboardPage() {
           <Stat
             testId="stat-approved"
             label="Artwork đã phê duyệt"
-            value={<span className="text-base font-normal text-muted-foreground">Chưa triển khai</span>}
-            note="Kho Master Artwork thuộc Giai đoạn 05"
+            value={q ? q.approved : <span className="text-base font-normal text-muted-foreground">Chưa có dữ liệu</span>}
+            note={q ? "Phê duyệt đang hiệu lực (theo phiên bản). Kho Master Artwork: Giai đoạn 05." : "Cần migration Giai đoạn 04 trên Supabase đang kết nối."}
           />
           <Stat
             testId="stat-budget"
@@ -81,6 +85,41 @@ export default async function DashboardPage() {
           ))}
         </div>
       </section>
+
+      {q ? (
+        <section aria-labelledby="quality" className="mb-10" data-testid="quality-metrics">
+          <h2 id="quality" className="mb-4 text-lg font-semibold">
+            Chất lượng artwork (số liệu thực tế)
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Stat label="Artwork đã kiểm duyệt" value={q.reviewed} note="Phiên bản có báo cáo kiểm tra kỹ thuật hoặc đánh giá của nhà sáng lập" />
+            <Stat label="Cần chỉnh sửa" value={q.needsRefinement} note="Phiên bản có quyết định gần nhất của nhà sáng lập là “Cần chỉnh sửa”" />
+            <Stat label="Không đạt kỹ thuật" value={`${q.qcFailures}/${q.qcChecked}`} note="Báo cáo gần nhất mỗi phiên bản: FAIL / số phiên bản đã kiểm tra" />
+            <Stat
+              label="Điểm TB nhà sáng lập"
+              value={q.founderAvgAesthetic === null ? "—" : `${q.founderAvgAesthetic}/${q.founderAvgCommercial}`}
+              note={`Thẩm mỹ / thương mại · ${q.founderEvaluations} đánh giá`}
+            />
+            <Stat label="Lỗi lần đầu" value={q.firstPass.rate === null ? "—" : `${q.firstPass.rate}%`} note={`v1 không đạt: ${q.firstPass.failed}/${q.firstPass.checked}. Loại phương án không có nghĩa là hệ thống lỗi.`} />
+            <Stat label="Lỗi sau chỉnh sửa" value={q.afterRefinement.rate === null ? "—" : `${q.afterRefinement.rate}%`} note={`Phiên bản ≥ v2 không đạt: ${q.afterRefinement.failed}/${q.afterRefinement.checked}`} />
+            <Stat label="Lỗi đã biết trong artwork đã duyệt" value={q.knownDefectsInApproved} note={`Trên ${q.approved} phê duyệt đang hiệu lực`} />
+            <Stat
+              label="Chi phí TB mỗi lần AI đánh giá"
+              value={q.avgEvaluationCostVnd === null ? "—" : formatVnd(q.avgEvaluationCostVnd)}
+              note={`${q.paidEvaluations} lần đánh giá (có thể tính phí)`}
+            />
+          </div>
+          <Card className="mt-4">
+            <CardContent className="flex flex-col gap-1 p-5 text-sm">
+              <span>
+                Độ khớp AI ↔ nhà sáng lập:{" "}
+                {q.alignment.enoughData ? `MAE thẩm mỹ ${q.alignment.overall.maeAesthetic}, thương mại ${q.alignment.overall.maeCommercial} (n=${q.alignment.overall.n})` : `${NOT_ENOUGH_DATA} (n=${q.alignment.overall.n})`}
+              </span>
+              <span className="text-muted-foreground">Lỗi thường gặp: {q.commonIssues.length ? q.commonIssues.map(([k, n]) => `${k} (${n})`).join(" · ") : "chưa có"}</span>
+            </CardContent>
+          </Card>
+        </section>
+      ) : null}
 
       <section className="grid gap-4 lg:grid-cols-2">
         <Card>

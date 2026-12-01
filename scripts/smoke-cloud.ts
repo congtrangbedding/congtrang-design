@@ -56,6 +56,9 @@ const TABLES = [
   // Phase 03 (counted when the Phase 03 migration has been applied; skipped otherwise)
   "ArtworkContextConfirmation", "ArtworkGenerationJob", "ArtworkGenerationAttempt", "ArtworkCandidate",
   "ArtworkVersion", "ArtworkRefinementRequest", "ArtworkSelectionEvent", "ArtworkTechnicalCheck",
+  // Phase 04 (counted when applied; skipped otherwise)
+  "ArtworkQcReport", "ArtworkHumanCheck", "ArtworkAiEvaluation", "FounderArtworkEvaluation", "ArtworkPairwisePreference",
+  "QualityLoopRun", "ArtworkApproval", "CollectionApproval", "GoldenPromotion",
 ] as const;
 const BUCKETS = ["homies-references", "homies-previews", "homies-candidates"] as const;
 const PROBE_DIR = "smoke-test";
@@ -72,7 +75,7 @@ async function snapshot(admin: HomiesClient) {
   for (const t of TABLES) {
     const { count, error } = await admin.from(t).select("*", { count: "exact", head: true });
     if (error && t.startsWith("Artwork") && t !== "ArtworkPlan") {
-      counts[t] = -1; // table not present yet (Phase 03 migration not applied)
+      counts[t] = -1; // table not present yet (Phase 03/04 migration not applied)
       continue;
     }
     if (error) throw new Error(`count ${t}: ${error.message}`);

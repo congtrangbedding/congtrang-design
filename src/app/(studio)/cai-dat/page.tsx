@@ -14,6 +14,7 @@ import { getSettings } from "@/modules/settings/settings";
 import { saveProductLineProfileAction } from "./actions";
 import { AiSettingsForm, RetrievalLimitsForm } from "./ai-settings-form";
 import { ImageSettingsForm, StudioLimitsForm } from "./image-settings-form";
+import { QualitySettingsSection } from "./quality-settings";
 import { SettingsForm } from "./settings-form";
 
 export const dynamic = "force-dynamic";
@@ -254,6 +255,7 @@ export default async function SettingsPage() {
           )}
         </CardContent>
       </Card>
+      <QualitySettingsSection client={supabase} />
     </>
   );
 }

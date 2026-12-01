@@ -47,13 +47,16 @@ Primary (exactly one per artwork): `FAMILY`, `KIDS`, `LIVING_SET`, `SEASONAL`,
 - Retrieval of relevant knowledge (metadata-based)
 - Concept development → Master Design Brief → image-generation prompt
 
-### Module 03: Premium Artwork Studio (Artwork Studio): ✅ Phase 03 (engine) · Phase 04 (QC + approval)
+### Module 03: Premium Artwork Studio (Artwork Studio): ✅ Phase 03 (engine) · ✅ Phase 04 (QC + approval, Bước 6)
 - Providers: Manual, OpenAI Image, Gemini Image (+ Mock for testing)
 - Modes: `MANUAL`, `SINGLE`, `PREMIUM`; combo plans processed independently; missing artworks tracked
 - Candidate comparison (side-by-side, blind), shortlist/reject/archive, hand-off to review
 - Targeted refinement and deterministic derivatives (exact text layer, HOMIES signature, crop/pad), immutable version history
 - Budget reservation, project operation limit, storage quota, basic technical validation
-- Phase 04: independent AI evaluation, founder evaluation, 5-layer QC gate, human approval
+- Phase 04 (implemented): deterministic technical QC, Vietnamese text and HOMIES signature checks, independent AI
+  evaluation (Mock / Manual / OpenAI / Gemini), optional cross-check, founder evaluation, pairwise preference, targeted
+  recommendations, bounded quality loop (off by default), server-enforced gate, version-specific approval, collection
+  approval, Golden Reference promotion; evaluation feedback in Bộ nhớ HOMIES → Đánh giá artwork
 
 ### Module 04: Master Artwork Library (Kho Artwork)
 - Immutable approved artwork storage with original-file preservation
@@ -115,7 +118,7 @@ This app only hands over approved artwork plus a manifest.
 |---|---|
 | Approved HOMIES Lean Premium UI prototype (file / screenshots / link): **not in repo** | Phase 01 UI |
 | Original reference image for HM-EXP-0001 "Dê mang lộc về" | Phase 01 seed attach (user upload) |
-| Supplier print specifications (DPI, colour profile, bleed, file format) | Phase 04 |
+| Supplier print specifications (DPI, colour profile, bleed, file format) | Phase 04 adds a configurable DPI check (not configured yet); physical print validation Phase 05 |
 | Provider pricing values (OpenAI, Gemini) | Phase 03 |
 | API keys (optional; Manual provider works without) | Phase 03 |
 | ~~Access-control approach~~ → Supabase Auth + RLS (approved, implemented in Phase 01) | done |

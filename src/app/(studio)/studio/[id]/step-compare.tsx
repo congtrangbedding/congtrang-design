@@ -19,6 +19,8 @@ import type { CandidateAction, StudioWorkspace } from "@/modules/artwork/version
 import { candidateActionAction, derivativeAction, manualRevisionAction, refineAction } from "../actions";
 
 type Search = { c?: string; an?: string; ss?: string; loc?: string; vs?: string };
+/** Phase 04 summary per version (QC status, latest AI scores, latest founder score). */
+export type QualitySummary = Record<string, { qc: string | null; ai: { a: number; c: number; conf: string | null; provider: string } | null; founder: { a: number; c: number } | null; approved: boolean }>;
 type Version = Tables<"ArtworkVersion">;
 type Candidate = Tables<"ArtworkCandidate">;
 
@@ -31,6 +33,7 @@ export function StepCompare({
   requestKey,
   settings,
   href,
+  quality = {},
 }: {
   ctx: ApprovedContext;
   plan: Tables<"ArtworkPlan">;
@@ -40,6 +43,7 @@ export function StepCompare({
   requestKey: string;
   settings: ImageSettings;
   href: (q: Record<string, string | number | undefined>) => string;
+  quality?: QualitySummary;
 }) {
   const blind = search.an === "1";
   const filter = search.loc ?? "active";
@@ -95,6 +99,14 @@ export function StepCompare({
                   {!blind ? <span className="text-muted-foreground">{IMAGE_PROVIDER_LABEL[c.sourceProvider as "OPENAI"] ?? c.sourceProvider}</span> : null}
                   {v ? <span className="text-muted-foreground">v{v.versionNumber}</span> : null}
                 </div>
+                {v && quality[v.id] ? (
+                  <div className="flex flex-wrap gap-2 text-xs" data-testid="candidate-quality">
+                    {quality[v.id]!.approved ? <Badge variant="success">Đã phê duyệt</Badge> : null}
+                    <span>QC: {quality[v.id]!.qc ?? "chưa chạy"}</span>
+                    {!blind && quality[v.id]!.ai ? <span>AI {quality[v.id]!.ai!.a}/{quality[v.id]!.ai!.c} ({quality[v.id]!.ai!.provider}{quality[v.id]!.ai!.conf ? `, ${quality[v.id]!.ai!.conf}` : ""})</span> : null}
+                    {quality[v.id]!.founder ? <span>Nhà sáng lập {quality[v.id]!.founder!.a}/{quality[v.id]!.founder!.c}</span> : null}
+                  </div>
+                ) : null}
                 <div className="flex gap-2 text-xs">
                   <Link className="underline" href={href({ ...keep, c: c.id, ss: compare.join(",") || undefined })} data-testid="open-candidate">
                     Chi tiết
@@ -437,7 +449,7 @@ function CandidateDetail({
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Quyết định</CardTitle>
-            <CardDescription>Không có điểm AI ở giai đoạn này. “Chuyển kiểm duyệt” chỉ chọn phương án cho Giai đoạn 04; chưa phải phê duyệt cuối.</CardDescription>
+            <CardDescription>Không có điểm AI ở giai đoạn này. “Chuyển kiểm duyệt” chỉ chọn phương án để kiểm duyệt ở bước 6; chưa phải phê duyệt cuối.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3" data-testid="candidate-actions">
             <Badge variant="outline">{CANDIDATE_STATUS_LABEL[c.status]}</Badge>

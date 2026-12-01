@@ -2,7 +2,7 @@ import { getMaxUploadBytes } from "@/lib/config";
 import { generatePreviews, previewKeysFor } from "@/lib/image-previews";
 import { ImageValidationError, validateImage, type ValidatedImage } from "@/lib/image-validation";
 import { extForFormat, newImageKey } from "@/lib/storage/keys";
-import { previewStorage, referenceStorage } from "@/lib/storage/supabase";
+import { candidateStorage, previewStorage, referenceStorage } from "@/lib/storage/supabase";
 import type { HomiesClient, Tables } from "@/lib/supabase/types";
 import type { Classification, ProductLineCode } from "./constants";
 import { DomainError, assertOk, toDomainError } from "./errors";
@@ -79,10 +79,12 @@ export async function imageUrlsFor(
 /** Short-lived download link for the untouched original file. */
 export async function originalDownloadUrl(
   client: HomiesClient,
-  ref: Pick<Tables<"ReferenceArtwork">, "storageKey" | "originalFilename">,
+  ref: Pick<Tables<"ReferenceArtwork">, "storageKey" | "originalFilename"> & { sourceArtworkVersionId?: string | null },
 ): Promise<string | null> {
   if (!ref.storageKey) return null;
-  const urls = await referenceStorage(client).signedUrls([ref.storageKey], 60 * 5, {
+  // A Golden Reference promoted from an approved artwork re-uses the original in the candidates bucket (no copy).
+  const store = ref.sourceArtworkVersionId ? candidateStorage(client) : referenceStorage(client);
+  const urls = await store.signedUrls([ref.storageKey], 60 * 5, {
     download: ref.originalFilename ?? "",
   });
   return urls[ref.storageKey] ?? null;

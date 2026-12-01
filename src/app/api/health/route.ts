@@ -11,6 +11,7 @@ type Health = {
   rlsEnabled: boolean;
   phase02?: boolean;
   phase03?: boolean;
+  phase04?: boolean;
   buckets: { id: string; public: boolean }[];
 };
 
@@ -38,6 +39,7 @@ export async function GET() {
     checks.rls = { ok: h.rlsEnabled === true };
     checks.phase02 = { ok: h.phase02 === true };
     checks.phase03 = { ok: h.phase03 === true };
+    checks.phase04 = { ok: h.phase04 === true };
     const ids = ["homies-candidates", "homies-previews", "homies-references"];
     const buckets = h.buckets ?? [];
     checks.storage = {

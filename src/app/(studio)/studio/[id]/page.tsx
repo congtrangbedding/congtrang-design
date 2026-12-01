@@ -12,15 +12,17 @@ import { getImageSettings, getStudioLimits } from "@/modules/artwork/image-setti
 import { getStorageUsage, phase03Available } from "@/modules/artwork/storage";
 import { getStudioWorkspace, signedVersionUrls } from "@/modules/artwork/versions";
 import { DomainError } from "@/modules/knowledge/errors";
-import { StepCompare } from "./step-compare";
+import { StepCompare, type QualitySummary } from "./step-compare";
+import { getQualityWorkspace, phase04Available } from "@/modules/quality/review";
 import { StepConfirm } from "./step-confirm";
 import { StepMode } from "./step-mode";
+import { StepQuality } from "./step-quality";
 import { StepRun } from "./step-run";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Artwork Studio" };
 
-type Search = { buoc?: string; tp?: string; job?: string; chay?: string; c?: string; an?: string; ss?: string; loc?: string; mode?: string; openai?: string; gemini?: string; provider?: string; count?: string; vs?: string };
+type Search = { buoc?: string; tp?: string; job?: string; chay?: string; c?: string; an?: string; ss?: string; loc?: string; mode?: string; openai?: string; gemini?: string; provider?: string; count?: string; vs?: string; qv?: string; doclap?: string; hienai?: string; cap?: string; golden?: string; thucong?: string };
 
 export default async function StudioProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -47,12 +49,23 @@ export default async function StudioProjectPage({ params, searchParams }: { para
   const [ws, settings, limits, budget] = await Promise.all([getStudioWorkspace(supabase, id), getImageSettings(supabase), getStudioLimits(supabase), monthlyBudget(supabase)]);
   const storage = await getStorageUsage(supabase, limits.warningPercents);
   const plan = ctx.plans.find((p) => p.id === sp.tp) ?? ctx.plans[0]!;
-  const step = Math.min(5, Math.max(2, Number(sp.buoc) || 2));
+  const step = Math.min(6, Math.max(2, Number(sp.buoc) || 2));
   const requestKey = randomUUID();
   const planVersions = ws.versions.filter((v) => v.artworkPlanId === plan.id);
   const otherVersions = ws.versions.filter((v) => v.artworkPlanId !== plan.id);
   const urls = await signedVersionUrls(supabase, [...planVersions, ...otherVersions].map((v) => v.previewKey));
 
+  let quality: QualitySummary = {};
+  if (step === 5 && (await phase04Available(supabase))) {
+    const q = await getQualityWorkspace(supabase, id);
+    quality = Object.fromEntries(
+      planVersions.map((v) => {
+        const ai = q.ai.find((e) => e.versionId === v.id && e.status === "COMPLETED");
+        const f = q.founder.find((x) => x.versionId === v.id);
+        return [v.id, { qc: q.reports.find((r) => r.versionId === v.id)?.status ?? null, ai: ai ? { a: ai.aestheticScore!, c: ai.commercialScore!, conf: ai.confidence, provider: ai.provider } : null, founder: f ? { a: f.aestheticScore, c: f.commercialScore } : null, approved: q.approvals.some((x) => x.versionId === v.id && x.status === "ACTIVE") }];
+      }),
+    );
+  }
   const covered = new Set(ws.candidates.filter((c) => !["REJECTED", "ARCHIVED"].includes(c.status)).map((c) => c.artworkPlanId));
   const inReview = new Set(ws.candidates.filter((c) => c.status === "SELECTED_FOR_REVIEW").map((c) => c.artworkPlanId));
   const imageCost = ws.usage
@@ -116,7 +129,7 @@ export default async function StudioProjectPage({ params, searchParams }: { para
         </Alert>
       ) : null}
 
-      <nav aria-label="Các bước" className="mb-6 grid gap-2 sm:grid-cols-5">
+      <nav aria-label="Các bước" className="mb-6 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {STUDIO_STEPS.map((s) => (
           <Link
             key={s.step}
@@ -133,7 +146,9 @@ export default async function StudioProjectPage({ params, searchParams }: { para
       {step === 2 ? <StepConfirm client={supabase} ctx={ctx} plan={plan} ws={ws} urls={urls} /> : null}
       {step === 3 ? <StepMode client={supabase} ctx={ctx} plan={plan} ws={ws} settings={settings} search={sp} requestKey={requestKey} storage={storage} /> : null}
       {step === 4 ? <StepRun ctx={ctx} plan={plan} ws={ws} search={sp} requestKey={requestKey} href={href} /> : null}
-      {step === 5 ? <StepCompare ctx={ctx} plan={plan} ws={ws} urls={urls} search={sp} requestKey={requestKey} settings={settings} href={href} /> : null}
+      {step === 6 && !(await phase04Available(supabase)) ? <Alert variant="warning">Kiểm duyệt cần migration Giai đoạn 04, nhưng Supabase đang kết nối chưa có. Xem docs/SUPABASE_DEPLOYMENT.md.</Alert> : null}
+      {step === 6 && (await phase04Available(supabase)) ? <StepQuality client={supabase} ctx={ctx} plan={plan} ws={ws} urls={urls} search={sp} requestKey={requestKey} href={href} /> : null}
+      {step === 5 ? <StepCompare ctx={ctx} plan={plan} ws={ws} urls={urls} search={sp} requestKey={requestKey} settings={settings} href={href} quality={quality} /> : null}
     </>
   );
 }

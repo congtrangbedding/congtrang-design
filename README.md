@@ -4,10 +4,10 @@ Internal application for HOMIES to develop a small number of distinctive,
 commercially attractive **Master Artworks** for home-textile products, guided by
 the founder's expert knowledge and finished by human approval.
 
-> **Status:** Phases 01–03 implemented. Phase 03 (Premium Artwork Engine) is verified **locally** with Mock and Manual
-> providers. Live OpenAI/Gemini image generation is **UNVERIFIED** until the paid smoke test is run. SUPPER-APP cloud runs
-> Phases 01–03 (Phase 03 migration applied 2026-12-01; public sign-up OFF).
-> Next: Phase 04. Not started.
+> **Status:** Phases 01–04 implemented. Phase 04 (Quality Control & Approval) is verified **locally** with Mock and
+> Manual providers (Vitest 266, Playwright 21). Live OpenAI/Gemini image generation and visual evaluation are
+> **UNVERIFIED** (no paid call made). SUPPER-APP cloud runs Phases 01–03; the Phase 04 migration is **not yet applied**
+> there (docs/SUPABASE_DEPLOYMENT.md §2b). Next: Phase 05. Not started.
 
 ## Modules
 
@@ -16,7 +16,7 @@ the founder's expert knowledge and finished by human approval.
 | — | Dashboard | Tổng quan | ✅ Phase 01 |
 | 01 | HOMIES Knowledge | Bộ nhớ HOMIES | ✅ Phase 01 |
 | 02 | AI Creative Director | Phát triển ý tưởng | ✅ Phase 02 (Mock + Manual verified; OpenAI/Gemini pending) |
-| 03 | Premium Artwork Studio | Artwork Studio | ✅ Phase 03 engine (Manual + Mock verified; OpenAI/Gemini live unverified). QC/approval: Phase 04 |
+| 03 | Premium Artwork Studio | Artwork Studio | ✅ Phase 03 engine + ✅ Phase 04 QC & approval (Bước 6; Manual + Mock verified; OpenAI/Gemini live unverified) |
 | 04 | Master Artwork Library | Kho Artwork | Not implemented (Phase 05) |
 | — | Settings | Cài đặt | ✅ Basic (Phase 01) |
 
@@ -122,6 +122,11 @@ AI model names and prices are configured in the app (Cài đặt), not in env.
 - [docs/ARTWORK_VERSIONING.md](docs/ARTWORK_VERSIONING.md): candidates, versions, lineage, decisions
 - [docs/AI_BUDGET_CONTROL.md](docs/AI_BUDGET_CONTROL.md): shared monthly budget, reservations, reconciliation
 - [docs/STORAGE_MANAGEMENT.md](docs/STORAGE_MANAGEMENT.md): buckets, quota, backups, recovery copies
+- [docs/HOMIES_QUALITY_CONTROL.md](docs/HOMIES_QUALITY_CONTROL.md): Phase 04 workflow, technical QC, text and brand checks, collections
+- [docs/AI_VISUAL_EVALUATION.md](docs/AI_VISUAL_EVALUATION.md): vision providers, independent evaluation, cross-check
+- [docs/APPROVAL_WORKFLOW.md](docs/APPROVAL_WORKFLOW.md): final gate, approval, revocation, Golden Reference promotion
+- [docs/QUALITY_LOOP.md](docs/QUALITY_LOOP.md): recommendations and the bounded refinement loop
+- [docs/FOUNDER_ALIGNMENT.md](docs/FOUNDER_ALIGNMENT.md): AI ↔ founder alignment metrics
 - [docs/PROJECT_SCOPE.md](docs/PROJECT_SCOPE.md)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - [docs/UI_STANDARD.md](docs/UI_STANDARD.md)

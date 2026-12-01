@@ -48,3 +48,13 @@ needed price is set (`ACTUAL`); otherwise the estimate stays (`ESTIMATED`). Unkn
 
 No API call and no usage row: API cost 0 VND. External subscriptions (ChatGPT Plus, Gemini Advanced) and labour are real costs
 that the app does not track.
+
+## Phase 04: visual evaluation and rule extraction
+
+Same shared monthly budget; no separate allowance. Operations: `QUALITY_EVAL_OPENAI`, `QUALITY_EVAL_GEMINI`,
+`QUALITY_EVAL_MOCK` (0 VND), `RULE_EXTRACTION_ARTWORK`. Paid evaluations need an explicit confirmation, then
+`reserve_quality_usage`: an optional per-project ceiling (Cài đặt → Kiểm duyệt; BLOCKED `PROJECT_COST_LIMIT`) checked
+under the same advisory lock as the monthly budget (`reserve_ai_usage`). Usage records provider, model, operation,
+project, estimate, reservation, actual cost from tokens and outcome. Timeouts / network errors → FAILED with
+`chargeAssumed = true` (still counted), never retried. Premium cross-check runs two sequential reservations; the
+automatic quality loop also checks its own run ceiling before each image edit and evaluation.

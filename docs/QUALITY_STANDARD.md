@@ -72,3 +72,11 @@ Every step is user-triggered or bounded by server-side limits; no unbounded loop
 - Approved versions are immutable (DB and storage write-once).
 - Original files preserved byte-for-byte with SHA-256 checksum.
 - Approval record: who, when, which version, QC results snapshot.
+
+## 7. As implemented in Phase 04
+
+The five layers map to: deterministic technical QC (layer 1), Vietnamese text + HOMIES brand checks with mandatory
+human confirmation (layer 2), independent AI evaluation and optional cross-check (layer 3), founder evaluation
+(layer 4) and the server-enforced final gate with version-specific approval (layer 5). NOT_CHECKED is never PASS; a
+high AI score never bypasses a technical failure; approval below the target requires a recorded reason; print
+validation stays PENDING. See HOMIES_QUALITY_CONTROL.md and APPROVAL_WORKFLOW.md.

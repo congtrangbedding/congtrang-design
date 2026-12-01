@@ -42,7 +42,7 @@ test("dashboard renders six product lines and real counts", async ({ page }) => 
   }
   await expect(page.getByTestId("stat-evaluations")).toContainText("1");
   await expect(page.getByTestId("stat-golden")).toContainText("1");
-  await expect(page.getByTestId("stat-approved")).toContainText("Chưa triển khai");
+  await expect(page.getByTestId("stat-approved")).toContainText("Phê duyệt đang hiệu lực");
   await expect(page.getByTestId("stat-budget")).toContainText("2.000.000");
 });
 

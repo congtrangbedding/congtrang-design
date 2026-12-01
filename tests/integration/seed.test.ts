@@ -18,6 +18,7 @@ describe("database connectivity (local Supabase)", () => {
       rlsEnabled: true,
       phase02: true,
       phase03: true,
+      phase04: true,
       buckets: [
         { id: "homies-candidates", public: false },
         { id: "homies-previews", public: false },

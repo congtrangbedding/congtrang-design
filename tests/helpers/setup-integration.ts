@@ -7,12 +7,13 @@ import { TEST_USERS, ensureTestUsers, resetLocalData, signedInClient } from "./s
  * and a freshly seeded local Supabase dataset before each test.
  */
 export function setupIntegrationEnv() {
-  const ctx = { founder: undefined as unknown as HomiesClient, outsider: undefined as unknown as HomiesClient };
+  const ctx = { founder: undefined as unknown as HomiesClient, outsider: undefined as unknown as HomiesClient, editor: undefined as unknown as HomiesClient };
 
   beforeAll(async () => {
     await ensureTestUsers();
     ctx.founder = await signedInClient(TEST_USERS.founder);
     ctx.outsider = await signedInClient(TEST_USERS.outsider);
+    ctx.editor = await signedInClient(TEST_USERS.editor);
   });
 
   beforeEach(async () => {

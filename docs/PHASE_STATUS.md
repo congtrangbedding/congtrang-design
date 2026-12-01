@@ -8,8 +8,79 @@
 | 02 | AI Creative Director | ✅ Implemented + verified locally (Mock + Manual). ⏳ Live OpenAI/Gemini pending | `dfd0bea` |
 | 02.1 | Supabase Cloud activation | ✅ SUPPER-APP verified: 6/6 migrations, data, RLS, storage, cloud smoke 39/39. Founder account ✅, public sign-up OFF ✅ (2026-12-01) | see `git log` ("chore: activate supabase cloud infrastructure") |
 | 03 | Premium Artwork Engine | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + cloud smoke 39/39). ⏳ Live OpenAI/Gemini UNVERIFIED | see `git log` ("feat: complete phase 03 …") |
-| 04 | Quality Control & Approval | Not started | — |
+| 04 | Quality Control & Approval | ✅ Implemented + verified locally (Mock + Manual, simulated paid providers). ⏳ Cloud migration NOT applied; live OpenAI/Gemini vision UNVERIFIED | see `git log` ("feat: complete phase 04 …") |
 | 05 | Master Artwork Library & Release | Not started | — |
+
+## Phase 04: Quality Control & Approval (2026-12-01)
+
+### Previous phases and cloud (verified first)
+| Check | Result |
+|---|---|
+| Git | clean at `59cfb60` (Phase 03 + cloud activation + login fix), 3 commits ahead of `origin/main` (not pushed) |
+| Phase 01–03 code | inspected: migrations, RLS, private buckets, candidates/versions, Manual/OpenAI/Gemini image providers, image processing, budget, jobs |
+| Phase 01–03 tests (before changes) | Vitest 218/218, Playwright 19/19 |
+| SUPPER-APP | Phase 01–03 migrations applied; sign-up OFF; 1 FOUNDER; golden image AWAITING_UPLOAD; Vercel `/api/health` ok |
+| Live image providers | still UNVERIFIED (no paid call ever made) → Phase 04 developed with Mock + Manual |
+| Decision | Phase 04 built and verified on the isolated local stack; **no cloud write** (migration push needs founder approval) |
+
+### Delivered (IMPLEMENTED)
+- Migration `20261203090000_phase04_quality_control.sql` + seed: 9 tables with RLS, founder-only policies, immutability
+  triggers, SQL final gate (`approval_gate`) enforced by the approval trigger, approval / revocation / collection /
+  golden-promotion / rubric / rule-proposal / reservation functions. Additive.
+- Deterministic technical QC on actual stored bytes (14 checks + text + signature + print placeholders), Vietnamese
+  exact-text (NFC, diacritic-level diff), HOMIES signature checks, mandatory human confirmations.
+- VisionEvaluationProvider: Mock, Manual (export/import with attestation), OpenAI, Gemini (official SDKs, no retries);
+  Standard, Premium cross-check (independent, disagreement flagged at 8 points), optional adjudication.
+- Founder evaluation (explicit scores, signals, decision), blind pairwise preference, thumbnails, before/after,
+  Golden comparison, recommendations (deterministic first), bounded automatic loop (off by default, ≤ 2 cycles).
+- Version-specific approval with override reason, revocation audit, collection approval, Golden Reference promotion
+  without file duplication, rubric versions for all product lines (DRAFT until founder activation), AI ↔ founder
+  alignment, rule proposals from artwork evaluations, dashboard quality metrics with denominators.
+- UI: Artwork Studio Bước 6, Bộ nhớ HOMIES → Đánh giá artwork, Cài đặt → Kiểm duyệt; still 6 navigation items.
+- Docs: HOMIES_QUALITY_CONTROL, AI_VISUAL_EVALUATION, FOUNDER_ALIGNMENT, QUALITY_LOOP, APPROVAL_WORKFLOW (new);
+  CLAUDE, README, ARCHITECTURE §3/§4.4, PROJECT_SCOPE, QUALITY_STANDARD, FOUNDER_KNOWLEDGE, AI_BUDGET_CONTROL,
+  SUPABASE_DEPLOYMENT §2b.
+
+### Verification
+| Level | What | Result |
+|---|---|---|
+| TESTED WITH MOCK | Mock vision + scripted fake paid providers (no network): evaluation, invalid output, timeout, cross-check, budget | ✅ |
+| TESTED LOCALLY | lint / typecheck | ✅ / ✅ |
+| TESTED LOCALLY | `supabase db reset` (all migrations from scratch) + `pnpm test` | ✅ 17 files, **266 tests** (Phase 04: 27 integration, 21 unit, 1 security) |
+| TESTED LOCALLY | `pnpm test:e2e` | ✅ **21 tests** (incl. full QC → approval → knowledge flow, settings/rubrics) |
+| TESTED LOCALLY | `pnpm build` (cloud env) | ✅ |
+| VERIFIED ON CLOUD | Phase 04 | ⏳ **PENDING**: migration not applied (read-only check: `supabase:check` Phase 04 FAIL, as expected) |
+| VERIFIED WITH REAL API | OpenAI / Gemini vision evaluation, cross-check | ⏳ **IMPLEMENTED — LIVE API UNVERIFIED** |
+
+### Acceptance criteria
+| # | Criterion | Status |
+|---|---|---|
+| 1 | Previous functionality preserved | ✅ all earlier tests pass |
+| 2–4 | Technical QC on real files; Vietnamese text checks; HOMIES checks | ✅ |
+| 5–6 | AI evaluation providers; independent assessment | ✅ implemented; live UNVERIFIED |
+| 7–9 | Founder assessment; cross-check; visible disagreement | ✅ |
+| 10–12 | Rubric versions preserved; actionable recommendations; new versions re-evaluated | ✅ |
+| 13 | Budget limits enforced | ✅ (project ceiling + shared monthly budget, concurrent test) |
+| 14–16 | Rules need founder confirmation; Golden promotion; combo completeness | ✅ |
+| 17–19 | Blocking QC prevents approval; version-specific audited approval; approved originals protected | ✅ |
+| 20 | Tests + production build | ✅ |
+| Prod | cloud migration, real provider execution, hosting strategy, human quality validation | ⏳ pending |
+
+### Known limitations
+1. Live OpenAI/Gemini visual evaluation is unverified (model must accept images; request shapes follow Phase 02).
+2. Exact text and brand on pixels depend on human confirmation; AI recognition is only an aid.
+3. QC reports are written by the server code; a member could forge one through the API (other gate conditions are
+   still re-checked by the database trigger).
+4. The evaluated image is the stored ≤ 1600 px WebP preview (fine print may be less legible to the model).
+5. The automatic loop is browser-driven; long steps need a host allowing ~3-minute requests.
+6. Physical print validation is PENDING (no supplier specification yet; DPI check is configurable but unset).
+7. Alignment metrics need real paired data; currently "Chưa đủ dữ liệu đánh giá."
+8. Review states are derived, not stored (by design).
+
+### Phase 05 readiness
+Implementation ready locally. Before Phase 05 / production use: approve and apply the Phase 04 migration on SUPPER-APP
+(§2b), upload the HM-GOLDEN-SEASONAL-001 image, configure a vision-capable model + prices, run one authorised live
+evaluation per provider, and evaluate real artworks to build alignment data.
 
 ## Phase 03: Premium Artwork Engine (2026-12-01)
 

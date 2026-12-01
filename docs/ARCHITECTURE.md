@@ -79,6 +79,11 @@ interface ImageProvider {
 - Each candidate is produced by an **independent** call (QC Layer 2).
 - Model names and prices come from settings, never hardcoded constants.
 
+### VisionEvaluationProvider (Phase 04: `src/modules/quality/providers.ts`)
+
+Mock, OpenAI (Responses API, image input, strict JSON schema, no retries), Gemini (`generateContent`, inline image,
+JSON schema). Manual = export/import. Every request carries the actual candidate image; see AI_VISUAL_EVALUATION.md.
+
 ### TextProvider
 Used for brief/concept/prompt generation and independent AI evaluation. AI
 evaluation output is validated with Zod; if the model returns no score, no score
@@ -203,6 +208,27 @@ used by `reserve_ai_usage` and `ai_usage_month`; private bucket `homies-candidat
 `artwork_candidate_action`, `homies_storage_usage`. Settings seeded: `imageConcurrencyLimit` 2, `imageAttemptStaleMinutes` 15,
 `storageQuotaMb` 1024, `storageWarningPercents` [70,85,95]. Details: docs/PREMIUM_ARTWORK_ENGINE.md, docs/ARTWORK_VERSIONING.md,
 docs/AI_BUDGET_CONTROL.md, docs/STORAGE_MANAGEMENT.md.
+
+### 4.4 As built in Phase 04 (additive migration `20261203090000` + seed `20261203090100`)
+
+| Table | Purpose | Mutability |
+|---|---|---|
+| `ArtworkQcReport` | deterministic QC of one version, measured values + SHA-256 of the bytes read | immutable |
+| `ArtworkHumanCheck` | EXACT_TEXT / SIGNATURE / VISUAL_DEFECTS confirmations (latest counts) | immutable, append-only |
+| `ArtworkAiEvaluation` | AI / manual / mock evaluation of one version: scores, criteria, result, knowledge context, usage | immutable |
+| `FounderArtworkEvaluation` | founder assessment of one version (founder role only) | immutable, append-only |
+| `ArtworkPairwisePreference` | blind A/B preference with reason | immutable |
+| `QualityLoopRun` | optional bounded automatic refinement (≤ 2 cycles) | status/cycles only, guarded |
+| `ArtworkApproval` | version-specific approval (gate trigger; founder only) | ACTIVE → REVOKED only |
+| `CollectionApproval` | combo / collection approval (all artworks approved + checklist) | ACTIVE → REVOKED only |
+| `GoldenPromotion` | approved version promoted to Golden Reference | immutable |
+
+Also: `ReferenceArtwork.sourceArtworkVersionId`, `RuleProposal.sourceArtworkEvaluationIds` + `details`, founder-only
+status updates of `EvaluationRubric` (criteria immutable). Functions: `is_app_founder`, `approval_gate`,
+`approve_artwork_version`, `revoke_artwork_approval`, `approve_collection`, `promote_to_golden`, `create_rubric_version`,
+`set_rubric_status`, `save_artwork_rule_proposals`, `reserve_quality_usage`; `app_health` reports `phase04`.
+Code: `src/modules/quality/*` (see CLAUDE.md). Details: HOMIES_QUALITY_CONTROL.md, AI_VISUAL_EVALUATION.md,
+APPROVAL_WORKFLOW.md, QUALITY_LOOP.md, FOUNDER_ALIGNMENT.md.
 
 ## 5. Knowledge retrieval (V1)
 

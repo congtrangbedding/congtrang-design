@@ -7,6 +7,8 @@ import { updateAiSettings, updateRetrievalLimits } from "@/modules/creative/ai-s
 import { DomainError, type ActionState } from "@/modules/knowledge/errors";
 import { parseNumberField, parseVndField } from "@/modules/knowledge/schemas";
 import { updateSettings } from "@/modules/settings/settings";
+import { createRubricVersion, parseCriteriaLines, setRubricStatus } from "@/modules/quality/rubric";
+import { updateQualitySettings } from "@/modules/quality/settings";
 
 export async function saveSettingsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase } = await requireMember();
@@ -131,4 +133,57 @@ export async function saveStudioLimitsAction(_prev: ActionState, fd: FormData): 
   }
   revalidatePath("/", "layout");
   return { ok: true, message: "Đã lưu giới hạn Artwork Studio." };
+}
+
+// ---------------------------------------------------------------------------
+// Phase 04: quality settings and product-line rubric versions
+// ---------------------------------------------------------------------------
+export async function saveQualitySettingsAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  const dec = (k: string) => (str(fd, k) === "" ? null : Number(str(fd, k).replace(",", ".")));
+  try {
+    await updateQualitySettings(supabase, {
+      evaluationProvider: str(fd, "evaluationProvider") || "MANUAL",
+      evaluationMode: str(fd, "evaluationMode") || "STANDARD",
+      disagreementThreshold: num(fd, "disagreementThreshold"),
+      maxRefinementCycles: num(fd, "maxRefinementCycles"),
+      autoRefinementEnabled: fd.has("autoRefinementEnabled"),
+      autoLoopCostCeilingVnd: num(fd, "autoLoopCostCeilingVnd"),
+      minImprovementPoints: num(fd, "minImprovementPoints"),
+      maxCostPerProjectVnd: num(fd, "maxCostPerProjectVnd"),
+      goldenSuggestion: { aesthetic: num(fd, "goldenAesthetic"), commercial: num(fd, "goldenCommercial"), minConfidence: str(fd, "goldenConfidence") || "HIGH" },
+      thumbnailSizes: str(fd, "thumbnailSizes").split(/[,\s]+/).filter(Boolean).map(Number),
+      minAlignmentSamples: num(fd, "minAlignmentSamples"),
+      qc: { requireSignature: fd.has("requireSignature"), minShortSidePx: num(fd, "minShortSidePx"), ratioTolerancePct: dec("ratioTolerancePct"), maxFileMb: dec("maxFileMb"), minDpi: num(fd, "minDpi") },
+    });
+  } catch (e) {
+    if (e instanceof DomainError) return { ok: false, message: e.message };
+    throw e;
+  }
+  revalidatePath("/cai-dat");
+  return { ok: true, message: "Đã lưu cấu hình kiểm duyệt." };
+}
+
+export async function createRubricAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await createRubricVersion(supabase, { productLineCode: str(fd, "productLineCode"), version: str(fd, "version"), criteria: parseCriteriaLines(str(fd, "criteria")), notes: str(fd, "notes") || null });
+  } catch (e) {
+    if (e instanceof DomainError) return { ok: false, message: e.message };
+    throw e;
+  }
+  revalidatePath("/cai-dat");
+  return { ok: true, message: "Đã tạo phiên bản rubric DRAFT (chờ nhà sáng lập duyệt)." };
+}
+
+export async function rubricStatusAction(rubricId: string, status: "ACTIVE" | "RETIRED"): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await setRubricStatus(supabase, rubricId, status);
+  } catch (e) {
+    if (e instanceof DomainError) return { ok: false, message: e.message };
+    throw e;
+  }
+  revalidatePath("/cai-dat");
+  return { ok: true, message: status === "ACTIVE" ? "Đã duyệt rubric (phiên bản cũ được lưu lịch sử)." : "Đã ngừng dùng rubric." };
 }

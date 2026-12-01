@@ -117,12 +117,106 @@ test("Artwork Studio: confirm → mock candidates → manual import → blind co
   await expect(actions.getByText("Danh sách chọn", { exact: true })).toBeVisible();
   await actions.getByTestId("action-SELECT_FOR_REVIEW").getByLabel(/Lý do/).fill("Màu đẹp, chữ đúng");
   await actions.getByTestId("action-SELECT_FOR_REVIEW").getByRole("button").click();
-  await expect(actions.getByText("Chờ kiểm duyệt (GĐ 04)", { exact: true })).toBeVisible();
+  await expect(actions.getByText("Chờ kiểm duyệt", { exact: true })).toBeVisible();
   await expect(detail.getByTestId("selection-events")).toContainText("SELECT_FOR_REVIEW: Màu đẹp, chữ đúng");
 
   // The other artwork of the combo is still tracked as missing.
   await expect(page.getByTestId("missing-artworks")).toContainText("-A02");
   await expect(page.getByTestId("covered-count")).toHaveText("1/2");
+});
+
+test("Quality control: technical QC → human checks → hidden AI (mock) → founder evaluation → approval → knowledge", async ({ page }) => {
+  test.setTimeout(180_000);
+  page.on("dialog", (d) => d.accept());
+  await page.goto("/studio");
+  await page.getByTestId("studio-project").filter({ hasText: "Studio E2E" }).click();
+  await page.getByRole("link", { name: /Kiểm duyệt & phê duyệt/ }).click();
+  await expect(page).toHaveURL(/buoc=6/);
+  const ws = page.getByTestId("quality-workspace");
+  await expect(ws.getByTestId("qc-title")).toContainText("v3");
+  await expect(ws.getByTestId("gate-blockers")).toContainText("Chưa chạy kiểm tra kỹ thuật");
+  await expect(ws.getByTestId("thumbnail-preview").locator("img")).toHaveCount(3);
+
+  // Deterministic technical QC on the actual stored image.
+  await ws.getByTestId("qc-run").getByRole("button", { name: "Kiểm tra kỹ thuật" }).click();
+  await expect(ws.getByTestId("qc-aspect_ratio")).toContainText("Đạt");
+  await expect(ws.getByTestId("qc-exact_text")).toContainText("Cần người kiểm tra");
+  await expect(ws.getByTestId("qc-homies_signature")).toContainText("Đạt");
+  await expect(ws.getByTestId("qc-print_physical")).toContainText("Chưa kiểm tra");
+
+  // Independent mode: AI evaluation (MOCK) runs but its scores stay hidden.
+  await page.getByTestId("independent-toggle").click();
+  await expect(page).toHaveURL(/doclap=1/);
+  await ws.getByTestId("ai-eval-form").getByRole("button", { name: "AI đánh giá" }).click();
+  await expect(ws.getByTestId("ai-hidden")).toBeVisible();
+  await expect(ws.getByTestId("ai-eval-card")).toHaveCount(0);
+
+  // Human visual confirmations.
+  for (const k of ["EXACT_TEXT", "VISUAL_DEFECTS"]) {
+    await ws.getByTestId(`human-${k}`).getByRole("button", { name: "Ghi nhận" }).click();
+    await expect(ws.getByTestId(`human-${k}`)).toContainText("Gần nhất: Đạt");
+  }
+
+  // Founder evaluation: explicit scores are required.
+  const fe = ws.getByTestId("founder-eval-form");
+  await fe.getByRole("button", { name: "Lưu đánh giá" }).click();
+  await expect(fe.getByText("Đánh giá chưa hợp lệ.")).toBeVisible();
+  await fe.getByLabel("Điểm thẩm mỹ").fill("99");
+  await fe.getByLabel("Điểm thương mại").fill("98");
+  await fe.getByLabel("Độ tự tin").selectOption("VERY_HIGH");
+  await fe.getByLabel("Màu sắc bắt mắt").check();
+  await fe.getByLabel("Nhận xét thêm").fill("màu sắc bắt mắt, chữ rõ");
+  await fe.getByLabel("Quyết định").selectOption("APPROVE");
+  await fe.getByRole("button", { name: "Lưu đánh giá" }).click();
+  await expect(ws.getByTestId("founder-eval-row")).toContainText("99/98");
+  await expect(ws.getByTestId("founder-eval-row")).toContainText("(độc lập)");
+
+  // Final gate → explicit, version-specific approval.
+  await expect(ws.getByTestId("gate-ok")).toBeVisible();
+  const ap = ws.getByTestId("approve-form");
+  await ap.getByRole("button", { name: "Duyệt Master Artwork" }).click();
+  await expect(ap.getByText(/tích xác nhận/)).toBeVisible();
+  await ap.getByLabel(/Tôi phê duyệt đúng phiên bản/).check();
+  await ap.getByRole("button", { name: "Duyệt Master Artwork" }).click();
+  await expect(ws.getByTestId("approved")).toContainText("In thực tế: PENDING");
+  await expect(ws.getByTestId("review-state")).toHaveText("Đã phê duyệt");
+
+  // Combo: the collection cannot be approved while A02 is missing.
+  await expect(ws.getByTestId("collection-qc")).toContainText("chưa đầy đủ: 1/2");
+
+  // Knowledge feedback: the evaluation is listed, alignment is honest about sample size.
+  await page.goto("/bo-nho/danh-gia-artwork");
+  await expect(page.getByTestId("alignment-insufficient")).toContainText("Chưa đủ dữ liệu đánh giá.");
+  await expect(page.getByTestId("artwork-evaluations")).toContainText("99/98");
+  const rf = page.getByTestId("artwork-rules-form");
+  await rf.locator('input[name="evaluationIds"]').first().check();
+  await rf.getByRole("button", { name: "AI đề xuất quy tắc" }).click();
+  await expect(rf.getByText(/PROPOSED/)).toBeVisible();
+  await expect(page.getByTestId("artwork-rule-proposals")).toContainText("màu sắc bắt mắt, chữ rõ");
+
+  // Dashboard shows recorded quality metrics only.
+  await page.goto("/");
+  await expect(page.getByTestId("stat-approved")).toContainText("1");
+  await expect(page.getByTestId("quality-metrics")).toContainText("Chưa đủ dữ liệu đánh giá.");
+});
+
+test("quality settings and rubric versions are editable without exposing keys", async ({ page }) => {
+  await page.goto("/cai-dat");
+  const qs = page.getByTestId("quality-settings");
+  await expect(qs.getByTestId("rubric-row").filter({ hasText: "v0.1" })).toContainText("DRAFT");
+  const rf = qs.getByTestId("rubric-form");
+  await rf.getByLabel("Dòng sản phẩm").selectOption("FAMILY");
+  await rf.getByLabel("Phiên bản").fill("v0.1");
+  await rf.getByLabel("Tiêu chí").fill(["warmth | Ấm áp | 70", "practical | Thực dụng | 20"].join("\n"));
+  await rf.getByRole("button", { name: "Tạo phiên bản DRAFT" }).click();
+  await expect(rf.getByText(/bằng 100/)).toBeVisible();
+  await rf.getByLabel("Tiêu chí").fill(["warmth | Ấm áp | 70", "practical | Thực dụng | 30"].join("\n"));
+  await rf.getByRole("button", { name: "Tạo phiên bản DRAFT" }).click();
+  await expect(qs.getByTestId("rubric-row")).toHaveCount(2);
+  const form = qs.getByTestId("quality-settings-form");
+  await form.getByRole("button", { name: "Lưu cấu hình kiểm duyệt" }).click();
+  await expect(form.getByText("Đã lưu cấu hình kiểm duyệt.")).toBeVisible();
+  expect(await page.content()).not.toContain("sb_secret_");
 });
 
 test("settings show image providers and storage without exposing keys", async ({ page }) => {

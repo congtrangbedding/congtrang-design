@@ -24,6 +24,8 @@ project. The display name is not the database name or project ref; the app only 
 | 20261201090100 | phase02_seed | applied | applied |
 | 20261202090000 | phase03_artwork_engine | — | applied 2026-12-01 (see §2a) |
 | 20261202090100 | phase03_seed | — | applied 2026-12-01 |
+| 20261203090000 | phase04_quality_control | — | **not applied** (Phase 04, see §2b) |
+| 20261203090100 | phase04_seed | — | **not applied** |
 
 All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
 that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was
@@ -66,6 +68,22 @@ History of the earlier check (read-only, before the push):
 - The migration is additive. It adds 8 tables, one `AiUsageLog` column (`chargeAssumed`, default false), a private bucket, and
   functions. It also replaces `reserve_ai_usage`/`ai_usage_month`/`app_health` with compatible versions (the shared spend now
   counts possibly-charged failures). Existing rows are untouched.
+
+### 2b. Phase 04 status on the cloud (checked 2026-12-01, read-only)
+
+- Cloud: Phase 01–03 applied, public sign-up OFF, 1 FOUNDER member, HM-GOLDEN-SEASONAL-001 still AWAITING_UPLOAD.
+  `pnpm supabase:check` reports "Phase 04 … applied: FAIL" (expected). The Vercel deployment's `/api/health` is `ok`
+  for Phases 02–03; the app shows an explanatory message in Bước 6 and hides dashboard quality metrics until Phase 04
+  is applied.
+- Phase 04 was developed and verified on the local stack only; nothing was written to SUPPER-APP.
+- To apply (after the founder approves): back up (§7) → `pnpm exec supabase db push --remote --dry-run` must list
+  exactly `20261203090000_phase04_quality_control.sql` and `20261203090100_phase04_seed.sql` → push → `pnpm supabase:check`
+  (Phase 04 PASS) → `pnpm build && pnpm supabase:smoke-cloud --confirm-cloud` (counts the Phase 04 tables) → redeploy
+  Vercel if needed.
+- The migration is additive: 9 tables, 1 enum, columns `ReferenceArtwork.sourceArtworkVersionId`,
+  `RuleProposal.sourceArtworkEvaluationIds` / `details`, a column-level `UPDATE (status)` grant on `EvaluationRubric`
+  for founders (trigger-guarded), functions and triggers; `app_health` gains `phase04`. Existing rows are untouched;
+  no bucket is added (approved originals stay in `homies-candidates`).
 
 ### Applying future migrations (official workflow)
 

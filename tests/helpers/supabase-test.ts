@@ -12,12 +12,15 @@ import type { HomiesClient } from "@/lib/supabase/types";
 export const TEST_USERS = {
   founder: { email: "founder@homies.test", password: "Homies-Test-Founder-2026" },
   outsider: { email: "outsider@homies.test", password: "Homies-Test-Outsider-2026" },
+  /** Member with the EDITOR role (Phase 04 founder-only actions must refuse it). */
+  editor: { email: "editor@homies.test", password: "Homies-Test-Editor-2026" },
 } as const;
 
 const SEED_SQL = [
   path.resolve(import.meta.dirname, "../../supabase/migrations/20261130120300_phase01_seed.sql"),
   path.resolve(import.meta.dirname, "../../supabase/migrations/20261201090100_phase02_seed.sql"),
   path.resolve(import.meta.dirname, "../../supabase/migrations/20261202090100_phase03_seed.sql"),
+  path.resolve(import.meta.dirname, "../../supabase/migrations/20261203090100_phase04_seed.sql"),
 ];
 const seedSql = () => SEED_SQL.map((f) => readFileSync(f, "utf8")).join("\n");
 const BUCKET_IDS = ["homies-references", "homies-previews", "homies-candidates"];
@@ -76,6 +79,12 @@ export async function ensureTestUsers(): Promise<void> {
   }
   await withPg((c) =>
     c.query(
+      `INSERT INTO "AppMember" ("userId", "role") SELECT id, 'EDITOR' FROM auth.users WHERE email = $1 ON CONFLICT DO NOTHING`,
+      [TEST_USERS.editor.email],
+    ),
+  );
+  await withPg((c) =>
+    c.query(
       `INSERT INTO "AppMember" ("userId", "role") SELECT id, 'FOUNDER' FROM auth.users WHERE email = $1 ON CONFLICT DO NOTHING`,
       [TEST_USERS.founder.email],
     ),
@@ -98,7 +107,7 @@ export async function resetLocalData(): Promise<void> {
   }
   await withPg(async (c) => {
     await c.query(
-      'TRUNCATE "ArtworkSelectionEvent", "ArtworkTechnicalCheck", "ArtworkRefinementRequest", "ArtworkVersion", "ArtworkCandidate", "ArtworkGenerationAttempt", "ArtworkGenerationJob", "ArtworkContextConfirmation", "GenerationPrompt", "ArtworkPlan", "DesignBrief", "CreativeConcept", "CreativeRun", "CreativeContextSnapshot", "AiUsageLog", "RuleProposal", "DesignProject", "EvaluationRubric", "_RuleSourceEvaluations", "_ExpertRuleToProductLine", "ExpertRule", "ExpertEvaluation", "ReferenceArtwork", "ProductLine", "ApplicationSetting" CASCADE',
+      'TRUNCATE "GoldenPromotion", "CollectionApproval", "ArtworkApproval", "QualityLoopRun", "ArtworkPairwisePreference", "FounderArtworkEvaluation", "ArtworkAiEvaluation", "ArtworkHumanCheck", "ArtworkQcReport", "ArtworkSelectionEvent", "ArtworkTechnicalCheck", "ArtworkRefinementRequest", "ArtworkVersion", "ArtworkCandidate", "ArtworkGenerationAttempt", "ArtworkGenerationJob", "ArtworkContextConfirmation", "GenerationPrompt", "ArtworkPlan", "DesignBrief", "CreativeConcept", "CreativeRun", "CreativeContextSnapshot", "AiUsageLog", "RuleProposal", "DesignProject", "EvaluationRubric", "_RuleSourceEvaluations", "_ExpertRuleToProductLine", "ExpertRule", "ExpertEvaluation", "ReferenceArtwork", "ProductLine", "ApplicationSetting" CASCADE',
     );
     await c.query(seedSql());
   });
