@@ -179,3 +179,27 @@ describe("RLS: Phase 04 quality tables", () => {
     }
   });
 });
+
+// Phase 05: library / export tables (row-level behaviour with real data: tests/integration/library.test.ts).
+describe("RLS: Phase 05 library tables and roles", () => {
+  it("RLS on, founder-only writes, no DELETE grant; VIEWER role is accepted and read-only", async () => {
+    const tables = ["MasterCollection", "MasterArtwork", "MasterArtworkEvent", "ArtworkExportEvent"];
+    const rows = await rawQuery<{ relname: string; rls: boolean; policies: string; del: boolean }>(
+      `SELECT c.relname, c.relrowsecurity AS rls, (SELECT string_agg(policyname || ':' || cmd, ',') FROM pg_policies p WHERE p.tablename = c.relname) AS policies,
+              has_table_privilege('authenticated', c.oid, 'DELETE') AS del
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relname = ANY($1)`,
+      [tables],
+    );
+    expect(rows).toHaveLength(4);
+    for (const r of rows) {
+      expect(r.rls, r.relname).toBe(true);
+      expect(r.policies, r.relname).toContain("founders insert:INSERT");
+      expect(r.del, r.relname).toBe(false);
+    }
+    const writes = await rawQuery<{ n: string }>(
+      `SELECT COUNT(*)::text AS n FROM pg_policies WHERE schemaname IN ('public','storage') AND cmd IN ('INSERT','UPDATE','DELETE')
+         AND (COALESCE(qual,'') LIKE '%is_app_member()%' OR COALESCE(with_check,'') LIKE '%is_app_member()%')`,
+    );
+    expect(writes[0]!.n).toBe("0");
+  });
+});

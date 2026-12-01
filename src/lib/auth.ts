@@ -23,3 +23,10 @@ export async function requireMember(): Promise<MemberContext> {
 
   return { supabase, userId: userData.user.id, email: userData.user.email ?? null, role: member.role };
 }
+
+export const ROLE_LABEL: Record<string, string> = { FOUNDER: "Nhà sáng lập / Quản trị", EDITOR: "Thiết kế / Nhân viên", VIEWER: "Chỉ xem" };
+
+/** Server-side role check (RLS enforces the same rules in the database). */
+export function hasRole(ctx: Pick<MemberContext, "role">, roles: ("FOUNDER" | "EDITOR" | "VIEWER")[]) {
+  return roles.includes(ctx.role as "FOUNDER");
+}

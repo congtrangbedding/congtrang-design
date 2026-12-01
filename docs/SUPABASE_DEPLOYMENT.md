@@ -26,6 +26,7 @@ project. The display name is not the database name or project ref; the app only 
 | 20261202090100 | phase03_seed | — | applied 2026-12-01 |
 | 20261203090000 | phase04_quality_control | — | applied 2026-12-01 (see §2b) |
 | 20261203090100 | phase04_seed | — | applied 2026-12-01 |
+| 20261204090000 | phase05_library_release | — | **not applied** (awaiting founder approval, see §2c) |
 
 All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
 that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was
@@ -93,6 +94,18 @@ History of the earlier read-only check:
   `RuleProposal.sourceArtworkEvaluationIds` / `details`, a column-level `UPDATE (status)` grant on `EvaluationRubric`
   for founders (trigger-guarded), functions and triggers; `app_health` gains `phase04`. Existing rows are untouched;
   no bucket is added (approved originals stay in `homies-candidates`).
+
+### 2c. Phase 05 status on the cloud (2026-12-01)
+
+- Not applied. Prepared: backup `backups/20261201-pre-phase05/` (`pnpm backup:cloud`, with row counts and checksums;
+  restore drill passed locally 35/35 tables). Cloud contents at that time: 1 project, 1 reference, 1 member, no artwork
+  versions, no approvals, no storage objects.
+- To apply after approval: `pnpm exec supabase db push --remote --dry-run` (must list only
+  `20261204090000_phase05_library_release.sql`) → push → `pnpm supabase:check` (Phase 05 PASS) → `pnpm build &&
+  pnpm supabase:smoke-cloud --confirm-cloud` → deploy the code (push to GitHub → Vercel).
+- Effect on existing data: the single FOUNDER member keeps full rights; existing write policies switch from "member" to
+  "writer" (FOUNDER/EDITOR), so behaviour is unchanged for current accounts. No approval exists yet, so the library
+  backfill creates nothing.
 
 ### Applying future migrations (official workflow)
 

@@ -4,10 +4,9 @@ Internal application for HOMIES to develop a small number of distinctive,
 commercially attractive **Master Artworks** for home-textile products, guided by
 the founder's expert knowledge and finished by human approval.
 
-> **Status:** Phases 01–04 implemented. Phase 04 (Quality Control & Approval) is verified **locally** with Mock and
-> Manual providers (Vitest 266, Playwright 21). Live OpenAI/Gemini image generation and visual evaluation are
-> **UNVERIFIED** (no paid call made). SUPPER-APP cloud runs Phases 01–04 (Phase 04 migration applied 2026-12-01;
-> docs/SUPABASE_DEPLOYMENT.md §2b). Next: Phase 05. Not started.
+> **Status: V1.0.0-rc.1 (release candidate).** Phases 01–05 implemented and verified **locally** (Vitest 279,
+> Playwright 21, production build). SUPPER-APP cloud runs Phases 01–04; the Phase 05 migration awaits founder approval.
+> Live OpenAI/Gemini calls are **UNVERIFIED** (no paid call made). Release gates: docs/RELEASE_NOTES_V1.0.md.
 
 ## Modules
 
@@ -17,8 +16,8 @@ the founder's expert knowledge and finished by human approval.
 | 01 | HOMIES Knowledge | Bộ nhớ HOMIES | ✅ Phase 01 |
 | 02 | AI Creative Director | Phát triển ý tưởng | ✅ Phase 02 (Mock + Manual verified; OpenAI/Gemini pending) |
 | 03 | Premium Artwork Studio | Artwork Studio | ✅ Phase 03 engine + ✅ Phase 04 QC & approval (Bước 6; Manual + Mock verified; OpenAI/Gemini live unverified) |
-| 04 | Master Artwork Library | Kho Artwork | Not implemented (Phase 05) |
-| — | Settings | Cài đặt | ✅ Basic (Phase 01) |
+| 04 | Master Artwork Library | Kho Artwork | ✅ Phase 05 (library, collections, exports, handover manifest) |
+| — | Settings | Cài đặt | ✅ budget, providers, quality, rubrics, print specs, operational status |
 
 ## Targets (acceptance targets, not guaranteed AI outcomes)
 
@@ -122,6 +121,9 @@ AI model names and prices are configured in the app (Cài đặt), not in env.
 - [docs/ARTWORK_VERSIONING.md](docs/ARTWORK_VERSIONING.md): candidates, versions, lineage, decisions
 - [docs/AI_BUDGET_CONTROL.md](docs/AI_BUDGET_CONTROL.md): shared monthly budget, reservations, reconciliation
 - [docs/STORAGE_MANAGEMENT.md](docs/STORAGE_MANAGEMENT.md): buckets, quota, backups, recovery copies
+- [docs/MASTER_ARTWORK_LIBRARY.md](docs/MASTER_ARTWORK_LIBRARY.md), [docs/ARTWORK_EXPORT_STANDARD.md](docs/ARTWORK_EXPORT_STANDARD.md), [docs/COMBO_IMAGE_FACTORY_HANDOVER.md](docs/COMBO_IMAGE_FACTORY_HANDOVER.md): Phase 05 library and exports
+- [docs/PRODUCTION_DEPLOYMENT.md](docs/PRODUCTION_DEPLOYMENT.md), [docs/BACKUP_AND_RESTORE.md](docs/BACKUP_AND_RESTORE.md), [docs/SECURITY_RELEASE_REVIEW.md](docs/SECURITY_RELEASE_REVIEW.md): operations
+- [docs/USER_GUIDE_VI.md](docs/USER_GUIDE_VI.md), [docs/UAT_CHECKLIST.md](docs/UAT_CHECKLIST.md), [docs/RELEASE_NOTES_V1.0.md](docs/RELEASE_NOTES_V1.0.md)
 - [docs/HOMIES_QUALITY_CONTROL.md](docs/HOMIES_QUALITY_CONTROL.md): Phase 04 workflow, technical QC, text and brand checks, collections
 - [docs/AI_VISUAL_EVALUATION.md](docs/AI_VISUAL_EVALUATION.md): vision providers, independent evaluation, cross-check
 - [docs/APPROVAL_WORKFLOW.md](docs/APPROVAL_WORKFLOW.md): final gate, approval, revocation, Golden Reference promotion

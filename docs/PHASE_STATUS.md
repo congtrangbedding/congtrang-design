@@ -9,7 +9,70 @@
 | 02.1 | Supabase Cloud activation | ✅ SUPPER-APP verified: 6/6 migrations, data, RLS, storage, cloud smoke 39/39. Founder account ✅, public sign-up OFF ✅ (2026-12-01) | see `git log` ("chore: activate supabase cloud infrastructure") |
 | 03 | Premium Artwork Engine | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + cloud smoke 39/39). ⏳ Live OpenAI/Gemini UNVERIFIED | see `git log` ("feat: complete phase 03 …") |
 | 04 | Quality Control & Approval | ✅ Implemented + verified locally (Mock + Manual, simulated paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + cloud smoke 39/39). ⏳ Live OpenAI/Gemini vision UNVERIFIED | see `git log` ("feat: complete phase 04 …") |
-| 05 | Master Artwork Library & Release | Not started | — |
+| 05 | Master Artwork Library & Release | ✅ DEVELOPMENT_COMPLETE (local). ⏳ cloud migration awaiting approval; live AI unverified | `v1.0.0-rc.1` (see `git log`: "feat: complete phase 05 …") |
+
+## Phase 05: Master Artwork Library & Release (2026-12-01) — V1.0.0-rc.1
+
+### Previous phases (verified before changes)
+| Check | Result |
+|---|---|
+| Git | clean, in sync with `origin/main` at `17ebedd` |
+| Tests before changes | Vitest 266/266, Playwright 21/21 (Phase 04 report); re-run after Phase 05: all pass |
+| SUPPER-APP | Phases 01–04 applied (`supabase:check` all PASS); sign-up OFF; 1 FOUNDER; 1 project, 1 reference, 0 versions, 0 approvals, 0 storage objects; HM-EXP-0001 and HM-GOLDEN-SEASONAL-001 (AWAITING_UPLOAD) intact |
+| Vercel | `https://congtrang-design.vercel.app/api/health` ok incl. `phase04` (Phase 04 code deployed) |
+| Live AI | never called (no paid request in any phase) |
+| Release blockers found in earlier phases | none critical; role model had no read-only role and members could change protected settings → fixed in Phase 05 (roles) |
+
+### Delivered (IMPLEMENTED)
+- Migration `20261204090000_phase05_library_release.sql`: roles (VIEWER, writer policies, founder-only settings / founder
+  evaluations / rule confirmation), atomic identifiers, MasterCollection / MasterArtwork / events / export log, library
+  trigger from approvals (backfill), print-status workflow, archive, export guard, storage breakdown, health `phase05`.
+- Kho Artwork: grid/list, search, filters (line with counts, collection, style, tag, date, score, print, status), sort,
+  pagination, detail page (preview/zoom, specs, assessments, QC, source, version / approval / handover / event history,
+  collection, related), founder metadata edit, spec check, sample approval, archive/restore.
+- Exports: original (signed URL, byte-identical), preview, production derivative (downscale-only, sRGB/DPI metadata, no
+  CMYK), packages (ZIP ≤ configurable limit or manifest + individual files), handover manifest schema 1.0 (validated),
+  README (VI), internal quality summary; external profile excludes founder notes; all exports logged.
+- Cài đặt: print specifications, ZIP limit, operational status (CONFIGURED / NOT_CONFIGURED / AVAILABLE / UNAVAILABLE /
+  LIVE_UNVERIFIED), role display; dashboard release metrics with denominators.
+- Scripts: `pnpm backup:cloud` (read-only, checksums + row counts), `pnpm restore:verify-local` (local drill),
+  `add-member --role VIEWER`. Security headers. `.env.production.example`. Version `1.0.0-rc.1`.
+- Docs: MASTER_ARTWORK_LIBRARY, ARTWORK_EXPORT_STANDARD, COMBO_IMAGE_FACTORY_HANDOVER, PRODUCTION_DEPLOYMENT,
+  BACKUP_AND_RESTORE, SECURITY_RELEASE_REVIEW, USER_GUIDE_VI, UAT_CHECKLIST, RELEASE_NOTES_V1.0 (new); CLAUDE, README,
+  PROJECT_SCOPE, ARCHITECTURE §4.5, SUPABASE_DEPLOYMENT §2c, QUALITY_STANDARD, FOUNDER_KNOWLEDGE, AI_PROVIDER_CONFIGURATION.
+
+### Verification
+| Level | What | Result |
+|---|---|---|
+| TESTED LOCALLY | lint / typecheck / build (cloud env) | ✅ |
+| TESTED LOCALLY | `supabase db reset` + Vitest | ✅ 19 files, **279 tests** (Phase 05: 7 integration, 5 unit, 1 security) |
+| TESTED LOCALLY | Playwright | ✅ **21 tests** (full flow incl. library, original export with checksum, blocked incomplete combo) |
+| TESTED LOCALLY | Scenario A (single → approval → library → original export → checksum) | ✅ E2E + integration |
+| TESTED LOCALLY | Scenario B (combo 3: incomplete blocked → 3 approvals → package → file count, manifest, checksums) | ✅ integration |
+| TESTED LOCALLY | Scenario C (viewer cannot approve / generate / spend budget; staff cannot change settings; anonymous cannot read images; approved files cannot be overwritten) | ✅ integration |
+| TESTED LOCALLY | Scenario D (storage failure, provider timeout, duplicate paid request, incomplete / tampered export; approved data survives) | ✅ integration (Phase 04 + 05 tests) |
+| VERIFIED ON CLOUD | backup of SUPPER-APP (read-only) + restore drill on local | ✅ 3/3 files, 35/35 tables (no image files exist yet) |
+| VERIFIED ON CLOUD | Phase 05 migration | ⏳ PENDING founder approval |
+| VERIFIED WITH REAL API | any provider | ⏳ UNVERIFIED |
+
+### Release gates
+| Gate | Status |
+|---|---|
+| DEVELOPMENT_COMPLETE | ✅ |
+| CLOUD_VERIFIED | ⏳ Phase 01–04 yes; Phase 05 migration pending |
+| MANUAL_PRODUCTION_READY | ⏳ needs Phase 05 applied + deployed + UAT section A on production |
+| AI_PRODUCTION_READY | ⏳ no live provider verified; commercial hosting plan not confirmed (Vercel Hobby is non-commercial) |
+| BUSINESS_VALIDATED | ⏳ needs founder evaluations of real artwork (UAT section B) |
+
+### Known limitations
+1. Live OpenAI/Gemini (creative, image, vision) unverified.
+2. Vercel: 4.5 MB request/response bodies (large uploads, ZIP > 4 MB, large production files), 300 s max duration on
+   Hobby, ephemeral disk; Hobby plan is non-commercial per Vercel Terms.
+3. Library filtering in memory (≤ 2,000 records). No CSP header; no app-level rate limiting (documented).
+4. Restore drill has not yet checked real image files (none in the cloud). No scheduled backup is active.
+5. CMYK conversion, bleed/safe-margin application and physical print validation are human/supplier steps.
+6. External archival of rejected candidates is manual (documented); the app never deletes originals.
+7. Quality targets (95–100) are not claimed: no real founder evaluations of generated artwork exist yet.
 
 ## Phase 04: Quality Control & Approval (2026-12-01)
 

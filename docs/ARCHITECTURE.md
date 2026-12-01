@@ -230,6 +230,17 @@ status updates of `EvaluationRubric` (criteria immutable). Functions: `is_app_fo
 Code: `src/modules/quality/*` (see CLAUDE.md). Details: HOMIES_QUALITY_CONTROL.md, AI_VISUAL_EVALUATION.md,
 APPROVAL_WORKFLOW.md, QUALITY_LOOP.md, FOUNDER_ALIGNMENT.md.
 
+### 4.5 As built in Phase 05 (additive migration `20261204090000`)
+
+Tables `MasterCollection`, `MasterArtwork`, `MasterArtworkEvent`, `ArtworkExportEvent` (RLS: members read, founders
+write; events immutable); `private."IdentifierCounter"` for atomic codes. Trigger `ArtworkApproval_library` creates or
+re-points the master on approval and clears it on revocation. Functions `update_master_metadata`,
+`set_master_print_status`, `archive_master_artwork`, `record_export`, `is_app_writer`, `app_role`; `AppMember.role` gains
+VIEWER and every member-write policy now requires a writer (FOUNDER/EDITOR); settings, product-line profiles, founder
+reference evaluations and rule confirmation are founder-only. `homies_storage_usage` adds approved / rejected bytes;
+`app_health` reports `phase05` and checks RLS on every public table.
+Code: `src/modules/library/` (`library.ts`, `manifest.ts`, `zip.ts`, `print-spec.ts`, `settings.ts`), UI `src/app/(studio)/kho/*`.
+
 ## 5. Knowledge retrieval (V1)
 
 Deterministic metadata ranking. No vectors, no fine-tuning.

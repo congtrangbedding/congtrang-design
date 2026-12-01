@@ -14,6 +14,8 @@ export const TEST_USERS = {
   outsider: { email: "outsider@homies.test", password: "Homies-Test-Outsider-2026" },
   /** Member with the EDITOR role (Phase 04 founder-only actions must refuse it). */
   editor: { email: "editor@homies.test", password: "Homies-Test-Editor-2026" },
+  /** Read-only member (Phase 05 VIEWER role). */
+  viewer: { email: "viewer@homies.test", password: "Homies-Test-Viewer-2026" },
 } as const;
 
 const SEED_SQL = [
@@ -79,6 +81,12 @@ export async function ensureTestUsers(): Promise<void> {
   }
   await withPg((c) =>
     c.query(
+      `INSERT INTO "AppMember" ("userId", "role") SELECT id, 'VIEWER' FROM auth.users WHERE email = $1 ON CONFLICT DO NOTHING`,
+      [TEST_USERS.viewer.email],
+    ),
+  );
+  await withPg((c) =>
+    c.query(
       `INSERT INTO "AppMember" ("userId", "role") SELECT id, 'EDITOR' FROM auth.users WHERE email = $1 ON CONFLICT DO NOTHING`,
       [TEST_USERS.editor.email],
     ),
@@ -107,7 +115,7 @@ export async function resetLocalData(): Promise<void> {
   }
   await withPg(async (c) => {
     await c.query(
-      'TRUNCATE "GoldenPromotion", "CollectionApproval", "ArtworkApproval", "QualityLoopRun", "ArtworkPairwisePreference", "FounderArtworkEvaluation", "ArtworkAiEvaluation", "ArtworkHumanCheck", "ArtworkQcReport", "ArtworkSelectionEvent", "ArtworkTechnicalCheck", "ArtworkRefinementRequest", "ArtworkVersion", "ArtworkCandidate", "ArtworkGenerationAttempt", "ArtworkGenerationJob", "ArtworkContextConfirmation", "GenerationPrompt", "ArtworkPlan", "DesignBrief", "CreativeConcept", "CreativeRun", "CreativeContextSnapshot", "AiUsageLog", "RuleProposal", "DesignProject", "EvaluationRubric", "_RuleSourceEvaluations", "_ExpertRuleToProductLine", "ExpertRule", "ExpertEvaluation", "ReferenceArtwork", "ProductLine", "ApplicationSetting" CASCADE',
+      'TRUNCATE "ArtworkExportEvent", "MasterArtworkEvent", "MasterArtwork", "MasterCollection", private."IdentifierCounter", "GoldenPromotion", "CollectionApproval", "ArtworkApproval", "QualityLoopRun", "ArtworkPairwisePreference", "FounderArtworkEvaluation", "ArtworkAiEvaluation", "ArtworkHumanCheck", "ArtworkQcReport", "ArtworkSelectionEvent", "ArtworkTechnicalCheck", "ArtworkRefinementRequest", "ArtworkVersion", "ArtworkCandidate", "ArtworkGenerationAttempt", "ArtworkGenerationJob", "ArtworkContextConfirmation", "GenerationPrompt", "ArtworkPlan", "DesignBrief", "CreativeConcept", "CreativeRun", "CreativeContextSnapshot", "AiUsageLog", "RuleProposal", "DesignProject", "EvaluationRubric", "_RuleSourceEvaluations", "_ExpertRuleToProductLine", "ExpertRule", "ExpertEvaluation", "ReferenceArtwork", "ProductLine", "ApplicationSetting" CASCADE',
     );
     await c.query(seedSql());
   });

@@ -42,15 +42,14 @@ test("dashboard renders six product lines and real counts", async ({ page }) => 
   }
   await expect(page.getByTestId("stat-evaluations")).toContainText("1");
   await expect(page.getByTestId("stat-golden")).toContainText("1");
-  await expect(page.getByTestId("stat-approved")).toContainText("Phê duyệt đang hiệu lực");
+  await expect(page.getByTestId("stat-approved")).toContainText("Trong Kho Artwork");
   await expect(page.getByTestId("stat-budget")).toContainText("2.000.000");
 });
 
-test("future modules are clearly labelled as not implemented", async ({ page }) => {
-  for (const path of ["/kho"]) {
-    await page.goto(path);
-    await expect(page.getByTestId("not-implemented")).toContainText("Chưa triển khai");
-  }
+test("Kho Artwork shows real records only (empty state before any approval)", async ({ page }) => {
+  await page.goto("/kho");
+  await expect(page.getByTestId("line-counts")).toContainText("SEASONAL");
+  await expect(page.getByTestId("library-filters")).toBeVisible();
 });
 
 test("seeded HM-EXP-0001 is shown correctly with AI scores kept separate", async ({ page }) => {

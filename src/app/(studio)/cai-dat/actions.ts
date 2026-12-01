@@ -9,6 +9,7 @@ import { parseNumberField, parseVndField } from "@/modules/knowledge/schemas";
 import { updateSettings } from "@/modules/settings/settings";
 import { createRubricVersion, parseCriteriaLines, setRubricStatus } from "@/modules/quality/rubric";
 import { updateQualitySettings } from "@/modules/quality/settings";
+import { getPrintSpecs, savePrintSpecs } from "@/modules/library/print-spec";
 
 export async function saveSettingsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase } = await requireMember();
@@ -162,6 +163,63 @@ export async function saveQualitySettingsAction(_prev: ActionState, fd: FormData
   }
   revalidatePath("/cai-dat");
   return { ok: true, message: "Đã lưu cấu hình kiểm duyệt." };
+}
+
+// ---------------------------------------------------------------------------
+// Phase 05: supplier print specifications and export limit (founder only; RLS enforces it too)
+// ---------------------------------------------------------------------------
+export async function addPrintSpecAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  const dec = (k: string) => (str(fd, k) === "" ? null : Number(str(fd, k).replace(",", ".")));
+  try {
+    const specs = await getPrintSpecs(supabase);
+    await savePrintSpecs(supabase, [
+      ...specs,
+      {
+        id: `spec-${Date.now().toString(36)}`,
+        name: str(fd, "name"),
+        material: str(fd, "material") || "ANY",
+        widthCm: dec("widthCm"),
+        heightCm: dec("heightCm"),
+        pixelWidth: num(fd, "pixelWidth"),
+        pixelHeight: num(fd, "pixelHeight"),
+        targetDpi: num(fd, "targetDpi"),
+        fileFormat: str(fd, "fileFormat") || "ORIGINAL",
+        colorProfile: str(fd, "colorProfile") || "NONE",
+        safeMarginMm: dec("safeMarginMm"),
+        bleedMm: dec("bleedMm"),
+        maxFileMb: dec("maxFileMb"),
+        notes: str(fd, "notes") || null,
+      },
+    ]);
+  } catch (e) {
+    if (e instanceof DomainError) return { ok: false, message: e.message };
+    throw e;
+  }
+  revalidatePath("/cai-dat");
+  return { ok: true, message: "Đã thêm thông số nhà in." };
+}
+
+export async function removePrintSpecAction(id: string): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await savePrintSpecs(supabase, (await getPrintSpecs(supabase)).filter((s) => s.id !== id));
+  } catch (e) {
+    if (e instanceof DomainError) return { ok: false, message: e.message };
+    throw e;
+  }
+  revalidatePath("/cai-dat");
+  return { ok: true, message: "Đã xóa thông số." };
+}
+
+export async function saveExportLimitAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  const v = Number(str(fd, "zipMaxMb").replace(",", "."));
+  if (!(v >= 1 && v <= 500)) return { ok: false, message: "Giới hạn từ 1 đến 500 MB." };
+  const { error } = await supabase.from("ApplicationSetting").upsert({ key: "exportZipMaxMb", value: v }, { onConflict: "key" });
+  if (error) return { ok: false, message: "Không lưu được (chỉ nhà sáng lập)." };
+  revalidatePath("/cai-dat");
+  return { ok: true, message: "Đã lưu giới hạn ZIP." };
 }
 
 export async function createRubricAction(_prev: ActionState, fd: FormData): Promise<ActionState> {

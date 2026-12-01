@@ -59,6 +59,8 @@ const TABLES = [
   // Phase 04 (counted when applied; skipped otherwise)
   "ArtworkQcReport", "ArtworkHumanCheck", "ArtworkAiEvaluation", "FounderArtworkEvaluation", "ArtworkPairwisePreference",
   "QualityLoopRun", "ArtworkApproval", "CollectionApproval", "GoldenPromotion",
+  // Phase 05
+  "MasterCollection", "MasterArtwork", "MasterArtworkEvent", "ArtworkExportEvent",
 ] as const;
 const BUCKETS = ["homies-references", "homies-previews", "homies-candidates"] as const;
 const PROBE_DIR = "smoke-test";

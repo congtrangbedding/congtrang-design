@@ -58,10 +58,12 @@ Primary (exactly one per artwork): `FAMILY`, `KIDS`, `LIVING_SET`, `SEASONAL`,
   recommendations, bounded quality loop (off by default), server-enforced gate, version-specific approval, collection
   approval, Golden Reference promotion; evaluation feedback in Bộ nhớ HOMIES → Đánh giá artwork
 
-### Module 04: Master Artwork Library (Kho Artwork)
-- Immutable approved artwork storage with original-file preservation
-- Product-line filters, search, version management
-- Export and handover manifest for **Combo Image Factory**
+### Module 04: Master Artwork Library (Kho Artwork): ✅ Phase 05
+- Library derived from Phase 04 approvals (stable codes HM-<LINE>-nnnn / HM-CB-nnnn), immutable originals reused in place
+- Product-line filters with real counts, search, collection / style / tag / date / score / print filters, grid and list
+- Detail page with full history; print specifications and print-status workflow (human sample approval)
+- Exports: original, preview, production derivative, collection package and **Combo Image Factory** handover manifest
+- Roles FOUNDER / EDITOR / VIEWER; backup and restore-drill scripts; operational status in Cài đặt
 
 ### Supporting screens
 - **Tổng quan** (dashboard): six product lines, expert evaluation count, Golden

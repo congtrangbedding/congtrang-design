@@ -14,6 +14,7 @@ import { getSettings } from "@/modules/settings/settings";
 import { saveProductLineProfileAction } from "./actions";
 import { AiSettingsForm, RetrievalLimitsForm } from "./ai-settings-form";
 import { ImageSettingsForm, StudioLimitsForm } from "./image-settings-form";
+import { OperationsSection } from "./operations";
 import { QualitySettingsSection } from "./quality-settings";
 import { SettingsForm } from "./settings-form";
 
@@ -23,7 +24,7 @@ export const metadata = { title: "Cài đặt" };
 type MonthUsage = { spentVnd: number; reservedVnd: number; actualVnd: number; succeeded: number; failed: number; blocked: number; paidRequests: number };
 
 export default async function SettingsPage() {
-  const { supabase } = await requireMember();
+  const { supabase, role } = await requireMember();
   const [settings, ai, limits, lines, month, recent] = await Promise.all([
     getSettings(supabase),
     getAiSettings(supabase),
@@ -256,6 +257,7 @@ export default async function SettingsPage() {
         </CardContent>
       </Card>
       <QualitySettingsSection client={supabase} />
+      <OperationsSection client={supabase} role={role} />
     </>
   );
 }

@@ -1,6 +1,6 @@
 {
   "name": "homies-ai-design-studio",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "private": true,
   "type": "module",
   "dependencies": {
@@ -56,6 +56,8 @@
     "supabase:add-member": "tsx scripts/add-member.ts",
     "supabase:set-password": "tsx scripts/set-password.ts",
     "supabase:smoke-cloud": "tsx scripts/smoke-cloud.ts",
+    "backup:cloud": "tsx scripts/backup-cloud.ts",
+    "restore:verify-local": "tsx scripts/verify-restore.ts",
     "smoke:image": "tsx scripts/smoke-image-provider.ts",
     "legacy:migrate": "tsx scripts/migrate-local-to-supabase.ts",
     "legacy:db:up": "docker compose up -d db"

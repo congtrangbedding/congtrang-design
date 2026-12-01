@@ -149,3 +149,10 @@ without a rubric until the founder defines one (no invented weights).
   (weights must total 100) and only a founder activates them; old versions are retired, never edited. Product lines
   without a rubric get no criterion scores.
 - AI ↔ founder alignment: FOUNDER_ALIGNMENT.md.
+
+## 9. Phase 05 protection
+
+HM-EXP-0001 (Dê mang lộc về, 100/100, VERY_HIGH, original comment) and HM-GOLDEN-SEASONAL-001 (AWAITING_UPLOAD; no
+replacement image) are unchanged on SUPPER-APP (verified read-only 2026-12-01). From Phase 05, only a FOUNDER can record
+founder reference evaluations, confirm expert rules and change settings; EDITOR and VIEWER cannot. Backups include all
+evaluations, rule versions and references (BACKUP_AND_RESTORE.md).

@@ -299,6 +299,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ArtworkExportEvent": {
+                  Row: {
+                    "collectionId": string | null,"createdAt": string,"createdBy": string | null,"errorMessage": string | null,"files": NonNullable<Json>,"id": string,"kind": string,"manifest": Json | null,"masterArtworkId": string | null,"profile": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "collectionId"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"errorMessage"?: string | null,"files"?: NonNullable<Json>,"id"?: string,"kind": string,"manifest"?: Json | null,"masterArtworkId"?: string | null,"profile": string,"status": string
+                  }
+                  Update: {
+                    "collectionId"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"errorMessage"?: string | null,"files"?: NonNullable<Json>,"id"?: string,"kind"?: string,"manifest"?: Json | null,"masterArtworkId"?: string | null,"profile"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ArtworkExportEvent_collectionId_fkey"
+      columns: ["collectionId"]
+isOneToOne: false
+      referencedRelation: "MasterCollection"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ArtworkExportEvent_masterArtworkId_fkey"
+      columns: ["masterArtworkId"]
+isOneToOne: false
+      referencedRelation: "MasterArtwork"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ArtworkGenerationAttempt": {
                   Row: {
                     "artworkPlanId": string,"baseVersionId": string | null,"completedAt": string | null,"createdAt": string,"durationMs": number | null,"errorCode": string | null,"errorMessage": string | null,"estimatedCostVnd": number,"id": string,"jobId": string,"model": string | null,"operation": string,"params": NonNullable<Json>,"possiblyCharged": boolean,"projectId": string,"promptSnapshot": string,"provider": Database["public"]['Enums']["AiProvider"],"providerRequestId": string | null,"recoveryRef": string | null,"referenceIds": (string)[],"resultVersionId": string | null,"retryOfAttemptId": string | null,"slot": number,"startedAt": string | null,"status": Database["public"]['Enums']["ArtworkAttemptStatus"],"usageLogId": string | null
@@ -961,6 +987,102 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"MasterArtwork": {
+                  Row: {
+                    "artworkPlanId": string,"briefId": string,"code": string,"collectionId": string | null,"createdAt": string,"currentApprovalId": string | null,"id": string,"printStatus": string,"productLineCode": string,"projectId": string,"status": string,"statusReason": string | null,"style": string | null,"tags": (string)[],"title": string,"updatedAt": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "artworkPlanId": string,"briefId": string,"code": string,"collectionId"?: string | null,"createdAt"?: string,"currentApprovalId"?: string | null,"id"?: string,"printStatus"?: string,"productLineCode": string,"projectId": string,"status"?: string,"statusReason"?: string | null,"style"?: string | null,"tags"?: (string)[],"title": string,"updatedAt"?: string
+                  }
+                  Update: {
+                    "artworkPlanId"?: string,"briefId"?: string,"code"?: string,"collectionId"?: string | null,"createdAt"?: string,"currentApprovalId"?: string | null,"id"?: string,"printStatus"?: string,"productLineCode"?: string,"projectId"?: string,"status"?: string,"statusReason"?: string | null,"style"?: string | null,"tags"?: (string)[],"title"?: string,"updatedAt"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "MasterArtwork_artworkPlanId_fkey"
+      columns: ["artworkPlanId"]
+isOneToOne: true
+      referencedRelation: "ArtworkPlan"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "MasterArtwork_briefId_fkey"
+      columns: ["briefId"]
+isOneToOne: false
+      referencedRelation: "DesignBrief"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "MasterArtwork_collectionId_fkey"
+      columns: ["collectionId"]
+isOneToOne: false
+      referencedRelation: "MasterCollection"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "MasterArtwork_currentApprovalId_fkey"
+      columns: ["currentApprovalId"]
+isOneToOne: true
+      referencedRelation: "ArtworkApproval"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "MasterArtwork_projectId_fkey"
+      columns: ["projectId"]
+isOneToOne: false
+      referencedRelation: "DesignProject"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"MasterArtworkEvent": {
+                  Row: {
+                    "action": string,"approvalId": string | null,"createdAt": string,"createdBy": string | null,"detail": NonNullable<Json>,"id": string,"masterArtworkId": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"approvalId"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"detail"?: NonNullable<Json>,"id"?: string,"masterArtworkId": string
+                  }
+                  Update: {
+                    "action"?: string,"approvalId"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"detail"?: NonNullable<Json>,"id"?: string,"masterArtworkId"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "MasterArtworkEvent_approvalId_fkey"
+      columns: ["approvalId"]
+isOneToOne: false
+      referencedRelation: "ArtworkApproval"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "MasterArtworkEvent_masterArtworkId_fkey"
+      columns: ["masterArtworkId"]
+isOneToOne: false
+      referencedRelation: "MasterArtwork"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"MasterCollection": {
+                  Row: {
+                    "briefId": string,"code": string,"createdAt": string,"expectedCount": number,"id": string,"identity": Json | null,"name": string,"productLineCode": string,"productType": string,"projectId": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "briefId": string,"code": string,"createdAt"?: string,"expectedCount": number,"id"?: string,"identity"?: Json | null,"name": string,"productLineCode": string,"productType": string,"projectId": string
+                  }
+                  Update: {
+                    "briefId"?: string,"code"?: string,"createdAt"?: string,"expectedCount"?: number,"id"?: string,"identity"?: Json | null,"name"?: string,"productLineCode"?: string,"productType"?: string,"projectId"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "MasterCollection_briefId_fkey"
+      columns: ["briefId"]
+isOneToOne: true
+      referencedRelation: "DesignBrief"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "MasterCollection_projectId_fkey"
+      columns: ["projectId"]
+isOneToOne: false
+      referencedRelation: "DesignProject"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ProductLine": {
                   Row: {
                     "code": string,"commercialPositioning": string | null,"createdAt": string,"description": string | null,"designRestrictions": string | null,"id": string,"nameVi": string,"sortOrder": number,"styleCharacteristics": string | null,"targetCustomer": string | null
@@ -1065,6 +1187,9 @@ isOneToOne: false
 "app_health":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"app_role":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "approval_gate":
 { Args: { "p_version_id": string }; Returns: Json
                            },
@@ -1141,6 +1266,31 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "CollectionApproval"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"archive_master_artwork":
+{ Args: { "p_archive": boolean,"p_id": string,"p_reason": string }; Returns: {
+              "artworkPlanId": string,
+"briefId": string,
+"code": string,
+"collectionId": string | null,
+"createdAt": string,
+"currentApprovalId": string | null,
+"id": string,
+"printStatus": string,
+"productLineCode": string,
+"projectId": string,
+"status": string,
+"statusReason": string | null,
+"style": string | null,
+"tags": (string)[],
+"title": string,
+"updatedAt": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "MasterArtwork"
         isOneToOne: false
         isSetofReturn: true
       } },
@@ -1392,6 +1542,9 @@ isOneToOne: false
 "is_app_member":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_app_writer":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "knowledge_stats":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1450,6 +1603,26 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "ArtworkGenerationAttempt"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"record_export":
+{ Args: { "p_collection_id": string,"p_error"?: string,"p_files": Json,"p_kind": string,"p_manifest": Json,"p_master_id": string,"p_profile": string,"p_status": string }; Returns: {
+              "collectionId": string | null,
+"createdAt": string,
+"createdBy": string | null,
+"errorMessage": string | null,
+"files": NonNullable<Json>,
+"id": string,
+"kind": string,
+"manifest": Json | null,
+"masterArtworkId": string | null,
+"profile": string,
+"status": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "ArtworkExportEvent"
         isOneToOne: false
         isSetofReturn: true
       } },
@@ -1821,6 +1994,31 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"set_master_print_status":
+{ Args: { "p_detail"?: Json,"p_id": string,"p_note": string,"p_status": string }; Returns: {
+              "artworkPlanId": string,
+"briefId": string,
+"code": string,
+"collectionId": string | null,
+"createdAt": string,
+"currentApprovalId": string | null,
+"id": string,
+"printStatus": string,
+"productLineCode": string,
+"projectId": string,
+"status": string,
+"statusReason": string | null,
+"style": string | null,
+"tags": (string)[],
+"title": string,
+"updatedAt": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "MasterArtwork"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "set_rubric_status":
 { Args: { "p_rubric_id": string,"p_status": string }; Returns: {
               "createdAt": string,
@@ -1922,6 +2120,31 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "ArtworkGenerationAttempt"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"update_master_metadata":
+{ Args: { "p_id": string,"p_style": string,"p_tags": (string)[],"p_title": string }; Returns: {
+              "artworkPlanId": string,
+"briefId": string,
+"code": string,
+"collectionId": string | null,
+"createdAt": string,
+"currentApprovalId": string | null,
+"id": string,
+"printStatus": string,
+"productLineCode": string,
+"projectId": string,
+"status": string,
+"statusReason": string | null,
+"style": string | null,
+"tags": (string)[],
+"title": string,
+"updatedAt": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "MasterArtwork"
         isOneToOne: false
         isSetofReturn: true
       } },

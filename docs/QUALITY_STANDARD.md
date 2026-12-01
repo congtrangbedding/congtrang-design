@@ -80,3 +80,11 @@ human confirmation (layer 2), independent AI evaluation and optional cross-check
 (layer 4) and the server-enforced final gate with version-specific approval (layer 5). NOT_CHECKED is never PASS; a
 high AI score never bypasses a technical failure; approval below the target requires a recorded reason; print
 validation stays PENDING. See HOMIES_QUALITY_CONTROL.md and APPROVAL_WORKFLOW.md.
+
+## 8. Phase 05: approved artwork and print validation
+
+Approved originals are never overwritten, re-encoded or deleted by the app; a design change is a new version that must
+pass QC and founder approval again, after which the same Master Artwork code points to it (previous approval kept,
+REVOKED). Print statuses: `DIGITAL_QC_PASSED` (approval) → `PRINT_SPEC_CHECKED` (automatic comparison with a configured
+supplier spec) → `PRINT_SAMPLE_PENDING` → `PRINT_SAMPLE_APPROVED` (founder confirms a physical sample with written
+evidence). Only the last one means the print was validated.

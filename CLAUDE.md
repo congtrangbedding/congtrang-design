@@ -92,6 +92,8 @@ pnpm legacy:migrate [--apply]      # copy pre-Supabase local data (dry run by de
 pnpm exec supabase migration list --remote
 pnpm exec supabase db push --remote --dry-run      # then without --dry-run, after a backup
 pnpm build && pnpm supabase:smoke-cloud --confirm-cloud   # non-destructive cloud smoke test
+pnpm backup:cloud                                    # read-only backup to backups/ (outside Supabase)
+pnpm restore:verify-local --from backups/<dir> --confirm-wipe-local   # restore drill on the LOCAL stack only
 ```
 
 ## Cloud rules (Phase 02.1)
@@ -167,6 +169,18 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
   is never PASS; exact text always needs a human confirmation; AI scores never overwritten; no automatic approval or
   promotion; tests inject `visionFactory` / `providerFactory` (no paid calls). Test accounts include
   `editor@homies.test` (EDITOR role).
+
+## Code map (Phase 05: Master Artwork Library & Release)
+
+- `src/modules/library/`: `library.ts` (load/filter library, detail, collections, founder ops, packages with checksum
+  verification, release metrics), `manifest.ts` (handover manifest schema 1.0 + README), `zip.ts` (STORE zip, no dep),
+  `print-spec.ts` (supplier specs, spec check, downscale-only production derivative), `settings.ts` (ZIP limit).
+- UI: `src/app/(studio)/kho` (library, `[code]` detail + `tai-xuong` route, `bo/[code]` collection, `goi` package
+  route), Cài đặt `operations.tsx` (status, print specs, roles), dashboard release metrics.
+- Migration `20261204090000_phase05_library_release.sql`. Roles: FOUNDER / EDITOR / VIEWER (`is_app_writer`).
+- Rules: library rows come only from approvals (trigger); codes never change; exports founder-only and recorded;
+  incomplete collections never exported; no upscaling / CMYK / mockups; backups via `pnpm backup:cloud`, restore drill
+  only on the local stack (`pnpm restore:verify-local`). Test accounts include `viewer@homies.test`.
 
 ## Code map (Phase 02.1: cloud activation)
 

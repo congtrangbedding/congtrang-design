@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 /** Exactly six primary navigation items (docs/UI_STANDARD.md). Do not add more without approval. */
 /** Last completed phase: items from later phases show a "GĐ" badge. */
-export const CURRENT_PHASE = 3;
+export const CURRENT_PHASE = 5;
 
 export const NAV_ITEMS = [
   { href: "/", label: "Tổng quan", icon: LayoutDashboard, phase: 1 },

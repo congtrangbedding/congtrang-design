@@ -9,6 +9,7 @@ import { FREE_STORAGE_QUOTA_BYTES, getDashboardData } from "@/modules/dashboard/
 import { NOT_ENOUGH_DATA } from "@/modules/quality/constants";
 import { getQualityMetrics } from "@/modules/quality/metrics";
 import { phase04Available } from "@/modules/quality/review";
+import { releaseMetrics } from "@/modules/library/library";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Tổng quan" };
@@ -29,6 +30,8 @@ export default async function DashboardPage() {
   const { supabase } = await requireMember();
   const data = await getDashboardData(supabase);
   const q = (await phase04Available(supabase)) ? await getQualityMetrics(supabase) : null;
+  const { data: health } = await supabase.rpc("app_health");
+  const r = (health as { phase05?: boolean } | null)?.phase05 ? await releaseMetrics(supabase) : null;
   const usedBytes = data.originalBytes + data.previewBytes;
   const { settings } = data;
 
@@ -48,9 +51,9 @@ export default async function DashboardPage() {
           <Stat testId="stat-golden" label="Golden Reference" value={data.goldenReferences} note={`${data.references} tham chiếu trong thư viện`} />
           <Stat
             testId="stat-approved"
-            label="Artwork đã phê duyệt"
-            value={q ? q.approved : <span className="text-base font-normal text-muted-foreground">Chưa có dữ liệu</span>}
-            note={q ? "Phê duyệt đang hiệu lực (theo phiên bản). Kho Master Artwork: Giai đoạn 05." : "Cần migration Giai đoạn 04 trên Supabase đang kết nối."}
+            label="Master Artwork đã phê duyệt"
+            value={r ? r.approvedMasters : <span className="text-base font-normal text-muted-foreground">Chưa có dữ liệu</span>}
+            note={r ? `Trong Kho Artwork · ${r.completeCollections}/${r.collections} bộ sưu tập đầy đủ` : "Cần migration Giai đoạn 05 trên Supabase đang kết nối."}
           />
           <Stat
             testId="stat-budget"
@@ -85,6 +88,32 @@ export default async function DashboardPage() {
           ))}
         </div>
       </section>
+
+      {r ? (
+        <section aria-labelledby="release" className="mb-10" data-testid="release-metrics">
+          <h2 id="release" className="mb-4 text-lg font-semibold">
+            Quy trình &amp; kho (số liệu thực tế)
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Stat label="Dự án thiết kế" value={r.activeProjects} />
+            <Stat label="Phương án artwork" value={r.candidates} note={`${r.awaitingReview} đang chờ kiểm duyệt`} />
+            <Stat
+              label="Tỉ lệ phê duyệt"
+              value={r.approvalRate.rate === null ? "—" : `${r.approvalRate.rate}%`}
+              note={`Master Artwork đang phê duyệt / tổng phương án đã tạo: ${r.approvalRate.approved}/${r.approvalRate.candidates}`}
+            />
+            <Stat
+              label="Chi phí AI TB / artwork đã duyệt"
+              value={r.costPerApproved === null ? "—" : formatVnd(r.costPerApproved)}
+              note={`Chi phí AI đã ghi nhận (mọi thời điểm) ${formatVnd(r.recordedAiCostVnd)} / ${r.approvedMasters} artwork · đang giữ chỗ ${formatVnd(r.reservedVnd)}`}
+            />
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground" data-testid="storage-breakdown">
+            Lưu trữ: tham chiếu {formatBytes(r.storage.referencesBytes)} · xem trước {formatBytes(r.storage.previewsBytes)} · phương án {formatBytes(r.storage.candidatesBytes)} (trong đó bản gốc đã duyệt{" "}
+            {formatBytes(r.storage.approvedBytes)}) · hạn mức cấu hình {formatBytes(r.storage.quotaBytes)}
+          </p>
+        </section>
+      ) : null}
 
       {q ? (
         <section aria-labelledby="quality" className="mb-10" data-testid="quality-metrics">

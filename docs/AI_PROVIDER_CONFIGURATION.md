@@ -57,3 +57,17 @@ reference images yourself, paste the JSON answer back. It is validated exactly l
 1. Set one provider (key + model + prices) and a small budget (e.g. 50,000 VND).
 2. Create a test project, run concepts once, check the usage row (tokens, actual cost) in Cài đặt.
 3. Compare the actual cost with the estimate; adjust prices or max output tokens if needed.
+
+## 6. Release status (V1.0.0-rc.1)
+
+| Provider | Creative (Phase 02) | Image (Phase 03) | Vision evaluation (Phase 04) |
+|---|---|---|---|
+| Manual | ✅ verified locally | ✅ verified locally | ✅ verified locally |
+| Mock | test only | test only | test only |
+| OpenAI | implemented, LIVE UNVERIFIED | implemented, LIVE UNVERIFIED | implemented, LIVE UNVERIFIED |
+| Gemini | implemented, LIVE UNVERIFIED | implemented, LIVE UNVERIFIED | implemented, LIVE UNVERIFIED |
+
+Cài đặt → Trạng thái vận hành shows CONFIGURED / NOT_CONFIGURED / LIVE_UNVERIFIED per provider (no key values).
+Optional live checks (paid, founder authorisation each time): `pnpm smoke:image …` (one image), one Standard
+evaluation in Artwork Studio Bước 6 with the cost confirmation, one concept run in Phát triển ý tưởng. VIEWER accounts
+cannot reserve budget. Until verified, release Manual mode only (MANUAL_PRODUCTION_READY gate).

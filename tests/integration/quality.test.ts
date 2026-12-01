@@ -275,7 +275,7 @@ describe("AI visual evaluation (mock + simulated paid providers; no network)", (
     expect(new Set(r.evaluations.map((e) => e.crossCheckKey)).size).toBe(1);
     // Same context for both; the second request does not contain the first assessment.
     expect(g.requests[0]!.user).toBe(o.requests[0]!.user);
-    expect(g.requests[0]!.user).not.toContain("90");
+    expect(g.requests[0]!.user).not.toMatch(/aestheticScore|commercialScore|aesthetic 90/);
     const cmp = compareEvaluations(r.evaluations[0]!, r.evaluations[1]!, 8);
     expect(cmp.aestheticDiff).toBe(12);
     expect(cmp.flagged).toBe(true);

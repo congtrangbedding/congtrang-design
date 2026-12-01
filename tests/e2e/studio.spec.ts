@@ -194,9 +194,34 @@ test("Quality control: technical QC → human checks → hidden AI (mock) → fo
   await expect(rf.getByText(/PROPOSED/)).toBeVisible();
   await expect(page.getByTestId("artwork-rule-proposals")).toContainText("màu sắc bắt mắt, chữ rõ");
 
+  // Phase 05: the approved version is in the Master Artwork Library with a stable code.
+  await page.goto("/kho");
+  const card = page.getByTestId("library-card").first();
+  await expect(card).toContainText("HM-SEASONAL-0001");
+  await card.click();
+  await expect(page.getByTestId("master-code")).toHaveText("HM-SEASONAL-0001");
+  await expect(page.getByTestId("master-specs")).toContainText("Phúc lộc đầy nhà");
+  await expect(page.getByTestId("print-status")).toHaveText("Đạt QC số (chưa kiểm tra in)");
+  // Original export: founder-only, redirects to a short-lived signed URL; bytes match the approved checksum.
+  const res = await page.request.get("/kho/HM-SEASONAL-0001/tai-xuong?loai=goc");
+  expect(res.status()).toBe(200);
+  const body = await res.body();
+  const { createHash } = await import("node:crypto");
+  await expect(page.getByTestId("master-specs")).toContainText(createHash("sha256").update(body).digest("hex"));
+  await page.reload();
+  await expect(page.getByTestId("handover-history")).toContainText("ORIGINAL");
+  // Combo is incomplete (A02 missing): collection handover is blocked.
+  await page.goto("/kho?xem=bo");
+  await page.getByTestId("collection-list").getByText("HM-CB-0001").click();
+  await expect(page.getByTestId("collection-completeness")).toHaveText("1/2 artwork đã phê duyệt");
+  await expect(page.getByTestId("handover-blocked")).toBeVisible();
+  const blocked = await page.request.get("/kho/goi?bo=HM-CB-0001&ho=EXTERNAL&dang=zip");
+  expect(blocked.status()).toBe(422);
+
   // Dashboard shows recorded quality metrics only.
   await page.goto("/");
   await expect(page.getByTestId("stat-approved")).toContainText("1");
+  await expect(page.getByTestId("release-metrics")).toContainText("Tỉ lệ phê duyệt");
   await expect(page.getByTestId("quality-metrics")).toContainText("Chưa đủ dữ liệu đánh giá.");
 });
 

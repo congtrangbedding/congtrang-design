@@ -1,6 +1,6 @@
 /**
  * Grants an EXISTING Supabase Auth user access to HOMIES (adds them to "AppMember").
- *   pnpm supabase:add-member founder@example.com [--role FOUNDER|EDITOR] [--env <file>]
+ *   pnpm supabase:add-member founder@example.com [--role FOUNDER|EDITOR|VIEWER] [--env <file>]
  * Requires SUPABASE_SECRET_KEY (admin task, run locally by the owner; never used by the app).
  * Create the user first in Supabase Dashboard → Authentication → Users → Add user.
  * Alternative without a secret key: run the SQL snippet in docs/SUPABASE_SETUP.md.
@@ -14,8 +14,8 @@ async function main() {
   const email = args.find((a) => !a.startsWith("--"))?.toLowerCase();
   const roleIdx = args.indexOf("--role");
   const role = roleIdx >= 0 ? args[roleIdx + 1] : "FOUNDER";
-  if (!email || !email.includes("@")) throw new Error("Usage: pnpm supabase:add-member <email> [--role FOUNDER|EDITOR]");
-  if (role !== "FOUNDER" && role !== "EDITOR") throw new Error("Role must be FOUNDER or EDITOR");
+  if (!email || !email.includes("@")) throw new Error("Usage: pnpm supabase:add-member <email> [--role FOUNDER|EDITOR|VIEWER]");
+  if (!["FOUNDER", "EDITOR", "VIEWER"].includes(role ?? "")) throw new Error("Role must be FOUNDER, EDITOR or VIEWER");
 
   const admin = createClient<Database>(requireVar("NEXT_PUBLIC_SUPABASE_URL"), requireVar("SUPABASE_SECRET_KEY"), {
     auth: { persistSession: false, autoRefreshToken: false },
