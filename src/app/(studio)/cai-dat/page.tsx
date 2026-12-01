@@ -17,6 +17,7 @@ import { ImageSettingsForm, StudioLimitsForm } from "./image-settings-form";
 import { OperationsSection } from "./operations";
 import { QualitySettingsSection } from "./quality-settings";
 import { DnaSettingsSection } from "./dna-settings";
+import { UsageReconciliationSection } from "./usage-reconciliation";
 import { SettingsForm } from "./settings-form";
 
 export const dynamic = "force-dynamic";
@@ -257,6 +258,7 @@ export default async function SettingsPage() {
           )}
         </CardContent>
       </Card>
+      <UsageReconciliationSection client={supabase} role={role} />
       <QualitySettingsSection client={supabase} />
       <DnaSettingsSection client={supabase} role={role} />
       <OperationsSection client={supabase} role={role} />

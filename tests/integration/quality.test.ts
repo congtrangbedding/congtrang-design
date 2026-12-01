@@ -258,10 +258,11 @@ describe("AI visual evaluation (mock + simulated paid providers; no network)", (
     const v = await mockVersion(a.project.id, a.plans[0]!.id);
     let calls = 0;
     const timeout: VisionEvaluationProvider = { id: "GEMINI", model: "fake-g", isPaid: true, notConfiguredReason: null, evaluate: async () => { calls++; throw Object.assign(new Error("Request timed out."), { name: "APIConnectionTimeoutError" }); } };
-    await expect(runAiEvaluation(ctx.founder, { versionId: v.id, providerId: "GEMINI", requestKey: key(), confirmPaid: true }, { visionFactory: () => timeout })).rejects.toThrow(/Không tự gửi lại/);
+    await expect(runAiEvaluation(ctx.founder, { versionId: v.id, providerId: "GEMINI", requestKey: key(), confirmPaid: true }, { visionFactory: () => timeout })).rejects.toThrow(/không tự gửi lại/i);
     expect(calls).toBe(1);
     const { data } = await ctx.founder.from("AiUsageLog").select("status, chargeAssumed, errorCode").eq("operation", "QUALITY_EVAL_GEMINI").single();
-    expect(data).toMatchObject({ status: "FAILED", chargeAssumed: true, errorCode: "TIMEOUT" });
+    // Hotfix: unknown outcome stays PENDING (estimate counted in the budget) until a founder reconciles it.
+    expect(data).toMatchObject({ status: "PENDING", chargeAssumed: false, errorCode: "UNKNOWN_OUTCOME" });
   });
 
   it("premium cross-check: two independent evaluations, disagreement flagged (no averaging)", async () => {

@@ -11,7 +11,8 @@ import type { SignedUrlStorage } from "@/lib/storage/types";
 import type { HomiesClient, Tables } from "@/lib/supabase/types";
 import { DomainError, assertOk, toDomainError } from "@/modules/knowledge/errors";
 import type { EngineDeps } from "@/modules/artwork/engine";
-import { getAiSettings, getRetrievalLimits, type AiSettings } from "@/modules/creative/ai-settings";
+import { getAiSettings, getRetrievalLimits, providerTimeoutMs, type AiSettings } from "@/modules/creative/ai-settings";
+import { recordProviderFailure } from "@/modules/creative/usage";
 import { loadCandidates } from "@/modules/creative/context";
 import { costFromUsage, estimateCostVnd } from "@/modules/creative/cost";
 import { classifyProviderError } from "@/modules/creative/providers/types";
@@ -370,18 +371,12 @@ export async function runAiEvaluation(client: HomiesClient, args: RunEvaluationA
       jsonSchema: VISION_JSON_SCHEMA,
       schemaName: "homies_artwork_evaluation",
       maxOutputTokens: Math.min(aiSettings.maxOutputTokens, EVAL_MAX_OUTPUT_TOKENS),
-      timeoutMs: aiSettings.timeoutSeconds * 1000,
+      timeoutMs: providerTimeoutMs(aiSettings),
       mock: () => mockEvaluation(prep.version, prep.rubric),
     });
   } catch (e) {
-    const err = classifyProviderError(e);
-    const ambiguous = ["TIMEOUT", "NETWORK", "UNKNOWN"].includes(err.code);
-    await client
-      .from("AiUsageLog")
-      .update({ status: "FAILED", errorCode: err.code, errorMessage: `${err.message} ${err.detail ?? ""}`.trim().slice(0, 1000), chargeAssumed: ambiguous && provider.isPaid, completedAt: new Date().toISOString() })
-      .eq("id", usage!.id)
-      .eq("status", "PENDING");
-    throw new DomainError(`${err.message}${ambiguous ? " Kết quả chưa rõ: có thể đã bị tính phí. Không tự gửi lại." : ""}`);
+    const { message } = await recordProviderFailure(client, usage!.id, classifyProviderError(e), { paid: provider.isPaid, pricing: provider.isPaid ? pricing(aiSettings, args.providerId) : null });
+    throw new DomainError(message);
   }
 
   const cost = provider.isPaid && result.inputTokens !== null && result.outputTokens !== null ? costFromUsage(pricing(aiSettings, args.providerId), result.inputTokens, result.outputTokens) : null;

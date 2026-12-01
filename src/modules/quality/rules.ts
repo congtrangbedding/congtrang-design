@@ -6,10 +6,11 @@
  */
 import type { HomiesClient } from "@/lib/supabase/types";
 import { DomainError, assertOk, toDomainError } from "@/modules/knowledge/errors";
-import { getAiSettings } from "@/modules/creative/ai-settings";
+import { getAiSettings, providerTimeoutMs } from "@/modules/creative/ai-settings";
+import { recordProviderFailure } from "@/modules/creative/usage";
 import { costFromUsage, estimateCostVnd } from "@/modules/creative/cost";
 import { createProvider } from "@/modules/creative/providers/registry";
-import { ProviderError, type CreativeProvider } from "@/modules/creative/providers/types";
+import type { CreativeProvider } from "@/modules/creative/providers/types";
 import { tokens } from "@/modules/creative/retrieval";
 import { InvalidAiOutputError, parseJsonOutput } from "@/modules/creative/validate";
 import { ARTWORK_RULES_JSON_SCHEMA, artworkRuleProposalsSchema, type ArtworkRuleProposals } from "./schemas";
@@ -153,11 +154,10 @@ export async function proposeRulesFromArtworkEvaluations(
   if (usage!.status === "BLOCKED") throw new DomainError(usage!.errorMessage ?? "Vượt ngân sách AI.");
   let result;
   try {
-    result = await provider.generate({ system: p.system, user: p.user, images: [], schemaName: "homies_artwork_rules", jsonSchema: ARTWORK_RULES_JSON_SCHEMA, maxOutputTokens: settings.maxOutputTokens, timeoutMs: settings.timeoutSeconds * 1000, mock: () => mockProposals(evaluations) });
+    result = await provider.generate({ system: p.system, user: p.user, images: [], schemaName: "homies_artwork_rules", jsonSchema: ARTWORK_RULES_JSON_SCHEMA, maxOutputTokens: settings.maxOutputTokens, timeoutMs: providerTimeoutMs(settings), mock: () => mockProposals(evaluations) });
   } catch (e) {
-    const err = e instanceof ProviderError ? e : new ProviderError("UNKNOWN", String(e));
-    await client.rpc("complete_ai_usage", { p_id: usage!.id, p_status: "FAILED", p_error_code: err.code, p_error_message: err.message });
-    throw new DomainError(err.message);
+    const { message } = await recordProviderFailure(client, usage!.id, e, { paid: provider.isPaid, pricing: provider.isPaid ? pricing : null });
+    throw new DomainError(message);
   }
   const cost = provider.isPaid && pricing && result.inputTokens !== null && result.outputTokens !== null ? costFromUsage(pricing, result.inputTokens, result.outputTokens) : null;
   await client.rpc("complete_ai_usage", { p_id: usage!.id, p_status: "SUCCEEDED", p_input_tokens: result.inputTokens ?? undefined, p_output_tokens: result.outputTokens ?? undefined, p_actual_cost_vnd: cost ?? undefined });

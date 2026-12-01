@@ -20,6 +20,9 @@ import { StepQuality } from "./step-quality";
 import { StepRun } from "./step-run";
 
 export const dynamic = "force-dynamic";
+// Server actions on this page may wait for one AI provider call (≤ 240 s, see PROVIDER_TIMEOUT_CAP_SECONDS).
+// Vercel Hobby with Fluid Compute allows up to 300 s; the literal is required by Next.js segment config.
+export const maxDuration = 300;
 export const metadata = { title: "Artwork Studio" };
 
 type Search = { buoc?: string; tp?: string; job?: string; chay?: string; c?: string; an?: string; ss?: string; loc?: string; mode?: string; openai?: string; gemini?: string; provider?: string; count?: string; vs?: string; qv?: string; doclap?: string; hienai?: string; cap?: string; golden?: string; thucong?: string };

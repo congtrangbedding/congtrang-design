@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { referenceStorage } from "@/lib/storage/supabase";
 import type { HomiesClient } from "@/lib/supabase/types";
 import { updateAiSettings } from "@/modules/creative/ai-settings";
+import { reconcileUsage } from "@/modules/creative/usage";
 import { loadCandidates } from "@/modules/creative/context";
 import { ProviderError } from "@/modules/creative/providers/types";
 import { applyDna, importManualDna, linkAnalyses, listAnalyses, mockDna, runDnaAnalysis, runDnaCrossCheck, type DnaDeps } from "@/modules/dna/analyze";
@@ -37,7 +38,7 @@ function fakePaid(behaviour: (req: VisionRequest) => Promise<string> | string, c
 const validJson = (req: VisionRequest) => JSON.stringify({ ...(req.mock!() as object), suggestedTitle: "Dê mang lộc về", mainSubject: "linh vật dê ôm bao lì xì", primaryStyle: "kawaii", suggestedTags: ["con dê", "tết 2027", "hoa mai", "thảm tết"] });
 
 async function priced(client: HomiesClient = ctx.founder) {
-  await updateAiSettings(client, { openai: { model: "fake-vision-1", inputVndPer1M: 50_000, outputVndPer1M: 200_000 }, gemini: { model: "", inputVndPer1M: null, outputVndPer1M: null }, maxOutputTokens: 12000, timeoutSeconds: 60 });
+  await updateAiSettings(client, { openai: { model: "fake-vision-1", inputVndPer1M: 50_000, outputVndPer1M: 200_000, reasoningEffort: "low" }, gemini: { model: "", inputVndPer1M: null, outputVndPer1M: null }, maxOutputTokens: 12000, timeoutSeconds: 60 });
 }
 
 async function goldenWithEvaluation() {
@@ -140,8 +141,15 @@ describe("cost control with a fake PAID provider (no network)", () => {
     const calls: VisionRequest[] = [];
     await expect(
       runDnaAnalysis(ctx.founder, { source: { referenceId: ref.id }, providerId: "OPENAI", requestKey: key(), confirmPaid: true, force: true }, fakePaid(() => { throw new ProviderError("TIMEOUT", "slow"); }, calls)),
-    ).rejects.toThrow(/có thể đã bị tính phí/);
+    ).rejects.toThrow(/có thể đã tính phí/);
     expect(calls).toHaveLength(1);
+    const unknown = await rawQuery<{ id: string; status: string }>(`SELECT id, status FROM "AiUsageLog" WHERE "errorCode" = 'UNKNOWN_OUTCOME'`);
+    expect(unknown.map((u) => u.status)).toEqual(["PENDING"]);
+    // While the outcome is unknown, the same image cannot be re-sent (no duplicate paid request).
+    await expect(
+      runDnaAnalysis(ctx.founder, { source: { referenceId: ref.id }, providerId: "OPENAI", requestKey: key(), confirmPaid: true, force: true }, fakePaid(validJson)),
+    ).rejects.toThrow(/đang được xử lý/);
+    await reconcileUsage(ctx.founder, { id: unknown[0]!.id, charged: false, actualCostVnd: null, note: "test: không tính phí" });
     await expect(
       runDnaAnalysis(ctx.founder, { source: { referenceId: ref.id }, providerId: "OPENAI", requestKey: key(), confirmPaid: true, force: true }, fakePaid(() => JSON.stringify({ suggestedTitle: 5 }))),
     ).rejects.toThrow(/CHƯA HOÀN TẤT/);
@@ -149,8 +157,6 @@ describe("cost control with a fake PAID provider (no network)", () => {
     expect(history.map((h) => h.status).sort()).toEqual(["COMPLETED", "INCOMPLETE", "INCOMPLETE"]);
     expect(history.find((h) => h.id === ok.analysis.id)!.status).toBe("COMPLETED");
     expect(history.some((h) => h.rawRejected?.includes("suggestedTitle"))).toBe(true);
-    const failed = await rawQuery<{ status: string; chargeAssumed: boolean }>(`SELECT status, "chargeAssumed" FROM "AiUsageLog" WHERE "errorCode" = 'TIMEOUT'`);
-    expect(failed).toEqual([{ status: "FAILED", chargeAssumed: true }]);
   });
 
   it("cross-check runs two independent analyses only when two providers are requested", async () => {

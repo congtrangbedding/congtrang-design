@@ -16,6 +16,9 @@ import type { AlignmentGroup } from "@/modules/quality/analysis";
 import { proposeArtworkRulesAction } from "./actions";
 
 export const dynamic = "force-dynamic";
+// Server actions on this page may wait for one AI provider call (≤ 240 s, see PROVIDER_TIMEOUT_CAP_SECONDS).
+// Vercel Hobby with Fluid Compute allows up to 300 s; the literal is required by Next.js segment config.
+export const maxDuration = 300;
 export const metadata = { title: "Đánh giá artwork" };
 
 const fmt = (g: AlignmentGroup) => (g.n ? `MAE thẩm mỹ ${g.maeAesthetic} · MAE thương mại ${g.maeCommercial} · lệch TB ${g.meanDiffAesthetic}/${g.meanDiffCommercial} · n=${g.n}` : "n=0");

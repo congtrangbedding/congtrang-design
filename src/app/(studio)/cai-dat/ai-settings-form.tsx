@@ -3,14 +3,14 @@
 import { useActionForm } from "@/components/use-action-form";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/form-controls";
-import type { AiSettings } from "@/modules/creative/ai-settings";
+import { Field, Input, Select } from "@/components/ui/form-controls";
+import { PROVIDER_TIMEOUT_CAP_SECONDS, REASONING_EFFORTS, type AiSettings } from "@/modules/creative/ai-settings";
 import type { RetrievalLimits } from "@/modules/creative/retrieval";
 import { saveAiSettingsAction, saveRetrievalLimitsAction } from "./actions";
 
 export function AiSettingsForm({ values }: { values: AiSettings }) {
   const { state, pending, onSubmit } = useActionForm(saveAiSettingsAction);
-  const provider = (prefix: "openai" | "gemini", label: string, cfg: AiSettings["openai"]) => (
+  const provider = (prefix: "openai" | "gemini", label: string, cfg: AiSettings["gemini"]) => (
     <fieldset className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-3">
       <legend className="px-1 text-sm font-medium">{label}</legend>
       <Field label="Tên model" htmlFor={`${prefix}Model`} hint="Lấy từ tài liệu chính thức của nhà cung cấp.">
@@ -27,12 +27,26 @@ export function AiSettingsForm({ values }: { values: AiSettings }) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
       {provider("openai", "OpenAI", values.openai)}
+      <Field
+        label="Mức suy luận OpenAI (reasoning effort)"
+        htmlFor="openaiReasoningEffort"
+        hint="“low” cho bước ý tưởng nhanh hơn. GPT-6.2 Sol từ chối “none” nên không có lựa chọn này. “Không gửi” chỉ dành cho model không hỗ trợ suy luận."
+      >
+        <Select id="openaiReasoningEffort" name="openaiReasoningEffort" defaultValue={values.openai.reasoningEffort ?? ""}>
+          <option value="">Không gửi tham số</option>
+          {REASONING_EFFORTS.map((e) => (
+            <option key={e} value={e}>
+              {e}
+            </option>
+          ))}
+        </Select>
+      </Field>
       {provider("gemini", "Google Gemini", values.gemini)}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Token output tối đa mỗi yêu cầu" htmlFor="maxOutputTokens" hint="Dùng để ước tính chi phí tối đa.">
           <Input id="maxOutputTokens" name="maxOutputTokens" type="number" defaultValue={values.maxOutputTokens} />
         </Field>
-        <Field label="Thời gian chờ (giây)" htmlFor="timeoutSeconds">
+        <Field label="Thời gian chờ (giây)" htmlFor="timeoutSeconds" hint={`Áp dụng tối đa ${PROVIDER_TIMEOUT_CAP_SECONDS} giây (giới hạn máy chủ 300 giây).`}>
           <Input id="timeoutSeconds" name="timeoutSeconds" type="number" defaultValue={values.timeoutSeconds} />
         </Field>
       </div>

@@ -59,6 +59,7 @@
     "backup:cloud": "tsx scripts/backup-cloud.ts",
     "restore:verify-local": "tsx scripts/verify-restore.ts",
     "smoke:image": "tsx scripts/smoke-image-provider.ts",
+    "smoke:openai-text": "tsx scripts/smoke-openai-text.ts",
     "legacy:migrate": "tsx scripts/migrate-local-to-supabase.ts",
     "legacy:db:up": "docker compose up -d db"
   },

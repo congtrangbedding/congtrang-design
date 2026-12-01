@@ -29,8 +29,9 @@ Honesty rules (mandatory):
 HOMIES artwork rules:
 ${BRAND_RULES.map((r) => `- ${r}`).join("\n")}`;
 
+/** Compact JSON (no indentation): same content, roughly a quarter fewer input characters/tokens. */
 function contextBlock(ctx: ContextPayload): string {
-  return `CONTEXT (JSON):\n${JSON.stringify(ctx, null, 2)}`;
+  return `CONTEXT (JSON):\n${JSON.stringify(ctx)}`;
 }
 
 export function conceptsPrompt(ctx: ContextPayload): { system: string; user: string } {
@@ -44,7 +45,8 @@ TASK: Develop exactly 3 genuinely different creative concepts for this project.
 - ${ctx.project.artworkCount > 1 ? `This is a ${ctx.project.artworkCount}-artwork collection: each concept must describe a shared collection identity that allows one artwork per exact text.` : "This is a single artwork."}
 - Artwork: ${ctx.project.widthCm} × ${ctx.project.heightCm} cm, ratio ${ctx.project.aspectRatio}, shape ${ctx.project.shape}.
 - relevantReferenceIds may only contain ids from CONTEXT.references.
-- Then critique each concept (critique[i] refers to concepts[i]) and recommend one.`,
+- Then critique each concept (critique[i] refers to concepts[i]) and recommend one.
+- Be concise: 1–3 sentences per text field, no repetition of the CONTEXT. Do not write a Master Design Brief or prompts in this step.`,
   };
 }
 
@@ -55,7 +57,7 @@ export function briefPrompt(ctx: ContextPayload, concept: ConceptAi): { system: 
     user: `${contextBlock(ctx)}
 
 SELECTED CONCEPT (approved direction from the founder):
-${JSON.stringify(concept, null, 2)}
+${JSON.stringify(concept)}
 
 TASK: Write the Master Design Brief for production.
 - artworks must contain exactly ${n} item(s), positions 1..${n}. Artwork i carries exact text ${ctx.project.exactTexts.map((t, i) => `#${i + 1} "${t}"`).join(", ")} (inserted by the system; do not alter it).

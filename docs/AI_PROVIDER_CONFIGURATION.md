@@ -79,3 +79,36 @@ operational limit: Cài đặt → Phân tích DNA tham chiếu → per-image ce
 price). Usage rows: operation `DNA_ANALYSIS:<sha prefix>`, no project. Status: OpenAI / Gemini DNA **LIVE UNVERIFIED**;
 Manual and Mock verified locally. Suggested live check after approval: one image, AI_STANDARD, one provider, compare the
 recorded cost with the provider dashboard.
+
+## 8. Hotfix 2026-12-01: OpenAI timeout and structured responses
+
+Root causes found in the SUPPER-APP usage log (read-only):
+1. "Provider rejected the request" (09:21 UTC): the OpenAI **text** model field contained an image model
+   (`gpt-image-2.6-flare`) → HTTP 404 "does not exist or you do not have access". Configuration error, now reported as
+   MODEL_NOT_FOUND with a precise message.
+2. "Provider response timeout" (10:38 UTC, `gpt-6.2-sol`): the request ran 240.97 s = **two** 120 s attempts, because
+   the creative adapter used SDK `maxRetries: 1` (a second, possibly billed, request), no `reasoning.effort` was sent
+   (unknown default for GPT-6.2 Sol) and up to 12,000 output tokens were allowed. The failure was logged FAILED with
+   `chargeAssumed = false`, so a possible charge was not counted in the budget.
+
+Changes (all OpenAI/Gemini text and vision calls: concepts, briefs, rule extraction, vision evaluation, DNA analysis):
+- One shared Responses call (`src/modules/creative/providers/openai-responses.ts`): `maxRetries: 0`, strict JSON
+  Schema, `max_output_tokens`, `reasoning.effort` from Cài đặt (default `low`; `none` is not offered because GPT-6.2 Sol
+  rejects it; "Không gửi" omits the parameter), `status: "incomplete"` handled (billed usage recorded, nothing saved),
+  request id and duration captured. Gemini text calls: SDK retries disabled, `MAX_TOKENS` treated as incomplete.
+- Deadlines: AI pages export `maxDuration = 300` (Vercel Hobby + Fluid Compute limit); provider timeout =
+  min(Cài đặt, 240 s); the creative engine refuses to start a call when less than 30 s + 20 s reserve remain of the
+  270 s application deadline.
+- Error codes with Vietnamese messages: MODEL_NOT_FOUND, UNSUPPORTED_PARAMETER, AUTH, QUOTA, RATE_LIMIT, BAD_REQUEST,
+  SAFETY, TIMEOUT, APP_TIMEOUT, NETWORK, EMPTY, INCOMPLETE, UNKNOWN; messages show HTTP status, provider code,
+  parameter, request id and duration (keys redacted).
+- Billing: ambiguous outcomes (timeout, network, unknown) stay PENDING with `UNKNOWN_OUTCOME`: the estimate counts in
+  the monthly budget, an identical request is refused while pending, and a founder reconciles it in
+  Cài đặt → Đối soát chi phí AI (charged + actual cost, or not charged). Rows still PENDING after 6 minutes (function
+  cut off by the hosting limit) appear there too. Incomplete responses: FAILED + chargeAssumed + actual cost.
+- Prompt: compact JSON context (no indentation) and "1–3 sentences per field"; validation unchanged (exactly 3
+  concepts, exact Vietnamese texts).
+- Live check (paid, manual only): `pnpm smoke:openai-text -- --model gpt-6.2-sol --reasoning low --input-vnd-per-1m
+  52000 --output-vnd-per-1m 260000 --max-cost-vnd 1000 --confirm-paid`.
+
+Recommended settings for GPT-6.2 Sol in Cài đặt: reasoning `low`, max output tokens 8000, timeout 240 s.

@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireMember } from "@/lib/auth";
+import { hasRole, requireMember } from "@/lib/auth";
+import { reconcileUsage } from "@/modules/creative/usage";
 import { updateImageSettings, updateStudioLimits } from "@/modules/artwork/image-settings";
 import { updateAiSettings, updateRetrievalLimits } from "@/modules/creative/ai-settings";
 import { DomainError, type ActionState } from "@/modules/knowledge/errors";
@@ -44,7 +45,7 @@ export async function saveAiSettingsAction(_prev: ActionState, fd: FormData): Pr
   const { supabase } = await requireMember();
   try {
     await updateAiSettings(supabase, {
-      openai: { model: str(fd, "openaiModel"), inputVndPer1M: num(fd, "openaiInput"), outputVndPer1M: num(fd, "openaiOutput") },
+      openai: { model: str(fd, "openaiModel"), inputVndPer1M: num(fd, "openaiInput"), outputVndPer1M: num(fd, "openaiOutput"), reasoningEffort: str(fd, "openaiReasoningEffort") || null },
       gemini: { model: str(fd, "geminiModel"), inputVndPer1M: num(fd, "geminiInput"), outputVndPer1M: num(fd, "geminiOutput") },
       maxOutputTokens: num(fd, "maxOutputTokens") ?? undefined,
       timeoutSeconds: num(fd, "timeoutSeconds") ?? undefined,
@@ -268,4 +269,22 @@ export async function saveDnaSettingsAction(_prev: ActionState, fd: FormData): P
   }
   revalidatePath("/cai-dat");
   return { ok: true, message: "Đã lưu cấu hình phân tích DNA." };
+}
+
+// ---------------------------------------------------------------------------
+// Hotfix: manual reconciliation of AI requests with an unknown billing outcome (founder only)
+// ---------------------------------------------------------------------------
+export async function reconcileUsageAction(id: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
+  const ctx = await requireMember();
+  if (!hasRole(ctx, ["FOUNDER"])) return { ok: false, message: "Chỉ nhà sáng lập được đối soát chi phí." };
+  const charged = str(fd, "charged");
+  if (charged !== "yes" && charged !== "no") return { ok: false, message: "Hãy chọn nhà cung cấp có tính phí hay không." };
+  try {
+    await reconcileUsage(ctx.supabase, { id, charged: charged === "yes", actualCostVnd: num(fd, "actualCostVnd"), note: str(fd, "note") });
+  } catch (e) {
+    if (e instanceof DomainError) return { ok: false, message: e.message };
+    throw e;
+  }
+  revalidatePath("/cai-dat");
+  return { ok: true, message: "Đã ghi nhận đối soát." };
 }

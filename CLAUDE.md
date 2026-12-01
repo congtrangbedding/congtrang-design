@@ -194,6 +194,13 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
   statuses, originals); analyses are immutable (link + append confirmation only); synonyms only on AI suggestions; tests
   inject `visionFactory` (no paid calls).
 
+## Hotfix rules (OpenAI timeout, 2026-12-01)
+
+- Every OpenAI text/vision call goes through `src/modules/creative/providers/openai-responses.ts` (maxRetries 0,
+  `reasoning.effort` from settings, never "none", incomplete = error). Failures are recorded with
+  `src/modules/creative/usage.ts#recordProviderFailure` (ambiguous → PENDING `UNKNOWN_OUTCOME`, reconciled by a founder).
+- AI pages export `maxDuration = 300`; provider timeout ≤ 240 s (`providerTimeoutMs`).
+
 ## Code map (Phase 02.1: cloud activation)
 
 - `src/lib/supabase/env.ts`: `supabaseTarget(url)` / `environmentLabel()`; `src/components/environment-badge.tsx`.

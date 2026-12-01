@@ -15,8 +15,27 @@ const providerConfig = z.object({
   outputVndPer1M: z.number().nonnegative().nullable().default(null),
 });
 
+/**
+ * OpenAI reasoning effort sent as `reasoning.effort` (Responses API). "none" is deliberately absent: GPT-6.2 Sol / Astra
+ * reject it (official docs, 2026-12-01). null = do not send the parameter (models without reasoning).
+ */
+export const REASONING_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
+export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
+
+/**
+ * Deadlines (Vercel Hobby + Fluid Compute: up to 300 s per function; AI pages export maxDuration = 300):
+ * provider request ≤ 240 s, leaving time for image retrieval, validation, persistence and cost reconciliation
+ * inside the 270 s application deadline.
+ */
+export const FUNCTION_MAX_DURATION_SECONDS = 300;
+export const APP_DEADLINE_SECONDS = 270;
+export const PROVIDER_TIMEOUT_CAP_SECONDS = 240;
+export const providerTimeoutMs = (settings: { timeoutSeconds: number }) => Math.min(settings.timeoutSeconds, PROVIDER_TIMEOUT_CAP_SECONDS) * 1000;
+
 export const aiSettingsSchema = z.object({
-  openai: providerConfig.default({ model: "", inputVndPer1M: null, outputVndPer1M: null }),
+  openai: providerConfig
+    .extend({ reasoningEffort: z.enum(REASONING_EFFORTS).nullable().default("low") })
+    .default({ model: "", inputVndPer1M: null, outputVndPer1M: null, reasoningEffort: "low" }),
   gemini: providerConfig.default({ model: "", inputVndPer1M: null, outputVndPer1M: null }),
   maxOutputTokens: z.number().int().min(1000).max(64000).default(12000),
   timeoutSeconds: z.number().int().min(15).max(600).default(120),

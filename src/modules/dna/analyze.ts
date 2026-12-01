@@ -12,7 +12,8 @@ import { referenceStorage, candidateStorage } from "@/lib/storage/supabase";
 import type { SignedUrlStorage } from "@/lib/storage/types";
 import { supabaseTarget } from "@/lib/supabase/env";
 import type { HomiesClient, Tables } from "@/lib/supabase/types";
-import { getAiSettings, type AiSettings } from "@/modules/creative/ai-settings";
+import { getAiSettings, providerTimeoutMs, type AiSettings } from "@/modules/creative/ai-settings";
+import { recordProviderFailure } from "@/modules/creative/usage";
 import { costFromUsage, estimateCostVnd } from "@/modules/creative/cost";
 import { classifyProviderError } from "@/modules/creative/providers/types";
 import { InvalidAiOutputError, parseJsonOutput } from "@/modules/creative/validate";
@@ -407,19 +408,13 @@ export async function runDnaAnalysis(client: HomiesClient, args: RunDnaArgs, dep
       jsonSchema: DNA_JSON_SCHEMA,
       schemaName: "homies_artwork_dna",
       maxOutputTokens: Math.min(ai.maxOutputTokens, DNA_MAX_OUTPUT_TOKENS),
-      timeoutMs: ai.timeoutSeconds * 1000,
+      timeoutMs: providerTimeoutMs(ai),
       mock: () => mockDna(prep.technical),
     });
   } catch (e) {
-    const err = classifyProviderError(e);
-    const ambiguous = ["TIMEOUT", "NETWORK", "UNKNOWN"].includes(err.code);
-    await client
-      .from("AiUsageLog")
-      .update({ status: "FAILED", errorCode: err.code, errorMessage: `${err.message} ${err.detail ?? ""}`.trim().slice(0, 1000), chargeAssumed: ambiguous && provider.isPaid, completedAt: new Date().toISOString() })
-      .eq("id", usage!.id)
-      .eq("status", "PENDING");
-    await saveIncomplete(client, { ...base, reason: `${err.code}: ${err.message}` });
-    throw new DomainError(`${err.message}${ambiguous ? " Kết quả chưa rõ: có thể đã bị tính phí. Không tự gửi lại." : ""} Kết quả phân tích trước (nếu có) được giữ nguyên.`);
+    const { err, message } = await recordProviderFailure(client, usage!.id, classifyProviderError(e), { paid: provider.isPaid, pricing: provider.isPaid ? pricing(ai, args.providerId) : null });
+    await saveIncomplete(client, { ...base, reason: `${err.code}: ${err.message} ${err.summary()}`.trim() });
+    throw new DomainError(`${message} Kết quả phân tích trước (nếu có) được giữ nguyên.`);
   }
 
   const cost = provider.isPaid && result.inputTokens !== null && result.outputTokens !== null ? costFromUsage(pricing(ai, args.providerId), result.inputTokens, result.outputTokens) : null;

@@ -9,14 +9,15 @@
 import type { HomiesClient, Tables } from "@/lib/supabase/types";
 import { DomainError, assertOk, toDomainError } from "@/modules/knowledge/errors";
 import { briefPrompt, conceptsPrompt, ruleExtractionPrompt, type EvaluationForRules } from "./ai-prompts";
-import { getAiSettings, type AiSettings } from "./ai-settings";
+import { APP_DEADLINE_SECONDS, getAiSettings, providerTimeoutMs, type AiSettings } from "./ai-settings";
 import { buildContext, type ContextPayload } from "./context";
 import { costFromUsage, estimateCostVnd } from "./cost";
 import { mockBrief, mockConcepts, mockRuleProposals } from "./mock-data";
 import { getProject } from "./projects";
 import { buildPrompts, type PlanForPrompt } from "./prompt-factory";
 import { createProvider } from "./providers/registry";
-import { ProviderError, type CreativeProvider, type ProviderImage } from "./providers/types";
+import type { CreativeProvider, ProviderImage } from "./providers/types";
+import { recordProviderFailure } from "./usage";
 import {
   briefOutputSchema,
   conceptSchema,
@@ -90,7 +91,17 @@ type Execution<T> = {
   onFailure: (usageId: string, snapshotId: string | null, provider: CreativeProvider, message: string) => Promise<void>;
 };
 
+/** Time kept after the provider call for validation, persistence and cost reconciliation. */
+const RESERVED_AFTER_CALL_MS = 20_000;
+const MIN_PROVIDER_WINDOW_MS = 30_000;
+
+export function startDeadline(seconds = APP_DEADLINE_SECONDS, now = Date.now) {
+  const end = now() + seconds * 1000;
+  return { remainingMs: () => end - now() };
+}
+
 async function execute<T>(x: Execution<T>): Promise<{ value: T; usageId: string; model: string; snapshotId: string | null; provider: CreativeProvider }> {
+  const deadline = startDeadline();
   const provider = (x.deps.providerFactory ?? createProvider)(x.providerId, x.settings);
   if (provider.notConfiguredReason) throw new DomainError(provider.notConfiguredReason);
   const built = await x.build(provider);
@@ -107,6 +118,12 @@ async function execute<T>(x: Execution<T>): Promise<{ value: T; usageId: string;
     estimate = e.costVnd;
   }
 
+  // Application deadline: never start (or keep waiting for) a provider call that would outlive the function limit.
+  const timeoutMs = Math.min(providerTimeoutMs(x.settings), deadline.remainingMs() - RESERVED_AFTER_CALL_MS);
+  if (timeoutMs < MIN_PROVIDER_WINDOW_MS) {
+    throw new DomainError("Không còn đủ thời gian xử lý trong giới hạn của máy chủ (chuẩn bị ngữ cảnh quá lâu). Không gửi yêu cầu, không tính phí. Hãy thử lại.");
+  }
+
   const usage = await reserve(x.client, { provider: x.providerId, model: provider.model, operation: x.operation, projectId: x.projectId, requestKey: x.requestKey, estimate });
 
   let result;
@@ -118,14 +135,13 @@ async function execute<T>(x: Execution<T>): Promise<{ value: T; usageId: string;
       schemaName: built.schemaName,
       jsonSchema: built.jsonSchema,
       maxOutputTokens: x.settings.maxOutputTokens,
-      timeoutMs: x.settings.timeoutSeconds * 1000,
+      timeoutMs,
       mock: built.mock,
     });
   } catch (e) {
-    const err = e instanceof ProviderError ? e : new ProviderError("UNKNOWN", e instanceof Error ? e.message : String(e));
-    await complete(x.client, usage.id, "FAILED", { code: err.code, message: `${err.message} ${err.detail ?? ""}`.trim().slice(0, 1000) });
-    await x.onFailure(usage.id, built.snapshotId, provider, err.message);
-    throw new DomainError(err.message);
+    const { message } = await recordProviderFailure(x.client, usage.id, e, { paid: provider.isPaid, pricing: provider.isPaid ? pricingFor(x.settings, x.providerId) : null });
+    await x.onFailure(usage.id, built.snapshotId, provider, message);
+    throw new DomainError(message);
   }
 
   const cost = provider.isPaid && result.inputTokens !== null && result.outputTokens !== null

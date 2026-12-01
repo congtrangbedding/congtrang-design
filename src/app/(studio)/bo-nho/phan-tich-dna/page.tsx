@@ -10,6 +10,9 @@ import { assertOk } from "@/modules/knowledge/errors";
 import { BatchRunner } from "./batch-runner";
 
 export const dynamic = "force-dynamic";
+// Server actions on this page may wait for one AI provider call (≤ 240 s, see PROVIDER_TIMEOUT_CAP_SECONDS).
+// Vercel Hobby with Fluid Compute allows up to 300 s; the literal is required by Next.js segment config.
+export const maxDuration = 300;
 export const metadata = { title: "Phân tích DNA nhiều ảnh" };
 
 export default async function DnaBatchPage() {

@@ -15,6 +15,9 @@ import { StepPrompts } from "./step-prompts";
 import { StepRequest } from "./step-request";
 
 export const dynamic = "force-dynamic";
+// Server actions on this page may wait for one AI provider call (≤ 240 s, see PROVIDER_TIMEOUT_CAP_SECONDS).
+// Vercel Hobby with Fluid Compute allows up to 300 s; the literal is required by Next.js segment config.
+export const maxDuration = 300;
 
 export default async function ProjectWorkspacePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ buoc?: string }> }) {
   const [{ id }, { buoc }] = await Promise.all([params, searchParams]);

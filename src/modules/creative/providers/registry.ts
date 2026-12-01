@@ -14,7 +14,7 @@ export function createProvider(id: "MOCK" | "OPENAI" | "GEMINI", settings: AiSet
     case "MOCK":
       return new MockCreativeProvider();
     case "OPENAI":
-      return new OpenAICreativeProvider(env.OPENAI_API_KEY?.trim() || undefined, settings.openai.model || null);
+      return new OpenAICreativeProvider(env.OPENAI_API_KEY?.trim() || undefined, settings.openai.model || null, undefined, { reasoningEffort: settings.openai.reasoningEffort });
     case "GEMINI":
       return new GeminiCreativeProvider(env.GEMINI_API_KEY?.trim() || undefined, settings.gemini.model || null);
   }

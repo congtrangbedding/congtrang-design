@@ -247,13 +247,13 @@ describe("budget control and provider errors (fake paid provider, no network)", 
     expect(ws.usage[0]).toMatchObject({ status: "BLOCKED", errorCode: "BUDGET_EXCEEDED" });
   });
 
-  it("a provider timeout is recorded as FAILED and is never replaced by mock output", async () => {
+  it("a provider timeout is an UNKNOWN billing outcome (kept PENDING for reconciliation) and is never replaced by mock output", async () => {
     await pricing();
     const p = await createProject(ctx.founder, seasonal);
-    await expect(runConcepts(ctx.founder, { projectId: p.id, providerId: "OPENAI", requestKey: key(), confirmPaid: true }, fakePaid("timeout"))).rejects.toThrow(/quá thời gian/);
+    await expect(runConcepts(ctx.founder, { projectId: p.id, providerId: "OPENAI", requestKey: key(), confirmPaid: true }, fakePaid("timeout"))).rejects.toThrow(/không phản hồi trong thời gian/);
     const ws = await getWorkspace(ctx.founder, p.id);
     expect(ws.concepts).toHaveLength(0);
-    expect(ws.usage[0]).toMatchObject({ status: "FAILED", errorCode: "TIMEOUT" });
+    expect(ws.usage[0]).toMatchObject({ status: "PENDING", errorCode: "UNKNOWN_OUTCOME" });
     expect(ws.runs[0]).toMatchObject({ status: "FAILED", kind: "CONCEPTS" });
   });
 

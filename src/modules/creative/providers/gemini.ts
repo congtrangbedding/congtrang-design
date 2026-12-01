@@ -26,6 +26,7 @@ export class GeminiCreativeProvider implements CreativeProvider {
 
   async generate(req: StructuredRequest): Promise<StructuredResult> {
     if (this.notConfiguredReason || !this.models || !this.model) throw new ProviderError("NOT_CONFIGURED", this.notConfiguredReason ?? undefined);
+    const started = Date.now();
     try {
       const response = await this.models.generateContent({
         model: this.model,
@@ -47,21 +48,23 @@ export class GeminiCreativeProvider implements CreativeProvider {
           responseJsonSchema: req.jsonSchema,
           maxOutputTokens: req.maxOutputTokens,
           abortSignal: AbortSignal.timeout(req.timeoutMs),
-          httpOptions: { timeout: req.timeoutMs },
+          // No SDK retries: an ambiguous outcome is reconciled, never resent automatically.
+          httpOptions: { timeout: req.timeoutMs, retryOptions: { attempts: 1 } },
         },
       });
-      if (response.promptFeedback?.blockReason) throw new ProviderError("SAFETY", String(response.promptFeedback.blockReason));
-      const text = response.text;
-      if (!text) throw new ProviderError("EMPTY");
+      const durationMs = Date.now() - started;
       const usage = response.usageMetadata;
-      return {
-        text,
-        model: response.modelVersion ?? this.model,
-        inputTokens: usage?.promptTokenCount ?? null,
-        outputTokens: usage ? (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0) : null,
-      };
+      const inputTokens = usage?.promptTokenCount ?? null;
+      const outputTokens = usage ? (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0) : null;
+      if (response.promptFeedback?.blockReason) throw new ProviderError("SAFETY", String(response.promptFeedback.blockReason), { durationMs });
+      if (String(response.candidates?.[0]?.finishReason ?? "") === "MAX_TOKENS") {
+        throw new ProviderError("INCOMPLETE", "incomplete: MAX_TOKENS", { durationMs, inputTokens, outputTokens, incompleteReason: "max_output_tokens" });
+      }
+      const text = response.text;
+      if (!text) throw new ProviderError("EMPTY", undefined, { durationMs });
+      return { text, model: response.modelVersion ?? this.model, inputTokens, outputTokens, requestId: response.responseId ?? null, durationMs };
     } catch (e) {
-      throw classifyProviderError(e);
+      throw classifyProviderError(e, Date.now() - started);
     }
   }
 }

@@ -23,6 +23,9 @@ import { UploadOriginalForm } from "../upload-original-form";
 import { DnaSection } from "./dna-section";
 
 export const dynamic = "force-dynamic";
+// Server actions on this page may wait for one AI provider call (≤ 240 s, see PROVIDER_TIMEOUT_CAP_SECONDS).
+// Vercel Hobby with Fluid Compute allows up to 300 s; the literal is required by Next.js segment config.
+export const maxDuration = 300;
 
 function SignalList({ title, items, tone }: { title: string; items: string[]; tone: "success" | "destructive" }) {
   if (items.length === 0) return null;

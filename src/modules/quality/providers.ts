@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import OpenAI from "openai";
-import type { AiSettings } from "@/modules/creative/ai-settings";
+import type { AiSettings, ReasoningEffort } from "@/modules/creative/ai-settings";
+import { callOpenAIResponses, type ResponsesApi } from "@/modules/creative/providers/openai-responses";
 import { ProviderError, classifyProviderError } from "@/modules/creative/providers/types";
 
 /**
@@ -20,7 +21,7 @@ export type VisionRequest = {
   /** Used only by the mock provider. */
   mock?: () => unknown;
 };
-export type VisionResult = { text: string; model: string; inputTokens: number | null; outputTokens: number | null };
+export type VisionResult = { text: string; model: string; inputTokens: number | null; outputTokens: number | null; requestId?: string | null; durationMs?: number };
 export type VisionProviderId = "MOCK" | "OPENAI" | "GEMINI";
 
 export interface VisionEvaluationProvider {
@@ -34,45 +35,40 @@ export interface VisionEvaluationProvider {
 const imageLabel = (img: VisionImage) =>
   img.role === "CANDIDATE" ? `CANDIDATE IMAGE (the artwork to evaluate): ${img.label}` : `REFERENCE IMAGE ${img.id} (context only, not the candidate): ${img.label}`;
 
-type ResponsesApi = Pick<OpenAI["responses"], "create">;
 export class OpenAIVisionProvider implements VisionEvaluationProvider {
   readonly id = "OPENAI" as const;
   readonly isPaid = true;
   readonly notConfiguredReason: string | null;
   private readonly responses: ResponsesApi | null;
-  constructor(apiKey: string | undefined, readonly model: string | null, responses?: ResponsesApi) {
-    this.notConfiguredReason = !apiKey ? "Thiếu OPENAI_API_KEY trong .env.local." : !model ? "Chưa nhập tên model OpenAI trong Cài đặt." : null;
+  private readonly reasoningEffort: ReasoningEffort | null;
+  constructor(apiKey: string | undefined, readonly model: string | null, responses?: ResponsesApi, options: { reasoningEffort?: ReasoningEffort | null } = {}) {
+    this.notConfiguredReason = !apiKey ? "Thiếu OPENAI_API_KEY trong biến môi trường máy chủ." : !model ? "Chưa nhập tên model OpenAI trong Cài đặt." : null;
     this.responses = responses ?? (apiKey ? new OpenAI({ apiKey, maxRetries: 0 }).responses : null);
+    this.reasoningEffort = options.reasoningEffort === undefined ? "low" : options.reasoningEffort;
   }
   async evaluate(req: VisionRequest): Promise<VisionResult> {
     if (this.notConfiguredReason || !this.responses || !this.model) throw new ProviderError("NOT_CONFIGURED", this.notConfiguredReason ?? undefined);
-    try {
-      const response = await this.responses.create(
+    return callOpenAIResponses(this.responses, {
+      model: this.model,
+      system: req.system,
+      input: [
         {
-          model: this.model,
-          instructions: req.system,
-          input: [
-            {
-              role: "user",
-              content: [
-                { type: "input_text", text: req.user },
-                ...req.images.flatMap((img) => [
-                  { type: "input_text" as const, text: imageLabel(img) },
-                  { type: "input_image" as const, image_url: `data:${img.mimeType};base64,${img.base64}`, detail: img.role === "CANDIDATE" ? ("high" as const) : ("low" as const) },
-                ]),
-              ],
-            },
+          role: "user",
+          content: [
+            { type: "input_text", text: req.user },
+            ...req.images.flatMap((img) => [
+              { type: "input_text" as const, text: imageLabel(img) },
+              { type: "input_image" as const, image_url: `data:${img.mimeType};base64,${img.base64}`, detail: img.role === "CANDIDATE" ? ("high" as const) : ("low" as const) },
+            ]),
           ],
-          text: { format: { type: "json_schema", name: req.schemaName, schema: req.jsonSchema, strict: true } },
-          max_output_tokens: req.maxOutputTokens,
         },
-        { timeout: req.timeoutMs, maxRetries: 0 },
-      );
-      if (!response.output_text) throw new ProviderError("EMPTY");
-      return { text: response.output_text, model: response.model ?? this.model, inputTokens: response.usage?.input_tokens ?? null, outputTokens: response.usage?.output_tokens ?? null };
-    } catch (e) {
-      throw classifyProviderError(e);
-    }
+      ],
+      schemaName: req.schemaName,
+      jsonSchema: req.jsonSchema,
+      maxOutputTokens: req.maxOutputTokens,
+      timeoutMs: req.timeoutMs,
+      reasoningEffort: this.reasoningEffort,
+    });
   }
 }
 
@@ -83,11 +79,12 @@ export class GeminiVisionProvider implements VisionEvaluationProvider {
   readonly notConfiguredReason: string | null;
   private readonly models: ModelsApi | null;
   constructor(apiKey: string | undefined, readonly model: string | null, models?: ModelsApi) {
-    this.notConfiguredReason = !apiKey ? "Thiếu GEMINI_API_KEY trong .env.local." : !model ? "Chưa nhập tên model Gemini trong Cài đặt." : null;
+    this.notConfiguredReason = !apiKey ? "Thiếu GEMINI_API_KEY trong biến môi trường máy chủ." : !model ? "Chưa nhập tên model Gemini trong Cài đặt." : null;
     this.models = models ?? (apiKey ? new GoogleGenAI({ apiKey }).models : null);
   }
   async evaluate(req: VisionRequest): Promise<VisionResult> {
     if (this.notConfiguredReason || !this.models || !this.model) throw new ProviderError("NOT_CONFIGURED", this.notConfiguredReason ?? undefined);
+    const started = Date.now();
     try {
       const response = await this.models.generateContent({
         model: this.model,
@@ -101,12 +98,18 @@ export class GeminiVisionProvider implements VisionEvaluationProvider {
           httpOptions: { timeout: req.timeoutMs, retryOptions: { attempts: 1 } },
         },
       });
-      if (response.promptFeedback?.blockReason) throw new ProviderError("SAFETY", String(response.promptFeedback.blockReason));
-      if (!response.text) throw new ProviderError("EMPTY");
+      const durationMs = Date.now() - started;
       const u = response.usageMetadata;
-      return { text: response.text, model: response.modelVersion ?? this.model, inputTokens: u?.promptTokenCount ?? null, outputTokens: u ? (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0) : null };
+      const inputTokens = u?.promptTokenCount ?? null;
+      const outputTokens = u ? (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0) : null;
+      if (response.promptFeedback?.blockReason) throw new ProviderError("SAFETY", String(response.promptFeedback.blockReason), { durationMs });
+      if (String(response.candidates?.[0]?.finishReason ?? "") === "MAX_TOKENS") {
+        throw new ProviderError("INCOMPLETE", "incomplete: MAX_TOKENS", { durationMs, inputTokens, outputTokens, incompleteReason: "max_output_tokens" });
+      }
+      if (!response.text) throw new ProviderError("EMPTY", undefined, { durationMs });
+      return { text: response.text, model: response.modelVersion ?? this.model, inputTokens, outputTokens, requestId: response.responseId ?? null, durationMs };
     } catch (e) {
-      throw classifyProviderError(e);
+      throw classifyProviderError(e, Date.now() - started);
     }
   }
 }
@@ -130,7 +133,7 @@ export const createVisionProvider: VisionProviderFactory = (id, settings) => {
     case "MOCK":
       return new MockVisionProvider();
     case "OPENAI":
-      return new OpenAIVisionProvider(process.env.OPENAI_API_KEY?.trim() || undefined, settings.openai.model || null);
+      return new OpenAIVisionProvider(process.env.OPENAI_API_KEY?.trim() || undefined, settings.openai.model || null, undefined, { reasoningEffort: settings.openai.reasoningEffort });
     case "GEMINI":
       return new GeminiVisionProvider(process.env.GEMINI_API_KEY?.trim() || undefined, settings.gemini.model || null);
   }
