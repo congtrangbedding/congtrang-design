@@ -1,7 +1,7 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type KeyboardEvent } from "react";
 import { dnaEstimateAction, dnaImportAction, dnaManualPackageAction, dnaRunAction, type DnaEstimateView } from "@/app/(studio)/bo-nho/dna-actions";
 import { CopyButton } from "@/components/copy-button";
 import { Alert } from "@/components/ui/alert";
@@ -11,6 +11,10 @@ import { Input, Select, Textarea } from "@/components/ui/form-controls";
 import type { DnaView, ProviderStatus } from "@/modules/dna/view";
 
 const newKey = () => `dna-${crypto.randomUUID()}`;
+/** Enter inside this panel must never submit the surrounding "Thêm tham chiếu" form. */
+const blockEnter = (e: KeyboardEvent<HTMLInputElement>) => {
+  if (e.key === "Enter") e.preventDefault();
+};
 
 /**
  * Analysis modes: MANUAL (export prompt / import validated JSON), AI_STANDARD (one configured provider) and the
@@ -41,6 +45,9 @@ export function AnalysisControls({
   const [requestKey, setRequestKey] = useState(newKey);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [prompt, setPrompt] = useState<string | null>(null);
+  /** SHA-256 of the image the prompt was exported for: importing an answer for another image is refused. */
+  const [exportedSha, setExportedSha] = useState<string | null>(null);
+  const [manual, setManual] = useState({ rawJson: "", externalSource: "", model: "", attest: false });
   const [pending, start] = useTransition();
   const selected = providers.find((p) => p.id === mode);
 
@@ -185,7 +192,10 @@ export function AnalysisControls({
                 if (!fd) return;
                 start(async () => {
                   const r = await dnaManualPackageAction(fd);
-                  if (r.ok) setPrompt(r.data.prompt);
+                  if (r.ok) {
+                    setPrompt(r.data.prompt);
+                    setExportedSha(r.data.sha256);
+                  }
                   else setMessage({ ok: false, text: r.message });
                 });
               }}
@@ -202,37 +212,46 @@ export function AnalysisControls({
               </div>
             </div>
           ) : null}
-          <form
-            className="flex flex-col gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const own = new FormData(e.currentTarget);
-              const fd = withSource({});
-              if (!fd) return;
-              for (const [k, v] of own.entries()) fd.set(k, v);
-              start(async () => {
-                const r = await dnaImportAction(fd);
-                if (r.ok) {
-                  onResult(r.data);
-                  setMessage({ ok: true, text: "Đã nhập kết quả. Hãy xem lại từng đề xuất trước khi lưu." });
-                } else setMessage({ ok: false, text: r.message });
-              });
-            }}
-          >
-            <Textarea name="rawJson" rows={4} placeholder="Dán JSON kết quả từ ChatGPT / Gemini…" className="font-mono text-xs" data-testid="dna-import-json" />
+          {/*
+            Not a <form>: this panel is rendered inside the "Thêm tham chiếu" form, and a nested form makes the browser
+            submit natively (full page reload, selected file and typed JSON lost). Controlled fields + type="button".
+            No "name" attributes either, so these fields never leak into the parent form's submission.
+          */}
+          <div className="flex flex-col gap-2" data-testid="dna-manual-import">
+            <Textarea value={manual.rawJson} onChange={(e) => setManual((m) => ({ ...m, rawJson: e.target.value }))} rows={6} placeholder="Dán JSON kết quả từ ChatGPT / Gemini (có thể kèm khung ```json)…" className="font-mono text-xs" data-testid="dna-import-json" aria-label="JSON kết quả" />
             <div className="flex flex-wrap gap-2">
-              <Input name="externalSource" placeholder="Nguồn (VD: ChatGPT)" className="w-48" />
-              <Input name="model" placeholder="Model (nếu biết)" className="w-48" />
+              <Input value={manual.externalSource} onChange={(e) => setManual((m) => ({ ...m, externalSource: e.target.value }))} placeholder="Nguồn (VD: ChatGPT)" className="w-48" aria-label="Nguồn" onKeyDown={blockEnter} />
+              <Input value={manual.model} onChange={(e) => setManual((m) => ({ ...m, model: e.target.value }))} placeholder="Model (nếu biết)" className="w-48" aria-label="Model" onKeyDown={blockEnter} />
             </div>
             <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" name="attest" data-testid="dna-attest" /> Tôi đã đính kèm chính ảnh này khi hỏi AI bên ngoài
+              <input type="checkbox" checked={manual.attest} onChange={(e) => setManual((m) => ({ ...m, attest: e.target.checked }))} data-testid="dna-attest" /> Tôi đã đính kèm chính ảnh này khi hỏi AI bên ngoài
             </label>
             <div>
-              <Button type="submit" variant="secondary" size="sm" disabled={pending} data-testid="dna-import">
-                Nhập kết quả JSON
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={pending}
+                data-testid="dna-import"
+                onClick={() => {
+                  if (!manual.rawJson.trim()) return setMessage({ ok: false, text: "Chưa dán JSON kết quả." });
+                  if (!manual.attest) return setMessage({ ok: false, text: "Chưa xác nhận: hãy tích “Tôi đã đính kèm chính ảnh này khi hỏi AI bên ngoài”." });
+                  const fd = withSource({ rawJson: manual.rawJson, externalSource: manual.externalSource, model: manual.model, attest: "on", ...(exportedSha ? { expectedSha256: exportedSha } : {}) });
+                  if (!fd) return;
+                  setMessage(null);
+                  start(async () => {
+                    const r = await dnaImportAction(fd);
+                    if (r.ok) {
+                      onResult(r.data);
+                      setMessage({ ok: true, text: "Đã nhập kết quả phân tích DNA thành công. Vui lòng kiểm tra thông tin trước khi lưu." });
+                    } else setMessage({ ok: false, text: r.message });
+                  });
+                }}
+              >
+                {pending ? "Đang kiểm tra…" : "Nhập kết quả JSON"}
               </Button>
             </div>
-          </form>
+          </div>
         </div>
       )}
       {message ? <Alert variant={message.ok ? "success" : "destructive"}>{message.text}</Alert> : null}

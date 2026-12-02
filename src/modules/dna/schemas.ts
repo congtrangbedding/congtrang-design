@@ -3,7 +3,7 @@ import { toProviderJsonSchema } from "@/modules/creative/schemas";
 import { PRODUCT_LINE_CODES } from "@/modules/knowledge/constants";
 
 /** Bump when the prompt or schema changes: part of the cache key, so a new version never reuses old answers. */
-export const DNA_PROMPT_VERSION = "dna-1.0";
+export const DNA_PROMPT_VERSION = "dna-1.1";
 
 const text = (max: number) => z.string().max(max);
 const level = z.enum(["LOW", "MEDIUM", "HIGH"]);

@@ -95,6 +95,16 @@ export function normalizeTagList(tags: string[]): string[] {
   return out;
 }
 
+/** Normalizes a free-text list (styles, motifs) without dropping long items: length is validated, never truncated. */
+export function normalizeList(items: string[]): string[] {
+  const out: string[] = [];
+  for (const t of items) {
+    const n = normalizeTag(t);
+    if (n && !out.includes(n)) out.push(n);
+  }
+  return out;
+}
+
 export function categoryOf(tag: string, vocab: Vocabulary): TagCategory | null {
   const n = normalizeTag(tag);
   return vocab.entries.find((e) => e.tag === n)?.category ?? null;

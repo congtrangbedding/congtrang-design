@@ -55,7 +55,7 @@ describe("DNA analysis of an existing reference (MOCK, no paid call)", () => {
     const r = await runDnaAnalysis(ctx.founder, { source: { referenceId: ref.id }, providerId: "MOCK", requestKey: key(), confirmPaid: false });
     expect(r.cached).toBe(false);
     const a = r.analysis;
-    expect(a).toMatchObject({ referenceArtworkId: ref.id, sourceSha256: sha(img), status: "COMPLETED", provider: "MOCK", mode: "AI_STANDARD", promptVersion: "dna-1.0" });
+    expect(a).toMatchObject({ referenceArtworkId: ref.id, sourceSha256: sha(img), status: "COMPLETED", provider: "MOCK", mode: "AI_STANDARD", promptVersion: "dna-1.1" });
     expect(a.technical).toMatchObject({ width: 900, height: 600, format: "png", fileSizeBytes: img.length, sha256: sha(img), aspectRatio: { nearestStandard: "3:2" } });
     expect((a.palette as unknown[]).length).toBeGreaterThan(0);
     const tags = (a.result as { tags: { tag: string }[] }).tags.map((t) => t.tag);
@@ -225,13 +225,59 @@ describe("new reference: analyse before saving, manual import, linking", () => {
   it("manual import needs the image attestation and valid JSON; never a paid call", async () => {
     const img = await makeImage();
     const json = JSON.stringify(mockDna({ width: 600, height: 400 } as never));
-    await expect(importManualDna(ctx.founder, { source: { upload: img }, rawJson: json, model: null, externalSource: "ChatGPT", attestImageAttached: false })).rejects.toThrow(/đính kèm/);
+    await expect(importManualDna(ctx.founder, { source: { upload: img }, rawJson: json, model: null, externalSource: "ChatGPT", attestImageAttached: false })).rejects.toThrow(/Chưa xác nhận.*đính kèm/);
     await expect(importManualDna(ctx.founder, { source: { upload: img }, rawJson: "{not json", model: null, externalSource: "ChatGPT", attestImageAttached: true })).rejects.toThrow(/JSON/);
     await expect(importManualDna(ctx.founder, { source: { upload: img }, rawJson: JSON.stringify({ suggestedTitle: "x" }), model: null, externalSource: "ChatGPT", attestImageAttached: true })).rejects.toThrow(/cấu trúc/);
     const row = await importManualDna(ctx.founder, { source: { upload: img }, rawJson: json, model: "gpt-x", externalSource: "ChatGPT", attestImageAttached: true });
     expect(row).toMatchObject({ provider: "MANUAL", mode: "MANUAL_IMPORT", status: "COMPLETED", usageLogId: null, model: "gpt-x" });
     const usage = await rawQuery<{ n: string }>(`SELECT COUNT(*)::text AS n FROM "AiUsageLog"`);
     expect(usage[0]!.n).toBe("0");
+  });
+
+  it("manual import (hotfix): fenced JSON accepted, image mismatch refused, no reference saved by the import itself", async () => {
+    const img = await makeImage();
+    const other = await makeImage();
+    const fenced = "Kết quả:\n```json\n" + JSON.stringify(mockDna({ width: 600, height: 400 } as never)) + "\n```";
+    await expect(
+      importManualDna(ctx.founder, { source: { upload: img }, rawJson: fenced, model: null, externalSource: "ChatGPT", attestImageAttached: true, expectedSha256: sha(other) }),
+    ).rejects.toThrow(/Ảnh không khớp/);
+    await expect(
+      importManualDna(ctx.founder, { source: { upload: img }, rawJson: JSON.stringify({ ...mockDna({ width: 1, height: 1 } as never), primaryProductLine: "CHRISTMAS" }), model: null, externalSource: "ChatGPT", attestImageAttached: true }),
+    ).rejects.toThrow(/primaryProductLine: giá trị không hợp lệ/);
+    const row = await importManualDna(ctx.founder, { source: { upload: img }, rawJson: fenced, model: null, externalSource: "ChatGPT", attestImageAttached: true, expectedSha256: sha(img) });
+    expect(row).toMatchObject({ status: "COMPLETED", referenceArtworkId: null, sourceSha256: sha(img) });
+    const refs = await rawQuery<{ n: string }>(`SELECT COUNT(*)::text AS n FROM "ReferenceArtwork" WHERE sha256 = $1`, [sha(img)]);
+    expect(refs[0]!.n).toBe("0");
+  });
+
+  it("commercial product photo (JPEG, banner, English text) is accepted as a general reference; full DNA persists after save", async () => {
+    const sharp = (await import("sharp")).default;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="#d6cdbe"/><rect width="1200" height="110" fill="#e8462c"/><circle cx="600" cy="520" r="330" fill="#b3121b"/><text x="600" y="540" font-size="64" text-anchor="middle" fill="#fff4d6">Merry Christmas</text></svg>`;
+    const photo = await sharp(Buffer.from(svg)).jpeg({ quality: 88 }).toBuffer();
+    const dna = {
+      ...mockDna({ width: 1200, height: 900 } as never),
+      suggestedTitle: "Thảm tròn Giáng Sinh kẻ tartan",
+      detectedText: "Merry Christmas",
+      mainSubject: "Thảm tròn đỏ kẻ tartan",
+      observations: [{ observation: "Băng rôn Cong Trang Bedding x Shopee Mall", location: "mép trên" }],
+      typography: { ...mockDna({ width: 1, height: 1 } as never).typography, unexpectedWatermarks: ["Cong Trang Bedding x Shopee Mall"], language: "Tiếng Anh", vietnameseDiacritics: "ABSENT" as const },
+      commercialHypotheses: ["Có thể hợp quà Noel (giả thuyết)"],
+      suggestedTags: ["Giáng Sinh", "kẻ tartan", "màu sắc nổi bật"],
+    };
+    const a = await importManualDna(ctx.founder, { source: { upload: photo }, rawJson: "```json\n" + JSON.stringify(dna) + "\n```", model: "gpt", externalSource: "ChatGPT", attestImageAttached: true });
+    expect((a.technical as { format: string }).format).toBe("jpeg");
+    // Final explicit save (what "Lưu tham chiếu" does): reference + link + confirmed fields.
+    const ref = await createReference(ctx.founder, { title: "Thảm tròn Giáng Sinh kẻ tartan", productLineCode: "SEASONAL", classification: "GENERAL_REFERENCE", notes: "Ghi chú của nhà sáng lập" }, { data: photo, filename: "noel.jpg" });
+    expect(await linkAnalyses(ctx.founder, ref.id)).toBe(1);
+    const saved = await applyDna(ctx.founder, { referenceId: ref.id, analysisId: a.id, fields: ["title", "mainSubject", "colorPalette", "notes"], values: { title: ref.title, mainSubject: "Thảm tròn đỏ kẻ tartan", notes: "Ghi chú của nhà sáng lập" } });
+    expect(saved).toMatchObject({ classification: "GENERAL_REFERENCE", goldenCode: null, mainSubject: "Thảm tròn đỏ kẻ tartan", notes: "Ghi chú của nhà sáng lập", dnaAnalysisId: a.id });
+    const stored = (await ctx.founder.from("ReferenceArtworkAnalysis").select("result, referenceArtworkId").eq("id", a.id).single()).data!;
+    const r = stored.result as { dna: typeof dna; tags: { tag: string; known: boolean }[] };
+    expect(stored.referenceArtworkId).toBe(ref.id);
+    expect(r.dna.observations[0]!.observation).toContain("Shopee Mall");
+    expect(r.dna.typography.unexpectedWatermarks).toEqual(["Cong Trang Bedding x Shopee Mall"]);
+    expect(r.dna.commercialHypotheses).toEqual(["Có thể hợp quà Noel (giả thuyết)"]);
+    expect(r.tags.filter((t) => !t.known).map((t) => t.tag)).toEqual(expect.arrayContaining(["giáng sinh", "kẻ tartan"]));
   });
 });
 

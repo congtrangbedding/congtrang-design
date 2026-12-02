@@ -48,6 +48,14 @@ async function source(fd: FormData): Promise<DnaSource> {
   return { upload: Buffer.from(await file.arrayBuffer()) };
 }
 
+/**
+ * Only analyses of a SAVED reference change server-rendered pages. Analyses of an unsaved upload (Thêm tham chiếu) must
+ * not refresh the route: the unsaved form (selected file, typed values) has to stay exactly as it is.
+ */
+function revalidateFor(fd: FormData) {
+  if (str(fd, "referenceId")) revalidatePath("/bo-nho", "layout");
+}
+
 async function writer() {
   const ctx = await requireMember();
   if (!hasRole(ctx, ["FOUNDER", "EDITOR"])) throw new DomainError("Tài khoản chỉ xem không chạy phân tích hoặc cập nhật tham chiếu.");
@@ -78,22 +86,22 @@ export async function dnaRunAction(fd: FormData): Promise<DnaActionResult<DnaVie
     const second = str(fd, "secondProvider");
     if (second) {
       const r = await runDnaCrossCheck(supabase, { source: src, providers: [provider(fd), provider(fd, "secondProvider")], requestKey, confirmPaid, force });
-      revalidatePath("/bo-nho", "layout");
+      revalidateFor(fd);
       return { ok: true, data: r.results.map((x) => toDnaView(x.analysis, x.cached)) };
     }
     const r = await runDnaAnalysis(supabase, { source: src, providerId: provider(fd), requestKey, confirmPaid, force });
-    revalidatePath("/bo-nho", "layout");
+    revalidateFor(fd);
     return { ok: true, data: [toDnaView(r.analysis, r.cached)], message: r.cached ? "Dùng lại kết quả đã có cho cùng ảnh và cùng cấu hình (không tính phí lại)." : undefined };
   } catch (e) {
     return fail(e);
   }
 }
 
-export async function dnaManualPackageAction(fd: FormData): Promise<DnaActionResult<{ prompt: string }>> {
+export async function dnaManualPackageAction(fd: FormData): Promise<DnaActionResult<{ prompt: string; sha256: string }>> {
   try {
     const { supabase } = await writer();
     const p = await manualDnaPackage(supabase, await source(fd));
-    return { ok: true, data: { prompt: p.prompt } };
+    return { ok: true, data: { prompt: p.prompt, sha256: p.technical.sha256 } };
   } catch (e) {
     return fail(e);
   }
@@ -108,8 +116,9 @@ export async function dnaImportAction(fd: FormData): Promise<DnaActionResult<Dna
       model: str(fd, "model") || null,
       externalSource: str(fd, "externalSource") || "Không ghi",
       attestImageAttached: fd.get("attest") === "on",
+      expectedSha256: str(fd, "expectedSha256") || null,
     });
-    revalidatePath("/bo-nho", "layout");
+    revalidateFor(fd);
     return { ok: true, data: [toDnaView(row, false)] };
   } catch (e) {
     return fail(e);
