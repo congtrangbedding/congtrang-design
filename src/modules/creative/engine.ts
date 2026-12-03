@@ -449,6 +449,15 @@ export async function saveBriefEdit(client: HomiesClient, args: { projectId: str
 }
 
 export async function approveBrief(client: HomiesClient, briefId: string) {
+  // V1.2.1: wording left to AI ("Để AI đề xuất nội dung chữ") must be confirmed as exact text before approval;
+  // an empty exact text would otherwise be read as "no text" downstream.
+  const { data: brief } = await client.from("DesignBrief").select("projectId").eq("id", briefId).maybeSingle();
+  if (brief) {
+    const { data: p } = await client.from("DesignProject").select("exactTexts, briefSelections").eq("id", brief.projectId).maybeSingle();
+    const arts = ((p?.briefSelections as { artworks?: { textMode?: string; textLanguage?: string }[] } | null)?.artworks ?? []);
+    const pending = arts.map((a, i) => (a.textMode === "AUTO" && a.textLanguage !== "NO_TEXT" && !(p?.exactTexts?.[i] ?? "").trim() ? i + 1 : null)).filter(Boolean);
+    if (pending.length) throw new DomainError(`Chưa xác nhận nội dung chữ chính xác cho artwork ${pending.join(", ")}: hãy sửa yêu cầu thiết kế và nhập chữ đã chọn trước khi duyệt brief.`);
+  }
   return assertOk(await client.rpc("approve_brief", { p_brief_id: briefId }).single());
 }
 

@@ -137,9 +137,9 @@ describe("Scenario D — new project “Giáng Sinh 2027” without a detailed i
   });
 
   it("text validation: a missing exact text is refused unless NO_TEXT; Vietnamese is kept exactly (NFC)", () => {
-    const r = briefSelectionsSchema.safeParse({ ...christmas(), artworks: [{ textLanguage: "VI", text: "", widthCm: 60, heightCm: 40, shape: "RECTANGLE", aspectRatio: "3:2" }], productType: "SINGLE_MAT" });
+    const r = briefSelectionsSchema.safeParse({ ...christmas(), artworks: [{ textLanguage: "VI", text: "", widthCm: 60, heightCm: 40, shape: "RECTANGLE", aspectRatio: "3:2", textMode: "USER_SELECTED" }], productType: "SINGLE_MAT" });
     expect(r.success).toBe(false);
-    const vi = selectionsToProjectFields(christmas({ productType: "SINGLE_MAT", artworks: [{ textLanguage: "VI", text: "Giáng sinh an lành".normalize("NFD"), widthCm: 60, heightCm: 40, shape: "RECTANGLE", aspectRatio: "3:2" }] }), 90);
+    const vi = selectionsToProjectFields(christmas({ productType: "SINGLE_MAT", artworks: [{ textLanguage: "VI", text: "Giáng sinh an lành".normalize("NFD"), widthCm: 60, heightCm: 40, shape: "RECTANGLE", aspectRatio: "3:2", textMode: "USER_SELECTED" }] }), 90);
     expect(vi.exactTexts[0]).toBe("Giáng sinh an lành".normalize("NFC"));
   });
 
@@ -153,20 +153,41 @@ describe("Scenario D — new project “Giáng Sinh 2027” without a detailed i
   });
 });
 
-describe("17. Approved memory retrieval", () => {
-  it("relevant positives (diverse styles), negatives only as warnings", async () => {
-    const mk = (title: string, classification: "GOLDEN_REFERENCE" | "POSITIVE_REFERENCE" | "NEGATIVE_REFERENCE", style: string) =>
-      createReference(ctx.founder, { title, productLineCode: "SEASONAL", classification, style, tags: ["giáng sinh"] });
-    await mk("Noel A", "POSITIVE_REFERENCE", "kawaii");
-    await mk("Noel B", "POSITIVE_REFERENCE", "kawaii");
-    await mk("Noel C", "POSITIVE_REFERENCE", "kawaii");
-    await mk("Noel D", "GOLDEN_REFERENCE", "cổ điển");
-    await mk("Noel xấu", "NEGATIVE_REFERENCE", "rối mắt");
-    const m = await memorySuggestions(ctx.founder, { productLine: "SEASONAL", theme: "Giáng sinh", style: null });
-    expect(m.positives.map((x) => x.title)).not.toContain("Noel xấu");
-    expect(m.negatives.map((x) => x.title)).toContain("Noel xấu");
-    expect(m.positives.filter((x) => x.style === "kawaii").length).toBeLessThanOrEqual(2);
-    expect(m.positives.map((x) => x.title)).toContain("Noel D");
+describe("17. Smart reference retrieval (theme first, then confirmed, then weighted rank)", () => {
+  const mk = async (title: string, classification: "GOLDEN_REFERENCE" | "POSITIVE_REFERENCE" | "NEGATIVE_REFERENCE", style: string, tags: string[], withImage = true) =>
+    createReference(ctx.founder, { title, productLineCode: "SEASONAL", classification, style, tags }, withImage ? { data: await makeImage(), filename: `${title}.png` } : undefined);
+
+  it("a Tết reference is never suggested for a Christmas project unless cross-theme is on; max 5; diversity; negatives as warnings", async () => {
+    await mk("Noel A", "POSITIVE_REFERENCE", "kawaii", ["giáng sinh", "cây thông"]);
+    await mk("Noel B", "POSITIVE_REFERENCE", "kawaii", ["ông già noel"]);
+    await mk("Noel C", "POSITIVE_REFERENCE", "kawaii", ["bông tuyết"]);
+    await mk("Noel D", "GOLDEN_REFERENCE", "cổ điển", ["merry christmas"]);
+    await mk("Noel không ảnh", "GOLDEN_REFERENCE", "cổ điển", ["giáng sinh"], false);
+    await mk("Tết Dê vàng", "GOLDEN_REFERENCE", "kawaii", ["tết", "hoa mai", "lì xì"]);
+    await mk("Noel xấu", "NEGATIVE_REFERENCE", "rối mắt", ["giáng sinh"]);
+    const m = await memorySuggestions(ctx.founder, { productLine: "SEASONAL", theme: "Giáng sinh", themeKey: "giang-sinh", style: null });
+    const titles = m.positives.map((x) => x.title);
+    expect(titles).not.toContain("Tết Dê vàng");
+    expect(titles).not.toContain("Noel không ảnh");
+    expect(titles).not.toContain("Noel xấu");
+    expect(titles.sort()).toEqual(["Noel A", "Noel B", "Noel C", "Noel D"]);
+    expect(m.negatives.map((x) => x.title)).toEqual(["Noel xấu"]);
+    // Diversity: the second pick has a different style from the first.
+    expect(m.positives[0]!.style).not.toBe(m.positives[1]!.style);
+    expect(m.positives.every((p) => p.breakdown.theme > 0 && p.breakdown.total <= 100)).toBe(true);
+    expect(m.positives.every((p) => p.imageLabel === "Ảnh thương mại gốc")).toBe(true); // no normalized / flat profile yet
+    const cross = await memorySuggestions(ctx.founder, { productLine: "SEASONAL", theme: "Giáng sinh", themeKey: "giang-sinh", style: "kawaii", crossTheme: true });
+    expect(cross.positives.length).toBeLessThanOrEqual(5);
+    expect(cross.positives.map((x) => x.title)).toContain("Tết Dê vàng");
+    // Style relevance (20) ranks kawaii references first when kawaii is the primary style.
+    expect(cross.positives[0]!.breakdown.style).toBe(20);
+    expect(await rawQuery(`SELECT 1 FROM "AiUsageLog"`)).toHaveLength(0);
+  });
+
+  it("no suitable reference → empty list (not required)", async () => {
+    await mk("Tết Mèo", "POSITIVE_REFERENCE", "kawaii", ["tết"]);
+    const m = await memorySuggestions(ctx.founder, { productLine: "SEASONAL", theme: "Halloween", themeKey: "halloween" });
+    expect(m.positives).toEqual([]);
   });
 });
 
@@ -198,7 +219,7 @@ describe("AI Auto Brief (optional, ONE request)", () => {
     const b = await runAutoBrief(ctx.founder, { input, providerId: "OPENAI", requestKey: key(), confirmPaid: true }, fake(calls));
     expect(b).toMatchObject({ cached: true, id: a.id });
     expect(calls).toHaveLength(1);
-    await createOption(ctx.founder, { category: "CHARACTER", nameVi: "Chim cánh cụt", productLines: ["SEASONAL"] });
+    await createOption(ctx.founder, { category: "CHARACTER", nameVi: "Cú tuyết", productLines: ["SEASONAL"] });
     const c = await runAutoBrief(ctx.founder, { input, providerId: "OPENAI", requestKey: key(), confirmPaid: true }, fake(calls));
     expect(c.cached).toBe(false);
     expect(calls).toHaveLength(2);

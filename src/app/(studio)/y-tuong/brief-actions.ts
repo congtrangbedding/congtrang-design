@@ -28,7 +28,7 @@ const provider = (p: string) => {
 };
 
 /** Approved memory for the brief (no AI, no cost). */
-export async function memorySuggestionsAction(q: { productLine: string; theme: string; style?: string | null; tags?: string[] }): Promise<R<{ positives: MemorySuggestion[]; negatives: MemorySuggestion[] }>> {
+export async function memorySuggestionsAction(q: { productLine: string; theme: string; themeKey?: string | null; style?: string | null; secondaryStyles?: string[]; tags?: string[]; crossTheme?: boolean }): Promise<R<{ positives: MemorySuggestion[]; negatives: MemorySuggestion[] }>> {
   try {
     const { supabase } = await requireMember();
     return { ok: true, data: await memorySuggestions(supabase, q) };

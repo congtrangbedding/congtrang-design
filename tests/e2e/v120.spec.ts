@@ -18,6 +18,7 @@ test("V1.2 Scenario D: “Giáng Sinh 2027” via Chọn nhanh + Bắt đầu nh
   await page.getByTestId("theme-year").fill("2027");
   // Related options load locally (customers, styles, palettes, characters, motifs, messages).
   await page.getByText("Tuỳ chỉnh phần AI sẽ đề xuất").click();
+  await page.getByTestId("customers-more").click(); // 6–10 shown first, the rest under "Xem thêm"
   await expect(page.getByTestId("customers")).toContainText("Khách trang trí nhà theo mùa vụ");
   await expect(page.getByTestId("style-cards")).toContainText("Kawaii Christmas");
   await expect(page.getByTestId("palette-cards")).toContainText("Classic Christmas");
@@ -37,9 +38,10 @@ test("V1.2 Scenario D: “Giáng Sinh 2027” via Chọn nhanh + Bắt đầu nh
   await page.getByTestId("text-lang-1").selectOption("NO_TEXT");
   await page.getByTestId("size-1-tron-80-cm").click();
 
-  await expect(page.getByTestId("brief-missing")).toContainText("tên dự án");
+  // V1.2.1: the project name is suggested automatically (editable).
+  await expect(page.getByTestId("project-name")).toHaveValue(/Giáng sinh 2027/);
   await page.getByTestId("project-name").fill("Giáng Sinh 2027");
-  await expect(page.getByTestId("brief-summary-list")).toContainText("Không có chữ");
+  await expect(page.getByTestId("brief-summary-list")).toContainText("Không sử dụng chữ");
   await expect(page.getByTestId("brief-summary-list")).toContainText("#2 80×80 cm Tròn");
   await page.getByTestId("brief-reviewed").check();
   await page.getByTestId("brief-submit").click();

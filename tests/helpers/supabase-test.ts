@@ -29,7 +29,11 @@ const catalogSeed = () => {
   const sql = readFileSync(path.resolve(import.meta.dirname, "../../supabase/migrations/20261208090000_v120_smart_design.sql"), "utf8");
   const start = sql.indexOf('INSERT INTO "CreativeOption"');
   const end = sql.indexOf("DO NOTHING;", start);
-  return start >= 0 && end > start ? sql.slice(start, end + "DO NOTHING;".length) : "";
+  const v120 = start >= 0 && end > start ? sql.slice(start, end + "DO NOTHING;".length) : "";
+  // V1.2.1 catalog refinement: idempotent INSERT … ON CONFLICT DO NOTHING + attribute additions.
+  const v121 = readFileSync(path.resolve(import.meta.dirname, "../../supabase/migrations/20261210090000_v121_brief_catalog.sql"), "utf8");
+  return `${v120}
+${v121}`;
 };
 const seedSql = () => [...SEED_SQL.map((f) => readFileSync(f, "utf8")), catalogSeed()].join("\n");
 const BUCKET_IDS = ["homies-references", "homies-previews", "homies-candidates"];

@@ -15,6 +15,24 @@
 | 05.1 (V1.1) | Lean Premium optimization: Smart Score, LEAN analysis, global loading, auto step navigation | ✅ Implemented + verified locally (fake / MOCK providers). ✅ Migration `20261207090000` applied to SUPPER-APP 2026-12-03 (check PASS, smoke 39/39); live LEAN cost UNVERIFIED | see `git log` ("feat: v1.1 lean premium …") |
 | 05.2 (V1.2) | Smart Design Experience: image normalization fixes, Smart Shape Detection, Smart Creative Brief | ✅ Implemented + verified locally (synthetic fixtures, mock / fake providers). ✅ Migration `20261208090000` applied to SUPPER-APP 2026-12-03; real-photo detection accuracy and live AI Auto Brief UNVERIFIED | see `git log` ("feat: v1.2 smart design …") |
 | 05.3 (V1.3) | Ecommerce Lean Core Rules V3.0: 5 rules, Smart Score V3.0 (4 criteria), production scope retired from the UI | ✅ Implemented + verified locally. ✅ Migration `20261209090000` applied to SUPPER-APP 2026-12-03 (check PASS, smoke 39/39) | see `git log` ("feat: v1.3 core rules …") |
+| 05.2 refinement (V1.2.1) | Smart Creative Brief: contextual options, per-field AI control, theme-first memory, sticky action bar | ✅ Implemented + verified locally. ⏳ Migration `20261210090000` (catalog seed) NOT applied to SUPPER-APP | see `git log` ("feat: v1.2.1 …") |
+
+## Phase 05.2 REFINEMENT — Smart Creative Brief contextual options (V1.2.1, 2026-12-03)
+
+- Same 12 sections, same Creative Director. Catalog +81 SYSTEM options (9 business objectives, grouped customers,
+  theme / line styles, grouped characters and motifs) and missing `group` / `defaultLanguage` attributes added to seed
+  rows only (migration `20261210090000_v121_brief_catalog.sql`, additive, ON CONFLICT DO NOTHING).
+- Per-field AI control AUTO / USER_SELECTED / CUSTOM / NONE (`fieldModes`, brief-1.1; brief-1.0 snapshots derive it);
+  AUTO values are never sent as requirements; "Để AI đề xuất tất cả yếu tố sáng tạo" (no specs, no confirmed text);
+  "Không sử dụng nhân vật"; per-artwork "Để AI đề xuất nội dung chữ" (brief approval blocked until the exact text is
+  confirmed); language default by theme (Giáng sinh EN, Tết VI, Gia đình VI) without overwriting confirmed text.
+- Memory retrieval: theme filter first (Tết never suggested for Christmas unless "Tham khảo chéo chủ đề"), confirmed
+  references with an image, rank theme 40 / Smart Score 25 (current rubric only) / style 20 / line 10 / diversity 5,
+  max 5, normalized artwork preferred with labelled fallbacks; no AI.
+- Lists show 8 options first with "Xem thêm", search and custom values. Sticky action bar (name auto-suggested and
+  editable, line, theme, artworks, references, validity, main action).
+- Verification: lint, typecheck, Vitest 474, Playwright 38, build.
+
 
 ## Phase 05.3 — ECOMMERCE LEAN CORE RULES V3.0 (Lean Premium V1.3, 2026-12-03)
 

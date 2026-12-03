@@ -6,6 +6,7 @@ import { autoBriefEstimateAction, autoBriefImportAction, autoBriefManualPackageA
 import { CopyButton } from "@/components/copy-button";
 import { useActionForm } from "@/components/use-action-form";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/form-controls";
 import { InlineLoader, LoadingButton } from "@/components/ui/loading";
@@ -15,13 +16,18 @@ import {
   BRIEF_SELECTIONS_VERSION,
   CREATIVE_DIRECTIONS,
   CREATIVE_DIRECTION_LABEL,
+  OPTION_GROUP_LABEL,
   TEXT_LANGUAGES,
+  defaultLanguageFor,
   incompatibleSelections,
   optionKey,
   ratioOf,
   relatedOptions,
+  suggestProjectName,
   type BriefSelections,
   type CatalogOption,
+  type CreativeField,
+  type FieldMode,
   type OptionCategory,
 } from "@/modules/creative/brief-options";
 import type { MemorySuggestion } from "@/modules/creative/catalog";
@@ -30,11 +36,15 @@ import type { ProviderStatus } from "@/modules/dna/view";
 import type { ActionState } from "@/modules/knowledge/errors";
 
 type Line = { code: string; nameVi: string };
-type Art = BriefSelections["artworks"][number];
-const LANG_LABEL: Record<(typeof TEXT_LANGUAGES)[number], string> = { VI: "Tiếng Việt", EN: "Tiếng Anh", BILINGUAL: "Song ngữ", NO_TEXT: "Không có chữ" };
-const newArt = (w = 60, h = 40, shape: ShapeCode = "RECTANGLE"): Art => ({ textLanguage: "VI", text: "", widthCm: w, heightCm: h, shape, aspectRatio: ratioOf(w, h) });
+type Art = BriefSelections["artworks"][number] & { touched?: boolean };
+type Sel = Omit<BriefSelections, "productLine" | "artworks"> & { productLine: string; artworks: Art[] };
+const LANG_LABEL: Record<(typeof TEXT_LANGUAGES)[number], string> = { VI: "Tiếng Việt", EN: "Tiếng Anh", BILINGUAL: "Song ngữ", NO_TEXT: "Không sử dụng chữ" };
+const newArt = (w = 60, h = 40, shape: ShapeCode = "RECTANGLE", lang: Art["textLanguage"] = "VI"): Art => ({ textLanguage: lang, text: "", widthCm: w, heightCm: h, shape, aspectRatio: ratioOf(w, h), textMode: "USER_SELECTED", touched: false });
+/** Fields covered by "Để AI đề xuất tất cả yếu tố sáng tạo" (never product specifications or locked text). */
+const ALL_AI: CreativeField[] = ["objective", "customers", "style", "palette", "characters", "motifs", "emotional", "positioning"];
+const VISIBLE = 8;
 
-const empty = (): Omit<BriefSelections, "productLine"> & { productLine: string } => ({
+const empty = (): Sel => ({
   version: BRIEF_SELECTIONS_VERSION,
   mode: "GUIDED",
   productLine: "",
@@ -42,6 +52,9 @@ const empty = (): Omit<BriefSelections, "productLine"> & { productLine: string }
   collection: null,
   theme: { key: null, name: "", seasonalYear: null },
   objective: "",
+  objectives: { names: [] },
+  fieldModes: {},
+  crossTheme: false,
   customers: { names: [], ai: false },
   style: { primary: "", secondary: [], ai: false },
   palette: { name: "", hex: [], ai: false, fromReferenceId: null },
@@ -72,9 +85,9 @@ function Section({ n, title, children, hint, testId }: { n: number; title: strin
   );
 }
 
-function Chip({ on, onClick, children, testId, title }: { on: boolean; onClick: () => void; children: ReactNode; testId?: string; title?: string }) {
+function Chip({ on, onClick, children, testId, disabled }: { on: boolean; onClick: () => void; children: ReactNode; testId?: string; disabled?: boolean }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={on} title={title} className={cn("rounded-full border px-3 py-1 text-xs transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted")} data-testid={testId}>
+    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={on} className={cn("rounded-full border px-3 py-1 text-xs transition-colors disabled:opacity-40", on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted")} data-testid={testId}>
       {children}
     </button>
   );
@@ -88,24 +101,90 @@ const Swatches = ({ hex }: { hex: string[] }) => (
   </span>
 );
 
-/** Multi-select chips + custom value + optional "Để AI đề xuất". Limited list with "Xem thêm" (no overcrowding). */
-function ChipPicker({ options, value, onChange, ai, onAi, testId, max = 8, allowAi = true }: { options: string[]; value: string[]; onChange: (v: string[]) => void; ai?: boolean; onAi?: (v: boolean) => void; testId: string; max?: number; allowAi?: boolean }) {
+const MODE_LABEL: Record<FieldMode, string> = { AUTO: "AI đề xuất", USER_SELECTED: "Bạn chọn", CUSTOM: "Giá trị riêng", NONE: "Không sử dụng" };
+
+/**
+ * Multi-select chips grouped by category group, at most VISIBLE shown first ("Xem thêm"), search, custom value,
+ * "Để AI đề xuất" (AUTO) and optionally "Không sử dụng" (NONE). Choosing a value switches the field to USER_SELECTED
+ * (a custom value → CUSTOM). AUTO keeps the previous chips visible but they are NOT sent as requirements.
+ */
+function ChipPicker({
+  options,
+  value,
+  onChange,
+  mode,
+  onMode,
+  testId,
+  max = 8,
+  noneLabel,
+  aiLabel = "Để AI đề xuất",
+}: {
+  options: CatalogOption[];
+  value: string[];
+  onChange: (v: string[], mode: FieldMode) => void;
+  mode: FieldMode;
+  onMode: (m: FieldMode) => void;
+  testId: string;
+  max?: number;
+  noneLabel?: string;
+  aiLabel?: string;
+}) {
   const [more, setMore] = useState(false);
+  const [query, setQuery] = useState("");
   const [custom, setCustom] = useState("");
-  const shown = more ? options : options.slice(0, 12);
-  const toggle = (n: string) => onChange(value.includes(n) ? value.filter((x) => x !== n) : value.length >= max ? value : [...value, n]);
-  const extra = value.filter((v) => !options.includes(v));
+  const names = options.map((o) => o.nameVi);
+  const q = query.trim().toLowerCase();
+  const filtered = q ? options.filter((o) => o.nameVi.toLowerCase().includes(q) || o.aliases.some((a) => a.toLowerCase().includes(q))) : options;
+  const shown = more || q ? filtered : filtered.slice(0, VISIBLE);
+  const extra = value.filter((v) => !names.includes(v));
+  // AUTO keeps choices available: picking a value switches the field back to USER_SELECTED / CUSTOM.
+  const disabled = mode === "NONE";
+  const toggle = (n: string) => {
+    const next = value.includes(n) ? value.filter((x) => x !== n) : value.length >= max ? value : [...value, n];
+    onChange(next, next.some((x) => !names.includes(x)) ? "CUSTOM" : "USER_SELECTED");
+  };
+  const groups = Array.from(new Set(shown.map((o) => o.attributes.group ?? "")));
   return (
-    <div className="flex flex-col gap-2" data-testid={testId}>
-      <div className="flex flex-wrap gap-1.5">
-        {[...shown, ...extra].map((n) => (
-          <Chip key={n} on={value.includes(n)} onClick={() => toggle(n)} testId={`${testId}-chip`}>
-            {n}
-          </Chip>
+    <div className="flex flex-col gap-2" data-testid={testId} data-mode={mode}>
+      <div className="flex flex-wrap items-center gap-3 text-xs">
+        <label className="flex items-center gap-1">
+          <input type="checkbox" checked={mode === "AUTO"} onChange={(e) => onMode(e.target.checked ? "AUTO" : value.length ? "USER_SELECTED" : "USER_SELECTED")} data-testid={`${testId}-ai`} /> {aiLabel}
+        </label>
+        {noneLabel ? (
+          <label className="flex items-center gap-1">
+            <input type="checkbox" checked={mode === "NONE"} onChange={(e) => onMode(e.target.checked ? "NONE" : "USER_SELECTED")} data-testid={`${testId}-none`} /> {noneLabel}
+          </label>
+        ) : null}
+        <Badge variant="outline" data-testid={`${testId}-mode`}>
+          {MODE_LABEL[mode]}
+        </Badge>
+        {options.length > VISIBLE ? <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm…" className="h-7 w-40" aria-label={`Tìm (${testId})`} /> : null}
+      </div>
+      <div className={cn("flex flex-col gap-1.5", (disabled || mode === "AUTO") && "opacity-60")}>
+        {groups.map((g) => (
+          <div key={g || "-"} className="flex flex-wrap items-center gap-1.5">
+            {g ? <span className="w-full text-[11px] text-muted-foreground">{OPTION_GROUP_LABEL[g] ?? g}</span> : null}
+            {shown
+              .filter((o) => (o.attributes.group ?? "") === g)
+              .map((o) => (
+                <Chip key={o.id} on={value.includes(o.nameVi)} onClick={() => toggle(o.nameVi)} testId={`${testId}-chip`} disabled={disabled}>
+                  {o.nameVi}
+                </Chip>
+              ))}
+          </div>
         ))}
-        {options.length > 12 ? (
-          <button type="button" className="text-xs text-primary hover:underline" onClick={() => setMore((m) => !m)}>
-            {more ? "Thu gọn" : `Xem thêm (${options.length - 12})`}
+        {extra.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {extra.map((n) => (
+              <Chip key={n} on onClick={() => toggle(n)} testId={`${testId}-chip`} disabled={disabled}>
+                {n}
+              </Chip>
+            ))}
+          </div>
+        ) : null}
+        {!q && filtered.length > VISIBLE ? (
+          <button type="button" className="self-start text-xs text-primary hover:underline" onClick={() => setMore((m) => !m)} data-testid={`${testId}-more`}>
+            {more ? "Thu gọn" : `Xem thêm (${filtered.length - VISIBLE})`}
           </button>
         ) : null}
       </div>
@@ -120,28 +199,21 @@ function ChipPicker({ options, value, onChange, ai, onAi, testId, max = 8, allow
               setCustom("");
             }
           }}
-          placeholder="Thêm giá trị riêng…"
+          placeholder="Nhập giá trị riêng…"
           className="h-8 w-56"
-          aria-label={`Thêm giá trị riêng (${testId})`}
+          aria-label={`Nhập giá trị riêng (${testId})`}
           data-testid={`${testId}-custom`}
+          disabled={disabled}
         />
-        <Button type="button" size="sm" variant="ghost" onClick={() => { if (custom.trim()) toggle(custom.trim().normalize("NFC")); setCustom(""); }}>
-          Thêm
-        </Button>
-        {allowAi && onAi ? (
-          <label className="flex items-center gap-1">
-            <input type="checkbox" checked={Boolean(ai)} onChange={(e) => onAi(e.target.checked)} data-testid={`${testId}-ai`} /> Để AI đề xuất
-          </label>
-        ) : null}
       </div>
     </div>
   );
 }
 
 /**
- * Bước 1 — Yêu cầu thiết kế (V1.2). Chọn nhanh (default, zero AI), AI đề xuất (one optional, confirmed request) and
- * Nhập thủ công (the existing form, passed as `manualForm`). Every selection maps into the existing project fields;
- * the structured selections are stored as a snapshot. Nothing is generated until step 3.
+ * Bước 1 — Yêu cầu thiết kế (V1.2.1). 12 sections. Chọn nhanh (default, zero AI), AI đề xuất (one optional,
+ * confirmed request) and Nhập thủ công (the existing form). Every creative field is AUTO / USER_SELECTED / CUSTOM
+ * (/ NONE). AUTO fields are proposed inside the existing concept request; nothing calls AI while choosing.
  */
 export function SmartBriefForm({
   action,
@@ -159,25 +231,39 @@ export function SmartBriefForm({
   manualForm: ReactNode;
 }) {
   const [mode, setMode] = useState<"GUIDED" | "AI_AUTO" | "MANUAL">("GUIDED");
-  const [sel, setSel] = useState(empty);
+  const [sel, setSel] = useState<Sel>(empty);
   const [quick, setQuick] = useState(false);
   const [reviewed, setReviewed] = useState(false);
+  const [moreStyles, setMoreStyles] = useState(false);
   const [memory, setMemory] = useState<{ loading: boolean; positives: MemorySuggestion[]; negatives: MemorySuggestion[]; error?: string }>({ loading: false, positives: [], negatives: [] });
   const { state, pending, onSubmit } = useActionForm(action);
-  const set = <K extends keyof typeof sel>(k: K, v: (typeof sel)[K]) => {
+  const set = <K extends keyof Sel>(k: K, v: Sel[K]) => {
     setSel((s) => ({ ...s, [k]: v }));
     setReviewed(false);
   };
+  const modeOfField = (f: CreativeField): FieldMode => sel.fieldModes[f] ?? "USER_SELECTED";
+  const setFieldMode = (f: CreativeField, m: FieldMode) => {
+    setSel((s) => ({ ...s, fieldModes: { ...s.fieldModes, [f]: m } }));
+    setReviewed(false);
+  };
 
-  const ctx = { productLine: sel.productLine || null, themeKey: sel.theme.key, styleKey: sel.style.primary ? optionKey(sel.style.primary) : null };
-  const names = (cat: OptionCategory) => relatedOptions(catalog, cat, ctx).map((o) => o.nameVi);
-  const themes = relatedOptions(catalog, "DESIGN_THEME", { productLine: sel.productLine || null });
-  const styles = relatedOptions(catalog, "DESIGN_STYLE", ctx);
-  const palettes = relatedOptions(catalog, "COLOR_PALETTE", ctx);
-  const sizes = relatedOptions(catalog, "PRODUCT_SIZE", {});
-  const messages = relatedOptions(catalog, "ARTWORK_MESSAGE", ctx);
+  const lineName = productLines.find((l) => l.code === sel.productLine)?.nameVi;
   const themeOption = catalog.find((o) => o.category === "DESIGN_THEME" && o.key === sel.theme.key);
+  const ctx = { productLine: sel.productLine || null, themeKey: sel.theme.key, styleKey: sel.style.primary ? optionKey(sel.style.primary) : null };
+  const rel = (cat: OptionCategory) => relatedOptions(catalog, cat, ctx);
+  const themes = relatedOptions(catalog, "DESIGN_THEME", { productLine: sel.productLine || null });
+  const styles = rel("DESIGN_STYLE");
+  const selectedStyleKeys = [sel.style.primary, ...sel.style.secondary].filter(Boolean).map(optionKey);
+  // Palettes: theme + primary + secondary styles; each selected style also offers its own representative palette.
+  const palettes = [
+    ...rel("COLOR_PALETTE").sort((a, b) => Number(b.relatedStyles.some((k) => selectedStyleKeys.includes(k))) - Number(a.relatedStyles.some((k) => selectedStyleKeys.includes(k)))),
+  ];
+  const stylePalettes = catalog.filter((o) => o.category === "DESIGN_STYLE" && selectedStyleKeys.includes(o.key) && (o.attributes.hex?.length ?? 0) >= 3);
+  const sizes = relatedOptions(catalog, "PRODUCT_SIZE", {});
+  const messages = rel("ARTWORK_MESSAGE");
   const fixedCount = PRODUCT_TYPE_COUNT[sel.productType as ProductTypeCode];
+  const suggestedName = suggestProjectName({ theme: sel.theme, productLine: sel.productLine, artworks: sel.artworks }, lineName);
+  const projectName = sel.projectName || suggestedName;
 
   /** Changing line / theme: compatible choices are kept; incompatible ones are listed and removed only after a warning. */
   const changeContext = (next: { productLine?: string; themeKey?: string | null; themeName?: string }) => {
@@ -195,6 +281,8 @@ export function SmartBriefForm({
     );
     if (bad.length && !window.confirm(`Các lựa chọn sau không còn phù hợp và sẽ bị bỏ:\n${bad.map((b) => `• ${b.name}`).join("\n")}\nTiếp tục?`)) return;
     const drop = new Set(bad.map((b) => b.name));
+    const newTheme = catalog.find((o) => o.category === "DESIGN_THEME" && o.key === themeKey);
+    const lang = defaultLanguageFor(newTheme, productLine);
     setSel((s) => ({
       ...s,
       productLine,
@@ -203,27 +291,29 @@ export function SmartBriefForm({
       characters: { ...s.characters, names: s.characters.names.filter((n) => !drop.has(n)) },
       motifs: { ...s.motifs, names: s.motifs.names.filter((n) => !drop.has(n)) },
       style: { ...s.style, primary: drop.has(s.style.primary) ? "" : s.style.primary, secondary: s.style.secondary.filter((n) => !drop.has(n)) },
+      // Default language per theme only for artworks whose text the user has not touched (confirmed text is kept).
+      artworks: lang ? s.artworks.map((a) => (a.touched || a.text || a.textLanguage === "NO_TEXT" ? a : { ...a, textLanguage: lang })) : s.artworks,
     }));
     setReviewed(false);
   };
 
-  // Approved HOMIES memory for the current line / theme / style (database retrieval, no AI). Latest request wins.
+  // Approved HOMIES memory (database + app logic, no AI). Latest request wins.
   const memSeq = useRef(0);
   useEffect(() => {
     if (!sel.productLine || !sel.theme.name) return;
     const id = ++memSeq.current;
     const t = window.setTimeout(async () => {
       setMemory((m) => ({ ...m, loading: true, error: undefined }));
-      const r = await memorySuggestionsAction({ productLine: sel.productLine, theme: sel.theme.name, style: sel.style.primary || null, tags: [...sel.motifs.names, ...sel.characters.names] });
+      const r = await memorySuggestionsAction({ productLine: sel.productLine, theme: sel.theme.name, themeKey: sel.theme.key, style: sel.style.primary || null, secondaryStyles: sel.style.secondary, tags: [...sel.motifs.names, ...sel.characters.names], crossTheme: sel.crossTheme });
       if (id !== memSeq.current) return;
       setMemory(r.ok ? { loading: false, ...r.data } : { loading: false, positives: [], negatives: [], error: r.message });
     }, 350);
     return () => window.clearTimeout(t);
-  }, [sel.productLine, sel.theme.name, sel.style.primary, sel.motifs.names, sel.characters.names]);
+  }, [sel.productLine, sel.theme.name, sel.theme.key, sel.style.primary, sel.style.secondary, sel.motifs.names, sel.characters.names, sel.crossTheme]);
 
   const setArtCount = (type: ProductTypeCode, count?: number) => {
     const n = PRODUCT_TYPE_COUNT[type] ?? Math.max(2, Math.min(12, count ?? sel.artworks.length));
-    setSel((s) => ({ ...s, productType: type, artworks: Array.from({ length: n }, (_, i) => s.artworks[i] ?? { ...s.artworks[0]!, text: "" }) }));
+    setSel((s) => ({ ...s, productType: type, artworks: Array.from({ length: n }, (_, i) => s.artworks[i] ?? { ...s.artworks[0]!, text: "", touched: false, textMode: "USER_SELECTED" }) }));
     setReviewed(false);
   };
   const setArt = (i: number, patch: Partial<Art>) =>
@@ -236,9 +326,18 @@ export function SmartBriefForm({
       }),
     }));
 
+  /** "Để AI đề xuất tất cả yếu tố sáng tạo": never product specifications nor text the user already confirmed. */
+  const allToAi = () => {
+    setSel((s) => ({
+      ...s,
+      fieldModes: { ...s.fieldModes, ...Object.fromEntries(ALL_AI.map((f) => [f, "AUTO" as FieldMode])) },
+      artworks: s.artworks.map((a) => (a.textLanguage === "NO_TEXT" || (a.text.trim() && a.touched) ? a : { ...a, textMode: "AUTO" })),
+    }));
+    setReviewed(false);
+  };
   const applyQuick = (on: boolean) => {
     setQuick(on);
-    if (on) setSel((s) => ({ ...s, customers: { ...s.customers, ai: true }, style: { ...s.style, ai: true }, palette: { ...s.palette, ai: true }, characters: { ...s.characters, ai: true }, motifs: { ...s.motifs, ai: true } }));
+    if (on) setSel((s) => ({ ...s, fieldModes: { ...s.fieldModes, customers: "AUTO", style: "AUTO", palette: "AUTO", characters: "AUTO", motifs: "AUTO" } }));
   };
 
   const applyAutoBrief = (id: string, r: AutoBrief) => {
@@ -258,12 +357,26 @@ export function SmartBriefForm({
       motifs: { names: r.motifs, ai: false },
       emotional: r.emotionalDirection,
       positioning: r.positioning,
-      artworks: s.artworks.map((a, i) => (a.text || !r.messages[i] ? a : { ...a, text: r.messages[i]!.text, textLanguage: r.messages[i]!.language })),
+      fieldModes: { ...s.fieldModes, customers: "USER_SELECTED", style: "USER_SELECTED", palette: "USER_SELECTED", characters: "USER_SELECTED", motifs: "USER_SELECTED", emotional: "USER_SELECTED", positioning: "USER_SELECTED" },
+      artworks: s.artworks.map((a, i) => (a.touched || a.text || !r.messages[i] ? a : { ...a, text: r.messages[i]!.text, textLanguage: r.messages[i]!.language, textMode: "USER_SELECTED" })),
     }));
     setReviewed(false);
   };
 
-  const requiredMissing = [!sel.productLine && "dòng sản phẩm", !sel.theme.name.trim() && !sel.objective.trim() && "chủ đề hoặc mục tiêu", !sel.projectName.trim() && "tên dự án"].filter(Boolean) as string[];
+  const textMissing = sel.artworks.some((a) => a.textLanguage !== "NO_TEXT" && a.textMode !== "AUTO" && !a.text.trim());
+  const requiredMissing = [!sel.productLine && "dòng sản phẩm", !sel.theme.name.trim() && !sel.objective.trim() && !sel.objectives.names.length && "chủ đề hoặc mục tiêu", !projectName.trim() && "tên dự án", textMissing && "nội dung chữ (hoặc chọn Không sử dụng chữ / Để AI đề xuất)"].filter(Boolean) as string[];
+  const valid = requiredMissing.length === 0;
+  const payload = {
+    ...sel,
+    projectName,
+    mode: mode === "AI_AUTO" || sel.autoBriefId ? "AI_AUTO" : "GUIDED",
+    customers: { ...sel.customers, ai: modeOfField("customers") === "AUTO" },
+    style: { ...sel.style, ai: modeOfField("style") === "AUTO" },
+    palette: { ...sel.palette, ai: modeOfField("palette") === "AUTO" },
+    characters: { ...sel.characters, ai: modeOfField("characters") === "AUTO" },
+    motifs: { ...sel.motifs, ai: modeOfField("motifs") === "AUTO" },
+    artworks: sel.artworks.map(({ touched: _t, ...a }) => ({ ...a, text: a.textLanguage === "NO_TEXT" || a.textMode === "AUTO" ? "" : a.text })),
+  };
 
   return (
     <div className="flex flex-col gap-5" data-testid="smart-brief">
@@ -280,24 +393,31 @@ export function SmartBriefForm({
       ) : (
         <form
           onSubmit={(e) => {
-            if (requiredMissing.length || !reviewed) {
+            if (!valid || !reviewed) {
               e.preventDefault();
               return;
             }
             onSubmit(e);
           }}
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-4 pb-40"
           noValidate
         >
-          <input type="hidden" name="selections" value={JSON.stringify({ ...sel, mode: mode === "AI_AUTO" || sel.autoBriefId ? "AI_AUTO" : "GUIDED", artworks: sel.artworks.map((a) => ({ ...a, text: a.textLanguage === "NO_TEXT" ? "" : a.text })) })} />
+          <input type="hidden" name="selections" value={JSON.stringify(payload)} />
 
           {mode === "AI_AUTO" ? <AutoBriefPanel productLines={productLines} productLine={sel.productLine} providers={providers} onLine={(l) => changeContext({ productLine: l })} onResult={applyAutoBrief} /> : null}
 
           {mode === "GUIDED" ? (
-            <label className="flex items-center gap-2 rounded-[var(--radius-control)] bg-muted p-3 text-sm" data-testid="quick-start">
-              <input type="checkbox" checked={quick} onChange={(e) => applyQuick(e.target.checked)} /> <span className="font-medium">Bắt đầu nhanh:</span> chỉ chọn dòng sản phẩm, chủ đề / mục tiêu, loại sản phẩm và quy cách; phần còn lại để AI đề
-              xuất ngay trong bước tạo ý tưởng (không thêm yêu cầu AI nào).
-            </label>
+            <div className="flex flex-col gap-2 rounded-[var(--radius-control)] bg-muted p-3 text-sm">
+              <label className="flex items-center gap-2" data-testid="quick-start">
+                <input type="checkbox" checked={quick} onChange={(e) => applyQuick(e.target.checked)} /> <span className="font-medium">Bắt đầu nhanh:</span> chỉ chọn dòng sản phẩm, chủ đề / mục tiêu, loại sản phẩm và quy cách.
+              </label>
+              <div>
+                <Button type="button" size="sm" variant="secondary" onClick={allToAi} data-testid="all-ai">
+                  <Sparkles className="size-4" aria-hidden /> Để AI đề xuất tất cả yếu tố sáng tạo
+                </Button>
+                <span className="ml-2 text-xs text-muted-foreground">Đề xuất trong lượt tạo ý tưởng hiện có, không thêm yêu cầu AI. Quy cách và chữ đã xác nhận giữ nguyên.</span>
+              </div>
+            </div>
           ) : null}
 
           <Section n={1} title="Dòng sản phẩm" testId="brief-line">
@@ -331,7 +451,7 @@ export function SmartBriefForm({
             {sel.collection ? <span className="text-xs text-muted-foreground">{sel.collection.existing ? "Bộ sưu tập đã có (dùng lại, không tạo trùng)." : "Bộ sưu tập mới."}</span> : null}
           </Section>
 
-          <Section n={3} title="Chủ đề thiết kế và mục tiêu" testId="brief-theme" hint="Chủ đề khởi tạo, không phải xu hướng đã xác minh">
+          <Section n={3} title="Chủ đề thiết kế và mục tiêu kinh doanh" testId="brief-theme" hint="Gợi ý khởi tạo, không phải xu hướng đã xác minh">
             {!sel.productLine ? <p className="text-xs text-muted-foreground">Chọn dòng sản phẩm trước.</p> : null}
             <div className="flex flex-wrap gap-1.5">
               {themes.map((t) => (
@@ -352,22 +472,57 @@ export function SmartBriefForm({
                 </label>
               ) : null}
             </div>
-            <Textarea value={sel.objective} onChange={(e) => set("objective", e.target.value)} rows={2} placeholder="Mục tiêu kinh doanh ngắn gọn (VD: Phát triển thảm Giáng sinh 2027 cho gia đình trẻ)" aria-label="Mục tiêu kinh doanh" />
+            <span className="text-xs font-medium">Mục tiêu kinh doanh (chọn nhiều)</span>
+            <ChipPicker
+              testId="objectives"
+              options={relatedOptions(catalog, "DESIGN_OBJECTIVE", {})}
+              value={sel.objectives.names}
+              onChange={(v, m) => {
+                setSel((s) => ({ ...s, objectives: { names: v }, fieldModes: { ...s.fieldModes, objective: m } }));
+                setReviewed(false);
+              }}
+              mode={modeOfField("objective")}
+              onMode={(m) => setFieldMode("objective", m)}
+              max={9}
+            />
+            <Input value={sel.objective} onChange={(e) => set("objective", e.target.value)} placeholder="Mô tả thêm (không bắt buộc)" aria-label="Mục tiêu kinh doanh" className="w-full" />
           </Section>
 
           <details open={!quick} className="flex flex-col gap-4">
             <summary className="cursor-pointer text-sm font-medium">{quick ? "Tuỳ chỉnh phần AI sẽ đề xuất (không bắt buộc)" : "Lựa chọn sáng tạo"}</summary>
             <div className="mt-3 flex flex-col gap-4">
-              <Section n={4} title="Khách hàng mục tiêu" hint="Gợi ý theo dòng sản phẩm và chủ đề (giả thuyết, chưa có dữ liệu thị trường)">
-                <ChipPicker testId="customers" options={names("TARGET_CUSTOMER")} value={sel.customers.names} onChange={(v) => set("customers", { ...sel.customers, names: v })} ai={sel.customers.ai} onAi={(v) => set("customers", { ...sel.customers, ai: v })} />
+              <Section n={4} title="Khách hàng mục tiêu" hint="Nhóm gợi ý theo dòng sản phẩm và chủ đề (không phải phân khúc đã kiểm chứng)">
+                <ChipPicker
+                  testId="customers"
+                  options={rel("TARGET_CUSTOMER")}
+                  value={sel.customers.names}
+                  onChange={(v, m) => {
+                    setSel((s) => ({ ...s, customers: { ...s.customers, names: v }, fieldModes: { ...s.fieldModes, customers: m } }));
+                    setReviewed(false);
+                  }}
+                  mode={modeOfField("customers")}
+                  onMode={(m) => setFieldMode("customers", m)}
+                />
               </Section>
 
               <Section n={5} title="Phong cách" hint="Một phong cách chính, tối đa 3 phong cách phụ">
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="style-cards">
-                  {styles.slice(0, 9).map((o) => {
-                    const ref = memory.positives.find((m) => m.style && optionKey(m.style) === o.key && m.thumbUrl);
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <label className="flex items-center gap-1">
+                    <input type="checkbox" checked={modeOfField("style") === "AUTO"} onChange={(e) => setFieldMode("style", e.target.checked ? "AUTO" : "USER_SELECTED")} data-testid="style-ai" /> Để AI đề xuất
+                  </label>
+                  <Badge variant="outline" data-testid="style-mode">
+                    {MODE_LABEL[modeOfField("style")]}
+                  </Badge>
+                </div>
+                <div className={cn("grid gap-2 sm:grid-cols-2 lg:grid-cols-4", modeOfField("style") === "AUTO" && "opacity-50")} data-testid="style-cards">
+                  {(moreStyles ? styles : styles.slice(0, VISIBLE)).map((o) => {
+                    const ref = memory.positives.find((m) => m.thumbUrl && [m.style].some((s) => s && optionKey(s) === o.key));
                     const primary = sel.style.primary === o.nameVi;
                     const secondary = sel.style.secondary.includes(o.nameVi);
+                    const choose = (patch: Partial<Sel["style"]>) => {
+                      setSel((s) => ({ ...s, style: { ...s.style, ...patch }, fieldModes: { ...s.fieldModes, style: "USER_SELECTED" } }));
+                      setReviewed(false);
+                    };
                     return (
                       <div key={o.id} className={cn("flex flex-col gap-1.5 rounded-[var(--radius-control)] border p-2 text-xs", primary ? "border-primary ring-2 ring-primary/40" : secondary ? "border-primary/60" : "border-border")} data-testid="style-card">
                         <div className="flex items-center justify-between gap-2">
@@ -375,16 +530,19 @@ export function SmartBriefForm({
                           {o.attributes.hex ? <Swatches hex={o.attributes.hex} /> : null}
                         </div>
                         {ref ? (
-                          // eslint-disable-next-line @next/next/no-img-element -- signed URL of an approved reference
-                          <img src={ref.thumbUrl!} alt={ref.title} className="h-20 w-full rounded bg-muted object-contain" />
+                          <figure>
+                            {/* eslint-disable-next-line @next/next/no-img-element -- signed URL of a confirmed reference */}
+                            <img src={ref.thumbUrl!} alt={ref.title} className="h-20 w-full rounded bg-muted object-contain" data-testid="style-ref-image" />
+                            <figcaption className="text-[10px] text-muted-foreground">{ref.imageLabel}</figcaption>
+                          </figure>
                         ) : null}
                         <span className="text-muted-foreground">{o.description}</span>
                         <div className="flex gap-1">
-                          <Button type="button" size="sm" variant={primary ? "default" : "outline"} onClick={() => set("style", { ...sel.style, primary: primary ? "" : o.nameVi, secondary: sel.style.secondary.filter((x) => x !== o.nameVi) })} data-testid={`style-primary-${o.key}`}>
+                          <Button type="button" size="sm" variant={primary ? "default" : "outline"} onClick={() => choose({ primary: primary ? "" : o.nameVi, secondary: sel.style.secondary.filter((x) => x !== o.nameVi) })} data-testid={`style-primary-${o.key}`}>
                             {primary ? "Phong cách chính" : "Chọn làm chính"}
                           </Button>
                           {!primary ? (
-                            <Button type="button" size="sm" variant={secondary ? "secondary" : "ghost"} onClick={() => set("style", { ...sel.style, secondary: secondary ? sel.style.secondary.filter((x) => x !== o.nameVi) : sel.style.secondary.length >= 3 ? sel.style.secondary : [...sel.style.secondary, o.nameVi] })}>
+                            <Button type="button" size="sm" variant={secondary ? "secondary" : "ghost"} onClick={() => choose({ secondary: secondary ? sel.style.secondary.filter((x) => x !== o.nameVi) : sel.style.secondary.length >= 3 ? sel.style.secondary : [...sel.style.secondary, o.nameVi] })} data-testid={`style-secondary-${o.key}`}>
                               {secondary ? "Bỏ phụ" : "+ Phụ"}
                             </Button>
                           ) : null}
@@ -393,91 +551,131 @@ export function SmartBriefForm({
                     );
                   })}
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <Input value={styles.some((o) => o.nameVi === sel.style.primary) ? "" : sel.style.primary} onChange={(e) => set("style", { ...sel.style, primary: e.target.value })} placeholder="Phong cách riêng…" className="h-8 w-56" aria-label="Phong cách riêng" />
-                  <label className="flex items-center gap-1">
-                    <input type="checkbox" checked={sel.style.ai} onChange={(e) => set("style", { ...sel.style, ai: e.target.checked })} data-testid="style-ai" /> Để AI đề xuất
-                  </label>
-                </div>
+                {styles.length > VISIBLE ? (
+                  <button type="button" className="self-start text-xs text-primary hover:underline" onClick={() => setMoreStyles((m) => !m)} data-testid="styles-more">
+                    {moreStyles ? "Thu gọn" : `Xem thêm (${styles.length - VISIBLE})`}
+                  </button>
+                ) : null}
+                <Input
+                  value={styles.some((o) => o.nameVi === sel.style.primary) ? "" : sel.style.primary}
+                  onChange={(e) => {
+                    setSel((s) => ({ ...s, style: { ...s.style, primary: e.target.value }, fieldModes: { ...s.fieldModes, style: "CUSTOM" } }));
+                    setReviewed(false);
+                  }}
+                  placeholder="Phong cách riêng…"
+                  className="h-8 w-56"
+                  aria-label="Phong cách riêng"
+                />
               </Section>
 
-              <Section n={6} title="Bảng màu" hint="Màu từ tham chiếu chỉ lấy bảng màu sản phẩm đã xác nhận">
-                <div className="flex flex-wrap gap-2" data-testid="palette-cards">
-                  {palettes.slice(0, 8).map((o) => (
+              <Section n={6} title="Bảng màu" hint="Theo chủ đề và phong cách; màu từ tham chiếu chỉ lấy bảng màu sản phẩm đã xác nhận">
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <label className="flex items-center gap-1">
+                    <input type="checkbox" checked={modeOfField("palette") === "AUTO"} onChange={(e) => setFieldMode("palette", e.target.checked ? "AUTO" : "USER_SELECTED")} data-testid="palette-ai" /> Để AI đề xuất
+                  </label>
+                  <Badge variant="outline">{MODE_LABEL[modeOfField("palette")]}</Badge>
+                </div>
+                <div className={cn("flex flex-wrap gap-2", modeOfField("palette") === "AUTO" && "opacity-50")} data-testid="palette-cards">
+                  {[...stylePalettes.map((o) => ({ id: `s-${o.id}`, key: `style-${o.key}`, name: `Màu phong cách ${o.nameVi}`, hex: o.attributes.hex ?? [], ref: null as string | null })), ...palettes.slice(0, VISIBLE).map((o) => ({ id: o.id, key: o.key, name: o.nameVi, hex: o.attributes.hex ?? [], ref: null as string | null })), ...memory.positives.filter((m) => m.palette.length >= 3).slice(0, 3).map((m) => ({ id: `m-${m.id}`, key: `ref-${m.id}`, name: `Từ “${m.title}”`, hex: m.palette, ref: m.id as string | null }))].map((p) => (
                     <button
-                      key={o.id}
+                      key={p.id}
                       type="button"
-                      onClick={() => set("palette", { name: o.nameVi, hex: o.attributes.hex ?? [], ai: false, fromReferenceId: null })}
-                      className={cn("flex flex-col gap-1 rounded-[var(--radius-control)] border p-2 text-left text-xs", sel.palette.name === o.nameVi ? "border-primary ring-2 ring-primary/40" : "border-border")}
-                      data-testid={`palette-${o.key}`}
+                      onClick={() => {
+                        setSel((s) => ({ ...s, palette: { name: p.name, hex: p.hex, ai: false, fromReferenceId: p.ref }, fieldModes: { ...s.fieldModes, palette: "USER_SELECTED" } }));
+                        setReviewed(false);
+                      }}
+                      className={cn("flex flex-col gap-1 rounded-[var(--radius-control)] border p-2 text-left text-xs", sel.palette.name === p.name ? "border-primary ring-2 ring-primary/40" : p.ref ? "border-dashed border-border" : "border-border")}
+                      data-testid={`palette-${p.key}`}
                     >
-                      <span className="font-medium">{o.nameVi}</span>
-                      <Swatches hex={o.attributes.hex ?? []} />
+                      <span className="font-medium">{p.name}</span>
+                      <Swatches hex={p.hex} />
                     </button>
                   ))}
-                  {memory.positives
-                    .filter((m) => m.palette.length >= 3)
-                    .slice(0, 3)
-                    .map((m) => (
-                      <button key={m.id} type="button" onClick={() => set("palette", { name: `Từ tham chiếu: ${m.title}`, hex: m.palette, ai: false, fromReferenceId: m.id })} className={cn("flex flex-col gap-1 rounded-[var(--radius-control)] border p-2 text-left text-xs", sel.palette.fromReferenceId === m.id ? "border-primary ring-2 ring-primary/40" : "border-dashed border-border")}>
-                        <span className="font-medium">Từ “{m.title}”</span>
-                        <Swatches hex={m.palette} />
-                      </button>
-                    ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="palette-edit">
                   {sel.palette.hex.map((h, i) => (
                     <span key={i} className="flex items-center gap-1">
-                      <input type="color" value={h} onChange={(e) => set("palette", { ...sel.palette, hex: sel.palette.hex.map((x, j) => (j === i ? e.target.value.toUpperCase() : x)) })} aria-label={`Màu ${i + 1}`} />
-                      <button type="button" className="text-muted-foreground hover:text-destructive" onClick={() => set("palette", { ...sel.palette, hex: sel.palette.hex.filter((_, j) => j !== i) })} aria-label={`Xoá màu ${i + 1}`}>
+                      <input type="color" value={h} onChange={(e) => setSel((s) => ({ ...s, palette: { ...s.palette, hex: s.palette.hex.map((x, j) => (j === i ? e.target.value.toUpperCase() : x)) }, fieldModes: { ...s.fieldModes, palette: "CUSTOM" } }))} aria-label={`Màu ${i + 1}`} />
+                      <Input value={h} onChange={(e) => { const v = e.target.value.toUpperCase(); if (/^#[0-9A-F]{0,6}$/.test(v)) setSel((s) => ({ ...s, palette: { ...s.palette, hex: s.palette.hex.map((x, j) => (j === i ? v : x)) }, fieldModes: { ...s.fieldModes, palette: "CUSTOM" } })); }} className="h-7 w-24 font-mono" aria-label={`Mã HEX ${i + 1}`} />
+                      <button type="button" className="text-muted-foreground hover:text-destructive" onClick={() => setSel((s) => ({ ...s, palette: { ...s.palette, hex: s.palette.hex.filter((_, j) => j !== i) } }))} aria-label={`Xoá màu ${i + 1}`}>
                         ×
                       </button>
                     </span>
                   ))}
                   {sel.palette.hex.length < 8 ? (
-                    <Button type="button" size="sm" variant="ghost" onClick={() => set("palette", { ...sel.palette, name: sel.palette.name || "Bảng màu riêng", hex: [...sel.palette.hex, "#FFFFFF"] })}>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setSel((s) => ({ ...s, palette: { ...s.palette, name: s.palette.name || "Bảng màu riêng", hex: [...s.palette.hex, "#FFFFFF"] }, fieldModes: { ...s.fieldModes, palette: "CUSTOM" } }))}>
                       + Thêm màu
                     </Button>
                   ) : null}
-                  <label className="flex items-center gap-1">
-                    <input type="checkbox" checked={sel.palette.ai} onChange={(e) => set("palette", { ...sel.palette, ai: e.target.checked })} data-testid="palette-ai" /> Để AI đề xuất
-                  </label>
                 </div>
               </Section>
 
-              <Section n={7} title="Nhân vật và họa tiết">
-                <span className="text-xs font-medium">Nhân vật</span>
-                <ChipPicker testId="characters" options={names("CHARACTER")} value={sel.characters.names} onChange={(v) => set("characters", { ...sel.characters, names: v })} ai={sel.characters.ai} onAi={(v) => set("characters", { ...sel.characters, ai: v })} />
-                <span className="text-xs font-medium">Họa tiết</span>
-                <ChipPicker testId="motifs" options={names("DECORATIVE_MOTIF")} value={sel.motifs.names} onChange={(v) => set("motifs", { ...sel.motifs, names: v })} ai={sel.motifs.ai} onAi={(v) => set("motifs", { ...sel.motifs, ai: v })} max={10} />
+              <Section n={7} title="Nhân vật và họa tiết" hint="Hai phần độc lập; không bắt buộc có nhân vật">
+                <span className="text-xs font-medium">A. Nhân vật</span>
+                <ChipPicker
+                  testId="characters"
+                  options={rel("CHARACTER")}
+                  value={sel.characters.names}
+                  onChange={(v, m) => {
+                    setSel((s) => ({ ...s, characters: { ...s.characters, names: v }, fieldModes: { ...s.fieldModes, characters: m } }));
+                    setReviewed(false);
+                  }}
+                  mode={modeOfField("characters")}
+                  onMode={(m) => setFieldMode("characters", m)}
+                  noneLabel="Không sử dụng nhân vật"
+                  aiLabel="Để AI đề xuất nhân vật"
+                />
+                <span className="text-xs font-medium">B. Họa tiết</span>
+                <ChipPicker
+                  testId="motifs"
+                  options={rel("DECORATIVE_MOTIF")}
+                  value={sel.motifs.names}
+                  onChange={(v, m) => {
+                    setSel((s) => ({ ...s, motifs: { ...s.motifs, names: v }, fieldModes: { ...s.fieldModes, motifs: m } }));
+                    setReviewed(false);
+                  }}
+                  mode={modeOfField("motifs")}
+                  onMode={(m) => setFieldMode("motifs", m)}
+                  max={10}
+                  aiLabel="Để AI đề xuất họa tiết"
+                />
               </Section>
             </div>
           </details>
 
-          <Section n={8} title="Nội dung chữ chính xác trên artwork" testId="brief-text" hint="Giữ nguyên tuyệt đối (Unicode NFC); không tự sửa, dịch hay viết lại">
+          <Section n={8} title="Ngôn ngữ và nội dung chữ chính xác trên artwork" testId="brief-text" hint="Ngôn ngữ gợi ý theo chủ đề (mặc định, không bắt buộc); chữ đã xác nhận giữ nguyên tuyệt đối">
             {sel.artworks.map((a, i) => (
               <div key={i} className="flex flex-col gap-2 rounded-[var(--radius-control)] border border-border/70 p-2" data-testid={`artwork-text-${i}`}>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-medium">Artwork {i + 1}</span>
-                  <Select value={a.textLanguage} onChange={(e) => setArt(i, { textLanguage: e.target.value as Art["textLanguage"] })} className="h-8 w-40" aria-label={`Ngôn ngữ artwork ${i + 1}`} data-testid={`text-lang-${i}`}>
+                  <Select value={a.textLanguage} onChange={(e) => setArt(i, { textLanguage: e.target.value as Art["textLanguage"], touched: true })} className="h-8 w-44" aria-label={`Ngôn ngữ artwork ${i + 1}`} data-testid={`text-lang-${i}`}>
                     {TEXT_LANGUAGES.map((l) => (
                       <option key={l} value={l}>
                         {LANG_LABEL[l]}
                       </option>
                     ))}
                   </Select>
+                  {a.textLanguage !== "NO_TEXT" ? (
+                    <label className="flex items-center gap-1">
+                      <input type="checkbox" checked={a.textMode === "AUTO"} onChange={(e) => setArt(i, { textMode: e.target.checked ? "AUTO" : "USER_SELECTED" })} data-testid={`text-ai-${i}`} /> Để AI đề xuất nội dung chữ
+                    </label>
+                  ) : null}
                 </div>
                 {a.textLanguage === "NO_TEXT" ? (
                   <p className="text-xs text-muted-foreground">Artwork không có chữ (chỉ chữ ký HOMIES nhỏ). Không chèn câu “Không sử dụng chữ” vào thiết kế.</p>
+                ) : a.textMode === "AUTO" ? (
+                  <p className="text-xs text-muted-foreground" data-testid={`text-auto-${i}`}>
+                    AI đề xuất phương án chữ ở bước tạo ý tưởng; bạn nhập chữ chính xác đã chọn (sửa yêu cầu) trước khi duyệt brief.
+                  </p>
                 ) : (
                   <>
-                    <Input value={a.text} onChange={(e) => setArt(i, { text: e.target.value })} placeholder="Gõ chính xác nội dung chữ…" className="text-base font-medium" aria-label={`Nội dung chữ artwork ${i + 1}`} data-testid={`text-${i}`} />
+                    <Input value={a.text} onChange={(e) => setArt(i, { text: e.target.value, touched: true })} placeholder="Gõ chính xác nội dung chữ…" className="text-base font-medium" aria-label={`Nội dung chữ artwork ${i + 1}`} data-testid={`text-${i}`} />
                     <div className="flex flex-wrap gap-1.5">
                       {messages
                         .filter((m) => a.textLanguage === "BILINGUAL" || !m.attributes.language || m.attributes.language === a.textLanguage)
-                        .slice(0, 8)
+                        .slice(0, VISIBLE)
                         .map((m) => (
-                          <Chip key={m.id} on={a.text === m.nameVi} onClick={() => setArt(i, { text: m.nameVi })} testId={`message-${i}`}>
+                          <Chip key={m.id} on={a.text === m.nameVi} onClick={() => setArt(i, { text: m.nameVi, touched: true })} testId={`message-${i}`}>
                             {m.nameVi}
                           </Chip>
                         ))}
@@ -511,7 +709,7 @@ export function SmartBriefForm({
               <div key={i} className="flex flex-wrap items-end gap-2 text-xs" data-testid={`artwork-size-${i}`}>
                 <span className="w-20 font-medium">Artwork {i + 1}</span>
                 {sizes.map((o) => (
-                  <Chip key={o.id} on={a.widthCm === o.attributes.widthCm && a.heightCm === o.attributes.heightCm && a.shape === (o.attributes.shape === "ROUND" ? "ROUND" : a.shape)} onClick={() => setArt(i, { widthCm: o.attributes.widthCm!, heightCm: o.attributes.heightCm!, shape: (o.attributes.shape as ShapeCode) ?? "RECTANGLE" })} testId={`size-${i}-${o.key}`}>
+                  <Chip key={o.id} on={a.widthCm === o.attributes.widthCm && a.heightCm === o.attributes.heightCm} onClick={() => setArt(i, { widthCm: o.attributes.widthCm!, heightCm: o.attributes.heightCm!, shape: (o.attributes.shape as ShapeCode) ?? "RECTANGLE" })} testId={`size-${i}-${o.key}`}>
                     {o.nameVi}
                   </Chip>
                 ))}
@@ -533,9 +731,9 @@ export function SmartBriefForm({
 
           <Section n={10} title="Cá nhân hóa">
             <div className="flex flex-wrap gap-1.5">
-              {names("PERSONALIZATION").map((n) => (
-                <Chip key={n} on={sel.personalization.type === n} onClick={() => set("personalization", { type: n, value: n === "Không cá nhân hóa" ? "" : sel.personalization.value })} testId="personalization">
-                  {n}
+              {rel("PERSONALIZATION").map((o) => (
+                <Chip key={o.id} on={sel.personalization.type === o.nameVi} onClick={() => set("personalization", { type: o.nameVi, value: o.nameVi === "Không cá nhân hóa" ? "" : sel.personalization.value })} testId="personalization">
+                  {o.nameVi}
                 </Chip>
               ))}
             </div>
@@ -550,19 +748,19 @@ export function SmartBriefForm({
               <div className="mt-2 flex flex-wrap items-end gap-3">
                 <label className="flex flex-col gap-1">
                   Cảm xúc
-                  <Select value={sel.emotional} onChange={(e) => set("emotional", e.target.value)} className="w-40">
+                  <Select value={modeOfField("emotional") === "AUTO" ? "" : sel.emotional} onChange={(e) => { set("emotional", e.target.value); setFieldMode("emotional", e.target.value ? "USER_SELECTED" : "AUTO"); }} className="w-40" data-testid="emotional">
                     <option value="">Để AI đề xuất</option>
-                    {names("EMOTIONAL_DIRECTION").map((n) => (
-                      <option key={n}>{n}</option>
+                    {rel("EMOTIONAL_DIRECTION").map((o) => (
+                      <option key={o.id}>{o.nameVi}</option>
                     ))}
                   </Select>
                 </label>
                 <label className="flex flex-col gap-1">
                   Định vị
-                  <Select value={sel.positioning} onChange={(e) => set("positioning", e.target.value)} className="w-48">
+                  <Select value={modeOfField("positioning") === "AUTO" ? "" : sel.positioning} onChange={(e) => { set("positioning", e.target.value); setFieldMode("positioning", e.target.value ? "USER_SELECTED" : "AUTO"); }} className="w-48" data-testid="positioning">
                     <option value="">Để AI đề xuất</option>
-                    {names("PRODUCT_POSITIONING").map((n) => (
-                      <option key={n}>{n}</option>
+                    {rel("PRODUCT_POSITIONING").map((o) => (
+                      <option key={o.id}>{o.nameVi}</option>
                     ))}
                   </Select>
                 </label>
@@ -580,23 +778,32 @@ export function SmartBriefForm({
               </div>
             </details>
             <div className="flex flex-col gap-2 text-xs" data-testid="memory-suggestions">
-              <span className="font-medium">Gợi ý từ Bộ nhớ HOMIES (tham chiếu đã duyệt, không gọi AI)</span>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-medium">Gợi ý từ Bộ nhớ HOMIES (đúng chủ đề, đã xác nhận; không gọi AI)</span>
+                <label className="flex items-center gap-1">
+                  <input type="checkbox" checked={sel.crossTheme} onChange={(e) => set("crossTheme", e.target.checked)} data-testid="cross-theme" /> Tham khảo chéo chủ đề
+                </label>
+              </div>
               {memory.loading ? <InlineLoader label="Đang tìm tham chiếu phù hợp…" /> : null}
               {memory.error ? <Alert variant="destructive">{memory.error}</Alert> : null}
-              {!memory.loading && sel.theme.name && !memory.positives.length && !memory.error ? <span className="text-muted-foreground">Chưa có tham chiếu phù hợp.</span> : null}
-              <div className="grid gap-2 sm:grid-cols-3">
+              {!memory.loading && sel.theme.name && !memory.positives.length && !memory.error ? <span className="text-muted-foreground" data-testid="memory-empty">Chưa có tham chiếu phù hợp chủ đề này (không bắt buộc).</span> : null}
+              <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
                 {memory.positives.map((m) => {
                   const on = sel.memoryReferenceIds.includes(m.id);
                   return (
-                    <label key={m.id} className={cn("flex gap-2 rounded border p-2", on ? "border-primary" : "border-border")} data-testid="memory-card">
-                      <input type="checkbox" checked={on} onChange={() => set("memoryReferenceIds", on ? sel.memoryReferenceIds.filter((x) => x !== m.id) : [...sel.memoryReferenceIds, m.id])} />
+                    <label key={m.id} className={cn("flex flex-col gap-1 rounded border p-2", on ? "border-primary" : "border-border")} data-testid="memory-card">
+                      <span className="flex items-center gap-1">
+                        <input type="checkbox" checked={on} onChange={() => set("memoryReferenceIds", on ? sel.memoryReferenceIds.filter((x) => x !== m.id) : [...sel.memoryReferenceIds, m.id])} />
+                        <span className="font-medium">{m.title}</span>
+                      </span>
                       {m.thumbUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element -- signed URL
-                        <img src={m.thumbUrl} alt={m.title} className="size-14 rounded bg-muted object-contain" />
+                        <img src={m.thumbUrl} alt={m.title} className="h-20 w-full rounded bg-muted object-contain" />
                       ) : null}
-                      <span className="flex flex-col">
-                        <span className="font-medium">{m.title}</span>
-                        <span className="text-muted-foreground">{m.style ?? ""}{m.score !== null ? ` · ${m.score}/100` : ""}</span>
+                      <span className="text-muted-foreground">
+                        {m.imageLabel}
+                        {m.style ? ` · ${m.style}` : ""}
+                        {m.score !== null ? ` · ${m.score}/100` : ""} · phù hợp {m.breakdown.total}
                       </span>
                     </label>
                   );
@@ -609,37 +816,53 @@ export function SmartBriefForm({
               ) : null}
             </div>
             <dl className="grid grid-cols-[10rem_1fr] gap-x-3 gap-y-1 text-xs" data-testid="brief-summary-list">
-              <dt className="text-muted-foreground">Dòng sản phẩm</dt>
-              <dd>{productLines.find((l) => l.code === sel.productLine)?.nameVi ?? "—"}</dd>
-              <dt className="text-muted-foreground">Chủ đề</dt>
-              <dd>{sel.theme.name ? `${sel.theme.name}${sel.theme.seasonalYear ? ` ${sel.theme.seasonalYear}` : ""}` : "—"}</dd>
+              <dt className="text-muted-foreground">Mục tiêu</dt>
+              <dd>{modeOfField("objective") === "AUTO" ? "Để AI đề xuất" : [...sel.objectives.names, sel.objective].filter(Boolean).join("; ") || "—"}</dd>
               <dt className="text-muted-foreground">Khách hàng</dt>
-              <dd>{sel.customers.names.join(", ") || (sel.customers.ai ? "Để AI đề xuất" : "—")}</dd>
+              <dd>{modeOfField("customers") === "AUTO" ? "Để AI đề xuất" : sel.customers.names.join(", ") || "—"}</dd>
               <dt className="text-muted-foreground">Phong cách</dt>
-              <dd>{[sel.style.primary, ...sel.style.secondary].filter(Boolean).join(", ") || (sel.style.ai ? "Để AI đề xuất" : "—")}</dd>
+              <dd>{modeOfField("style") === "AUTO" ? "Để AI đề xuất" : [sel.style.primary, ...sel.style.secondary].filter(Boolean).join(", ") || "—"}</dd>
               <dt className="text-muted-foreground">Bảng màu</dt>
-              <dd>{sel.palette.hex.length ? <Swatches hex={sel.palette.hex} /> : sel.palette.ai ? "Để AI đề xuất" : "—"}</dd>
+              <dd>{modeOfField("palette") === "AUTO" ? "Để AI đề xuất" : sel.palette.hex.length ? <Swatches hex={sel.palette.hex} /> : "—"}</dd>
+              <dt className="text-muted-foreground">Nhân vật</dt>
+              <dd>{modeOfField("characters") === "NONE" ? "Không sử dụng nhân vật" : modeOfField("characters") === "AUTO" ? "Để AI đề xuất" : sel.characters.names.join(", ") || "—"}</dd>
+              <dt className="text-muted-foreground">Họa tiết</dt>
+              <dd>{modeOfField("motifs") === "AUTO" ? "Để AI đề xuất" : sel.motifs.names.join(", ") || "—"}</dd>
               <dt className="text-muted-foreground">Chữ</dt>
-              <dd>{sel.artworks.map((a, i) => `#${i + 1} ${a.textLanguage === "NO_TEXT" ? "Không có chữ" : `“${a.text}”`}`).join(" · ")}</dd>
+              <dd>{sel.artworks.map((a, i) => `#${i + 1} ${a.textLanguage === "NO_TEXT" ? "Không sử dụng chữ" : a.textMode === "AUTO" ? `AI đề xuất (${LANG_LABEL[a.textLanguage]})` : `“${a.text}”`}`).join(" · ")}</dd>
               <dt className="text-muted-foreground">Quy cách</dt>
               <dd>{sel.artworks.map((a, i) => `#${i + 1} ${a.widthCm}×${a.heightCm} cm ${SHAPE_LABEL[a.shape]}`).join(" · ")}</dd>
             </dl>
           </Section>
 
           <Section n={12} title="Xác nhận và phát triển ý tưởng" testId="brief-confirm">
-            <Input value={sel.projectName} onChange={(e) => set("projectName", e.target.value)} placeholder="Tên dự án" aria-label="Tên dự án" className="w-96" data-testid="project-name" />
-            {requiredMissing.length ? <p className="text-xs text-warning" data-testid="brief-missing">Còn thiếu: {requiredMissing.join(", ")}.</p> : null}
+            {requiredMissing.length ? <p className="text-xs text-warning" data-testid="brief-missing">Còn thiếu: {requiredMissing.join(", ")}.</p> : <p className="text-xs text-success">Yêu cầu hợp lệ.</p>}
             <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} disabled={requiredMissing.length > 0} data-testid="brief-reviewed" /> Tôi đã xem lại yêu cầu (các đề xuất AI chưa được duyệt cho đến khi tôi lưu)
+              <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} disabled={!valid} data-testid="brief-reviewed" /> Tôi đã xem lại yêu cầu (các đề xuất AI chưa được duyệt cho đến khi tôi lưu)
             </label>
             {state.message && !state.ok ? <Alert variant="destructive">{state.message}{state.fieldErrors ? ` ${Object.values(state.fieldErrors).slice(0, 3).join(" ")}` : ""}</Alert> : null}
-            <div>
-              <LoadingButton type="submit" pending={pending} pendingLabel="Đang lưu…" disabled={requiredMissing.length > 0 || !reviewed} data-testid="brief-submit">
+            <p className="text-xs text-muted-foreground">Không gọi AI khi lưu. Ý tưởng chỉ được tạo ở bước 3 khi bạn yêu cầu (có ước tính chi phí).</p>
+          </Section>
+
+          {/* Sticky action bar: summary + the main action; the form has bottom padding so nothing is hidden. */}
+          <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur md:left-64" data-testid="sticky-bar">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 text-xs md:px-10">
+              <Input value={projectName} onChange={(e) => set("projectName", e.target.value)} placeholder="Tên dự án" aria-label="Tên dự án" className="h-9 w-64 text-sm font-medium" data-testid="project-name" />
+              <span data-testid="bar-line">{lineName ?? "Chưa chọn dòng"}</span>
+              <span data-testid="bar-theme">{sel.theme.name ? `${sel.theme.name}${sel.theme.seasonalYear ? ` ${sel.theme.seasonalYear}` : ""}` : "Chưa chọn chủ đề"}</span>
+              <span data-testid="bar-count">{sel.artworks.length} artwork</span>
+              <span data-testid="bar-refs">{sel.memoryReferenceIds.length} tham chiếu</span>
+              <Badge variant={valid ? "success" : "warning"} data-testid="bar-valid">
+                {valid ? "Hợp lệ" : `Thiếu ${requiredMissing.length} mục`}
+              </Badge>
+              <label className="flex items-center gap-1">
+                <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} disabled={!valid} data-testid="bar-reviewed" /> Đã xem lại
+              </label>
+              <LoadingButton type="submit" pending={pending} pendingLabel="Đang lưu…" disabled={!valid || !reviewed} className="ml-auto" data-testid="brief-submit">
                 Lưu yêu cầu và sang bước tiếp theo
               </LoadingButton>
             </div>
-            <p className="text-xs text-muted-foreground">Không gọi AI khi lưu. Ý tưởng chỉ được tạo ở bước 3 khi bạn yêu cầu (có ước tính chi phí).</p>
-          </Section>
+          </div>
         </form>
       )}
     </div>
@@ -764,4 +987,3 @@ function AutoBriefPanel({ productLines, productLine, providers, onLine, onResult
     </div>
   );
 }
-

@@ -1,3 +1,4 @@
+import { CREATIVE_FIELDS, modeOf, type BriefSelections, type CreativeField } from "./brief-options";
 import { BRAND_RULES } from "./constants";
 import type { ContextPayload } from "./context";
 import { briefOutputSchema, conceptsOutputSchema, ruleProposalsOutputSchema, schemaLimitsBlock, type ConceptAi } from "./schemas";
@@ -32,16 +33,6 @@ ${BRAND_RULES.map((r) => `- ${r}`).join("\n")}`;
 /** Exact text of one artwork for prompts: an empty text is the explicit NO_TEXT state (never the words "no text"). */
 export const exactTextLabel = (t: string) => (t === "" ? "NO_TEXT (artwork has no text except the small HOMIES signature)" : `"${t}"`);
 
-type Selections = {
-  creativeDirection?: string;
-  customers?: { ai?: boolean; names?: string[] };
-  style?: { ai?: boolean; primary?: string };
-  palette?: { ai?: boolean; hex?: string[] };
-  characters?: { ai?: boolean; names?: string[] };
-  motifs?: { ai?: boolean; names?: string[] };
-  artworks?: { widthCm: number; heightCm: number; shape: string; aspectRatio: string; textLanguage: string }[];
-};
-
 const DIRECTION_RULE: Record<string, string> = {
   INHERIT: "All 3 concepts build on approved HOMIES knowledge (CONTEXT.references / rules) while staying distinct.",
   EXPLORE: "All 3 concepts explore alternative commercial ideas beyond the current HOMIES references (hypotheses only: no market evidence is available).",
@@ -50,21 +41,23 @@ const DIRECTION_RULE: Record<string, string> = {
   AI: "Choose the best mix of A. inherit HOMIES / B. explore alternatives / C. breakthrough and state which approach each concept uses.",
 };
 
-/** Structured brief (V1.2): delegated fields are proposed INSIDE this concept request (no separate AI call). */
+/**
+ * Structured brief (V1.2 / V1.2.1): AUTO fields are proposed INSIDE this concept request (no separate AI call) and
+ * their previous values are never sent as requirements; NONE fields are explicitly not used.
+ */
 function selectionsBlock(ctx: ContextPayload): string {
-  const s = ctx.project.briefSelections as Selections | undefined;
+  const s = ctx.project.briefSelections as BriefSelections | undefined;
   if (!s) return "";
-  const delegated = [
-    s.customers?.ai && !s.customers.names?.length ? "target customer" : null,
-    s.style?.ai && !s.style.primary ? "visual style" : null,
-    s.palette?.ai && !s.palette.hex?.length ? "colour palette" : null,
-    s.characters?.ai && !s.characters.names?.length ? "characters / main subject" : null,
-    s.motifs?.ai && !s.motifs.names?.length ? "decorative motifs" : null,
-  ].filter(Boolean);
+  const NAMES: Record<CreativeField, string> = { objective: "business objective", customers: "target customer", style: "visual style", palette: "colour palette", characters: "characters / main subject", motifs: "decorative motifs", text: "text wording", emotional: "emotional direction", positioning: "positioning" };
+  const delegated = CREATIVE_FIELDS.filter((f) => f !== "text" && modeOf(s, f) === "AUTO").map((f) => NAMES[f]);
+  const none = CREATIVE_FIELDS.filter((f) => modeOf(s, f) === "NONE").map((f) => NAMES[f]);
+  const autoText = (s.artworks ?? []).map((a, i) => (a.textMode === "AUTO" ? `#${i + 1} (${a.textLanguage})` : null)).filter(Boolean);
   const sizes = (s.artworks ?? []).map((a, i) => `#${i + 1} ${a.widthCm}×${a.heightCm} cm ${a.shape} ${a.aspectRatio}${a.textLanguage === "NO_TEXT" ? " NO_TEXT" : ` (${a.textLanguage})`}`);
   return [
     "\nSTRUCTURED BRIEF (CONTEXT.project.briefSelections, chosen by the user from options):",
-    delegated.length ? `- The user asked YOU to propose: ${delegated.join(", ")}. Fill them concretely in every concept.` : "- Respect every selected option; do not replace the user's choices.",
+    delegated.length ? `- The user asked YOU to propose: ${delegated.join(", ")}. Fill them concretely in every concept; ignore any earlier value of these fields.` : "- Respect every selected option; do not replace the user's choices.",
+    none.length ? `- Do NOT use: ${none.join(", ")}.` : "",
+    autoText.length ? `- Propose 2–3 short message options for artwork ${autoText.join(", ")} in typographyDirection; the founder will confirm the exact wording later.` : "",
     `- Creative approach: ${DIRECTION_RULE[s.creativeDirection ?? "AI"] ?? DIRECTION_RULE.AI} Never produce concepts that differ only in colours.`,
     sizes.length > 1 ? `- Per-artwork format: ${sizes.join("; ")}.` : "",
     "- Do not claim verified trends or demand: there is no market or sales evidence in this phase.",

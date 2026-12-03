@@ -7,8 +7,8 @@ import type { HomiesClient } from "@/lib/supabase/types";
 import { DomainError, assertOk, toDomainError } from "@/modules/knowledge/errors";
 import { displayThumbUrls } from "@/modules/knowledge/references";
 import { latestScores } from "@/modules/knowledge/scores";
+import { isCurrentRubric } from "@/modules/dna/smart-score";
 import { loadCandidates } from "./context";
-import { scoreReference } from "./retrieval";
 import { OPTION_CATEGORIES, OPTION_STATUSES, findDuplicate, optionKey, type CatalogOption, type OptionCategory } from "./brief-options";
 
 const COLUMNS = "id, category, key, nameVi, description, productLines, relatedThemes, relatedStyles, tags, aliases, attributes, source, status, sortOrder";
@@ -133,63 +133,98 @@ export type MemorySuggestion = {
   title: string;
   classification: string;
   style: string | null;
+  /** Smart Score of the CURRENT rubric only (older rubric scores are not compared). */
   score: number | null;
   learningValue: number | null;
   reasons: string[];
   thumbUrl: string | null;
   normalized: boolean;
+  /** Which image is shown: confirmed normalized artwork, original flat artwork, or a labelled commercial photo. */
+  imageLabel: "Artwork chuẩn hóa" | "Artwork phẳng gốc" | "Ảnh thương mại gốc";
   /** Confirmed product palette only (flat artwork, or measured on a normalized product); never floor / furniture colours. */
   palette: string[];
+  /** Ranking breakdown (0–100): theme 40, Smart Score 25, style 20, product line 10, diversity 5. */
+  breakdown: { theme: number; smart: number; style: number; line: number; diversity: number; total: number };
 };
 
+const fold = (s: string) => ` ${s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+
 /**
- * Approved HOMIES Memory for the brief: relevant Golden / Positive references (line, theme words, style, tags,
- * confirmed subject / motifs), favouring Smart Score and learning value without ranking by score alone, at most two
- * per style (diversity). Negative references are returned separately as warnings. Thumbnails are short-lived signed
- * URLs for signed-in members only.
+ * Smart reference retrieval (V1.2.1), database + application logic only (no AI):
+ * 1. THEME filter: a reference must mention the project theme (theme name, aliases, or the characters / motifs /
+ *    messages related to the theme in the catalog). A Tết reference is never suggested for a Christmas project just
+ *    because both are SEASONAL, unless "Tham khảo chéo chủ đề" is on.
+ * 2. Confirmed knowledge with an image: Golden / Positive references with an uploaded original.
+ * 3. Rank: theme 40 + Smart Score 25 (current rubric only) + style 20 + product line 10 + diversity 5; at most `limit`.
+ * Negative references matching the theme are returned separately, as warnings only.
  */
-export async function memorySuggestions(client: HomiesClient, q: { productLine: string; theme: string; style?: string | null; tags?: string[] }) {
-  const { references } = await loadCandidates(client);
-  const project = { productLineCode: q.productLine, theme: [q.theme, ...(q.tags ?? [])].join(" "), preferredStyle: q.style ?? null, collectionName: null, name: null };
+export async function memorySuggestions(
+  client: HomiesClient,
+  q: { productLine: string; theme: string; themeKey?: string | null; style?: string | null; secondaryStyles?: string[]; tags?: string[]; crossTheme?: boolean; limit?: number },
+) {
+  const limit = Math.min(5, Math.max(3, q.limit ?? 5));
+  const [{ references }, catalog] = await Promise.all([loadCandidates(client), listCatalog(client)]);
+  const themeOpt = catalog.find((o) => o.category === "DESIGN_THEME" && (o.key === q.themeKey || o.nameVi === q.theme));
+  const vocabulary = [
+    q.theme,
+    ...(themeOpt ? [themeOpt.nameVi, ...themeOpt.aliases, ...themeOpt.tags] : []),
+    ...catalog.filter((o) => themeOpt && o.relatedThemes.includes(themeOpt.key) && ["CHARACTER", "DECORATIVE_MOTIF", "ARTWORK_MESSAGE", "DESIGN_STYLE"].includes(o.category)).map((o) => o.nameVi),
+    ...(q.tags ?? []),
+  ]
+    .map(fold)
+    .filter((t) => t.trim().length >= 3);
   const rows = await client.from("ReferenceArtwork").select("id, sha256, normalizationId, thumbKey, previewKey, colorPalette, imageType").in("id", references.map((r) => r.id));
   const meta = new Map((rows.data ?? []).map((r) => [r.id, r]));
   const scores = await latestScores(client, (rows.data ?? []).map((r) => ({ id: r.id, sha256: r.sha256, normalizationId: r.normalizationId })));
-  const scored = references
-    .map((r) => {
-      const s = scoreReference(r, project);
-      const smart = scores.get(r.id) ?? null;
-      // Relevance first; quality signals only as a bounded bonus (never "highest score wins").
-      const quality = smart?.total != null ? smart.total / 20 + (smart.learningValue ?? 0) / 2 : 0;
-      return { r, rel: s.score, related: s.related, reasons: s.reasons, total: smart?.total ?? null, learning: smart?.learningValue ?? null, rank: s.score + quality };
-    })
-    .filter((x) => x.related);
-  const positives: typeof scored = [];
-  const perStyle = new Map<string, number>();
-  for (const x of scored.filter((x) => x.r.classification === "GOLDEN_REFERENCE" || x.r.classification === "POSITIVE_REFERENCE").sort((a, b) => b.rank - a.rank)) {
-    const st = (x.r.style ?? "—").toLowerCase();
-    if ((perStyle.get(st) ?? 0) >= 2) continue;
-    perStyle.set(st, (perStyle.get(st) ?? 0) + 1);
-    positives.push(x);
-    if (positives.length >= 6) break;
+  const styleWanted = [q.style, ...(q.secondaryStyles ?? [])].filter(Boolean).map((x) => fold(x!));
+
+  const evaluate = (r: (typeof references)[number]) => {
+    const blob = fold([r.title, r.collection, r.style, r.mainSubject, ...(r.tags ?? []), ...(r.decorativeMotifs ?? []), ...(r.secondaryStyles ?? [])].filter(Boolean).join(" | "));
+    const hits = vocabulary.filter((v) => blob.includes(v)).length;
+    const theme = Math.round(Math.min(1, hits / 2) * 40);
+    const sm = scores.get(r.id);
+    const smart = sm && sm.total !== null && isCurrentRubric(sm.rubricVersion) ? Math.round((sm.total / 100) * 25) : 0;
+    const refStyles = [r.style, ...(r.secondaryStyles ?? [])].filter(Boolean).map((x) => fold(x!));
+    const style = q.style && refStyles.some((rs) => rs.includes(fold(q.style!)) || fold(q.style!).includes(rs)) ? 20 : styleWanted.some((w) => refStyles.some((rs) => rs.includes(w) || w.includes(rs))) ? 10 : 0;
+    const line = r.productLineCode === q.productLine ? 10 : 0;
+    return { r, theme, smart, style, line, hits, sm };
+  };
+  const all = references.filter((r) => r.imageStatus === "UPLOADED").map(evaluate).filter((x) => q.crossTheme || x.hits > 0);
+  const positives: (ReturnType<typeof evaluate> & { diversity: number; total: number })[] = [];
+  const pool = all.filter((x) => x.r.classification === "GOLDEN_REFERENCE" || x.r.classification === "POSITIVE_REFERENCE");
+  while (positives.length < limit && pool.length) {
+    const usedStyles = new Set(positives.map((p) => fold(p.r.style ?? "")));
+    const ranked = pool
+      .map((x) => {
+        const diversity = usedStyles.has(fold(x.r.style ?? "")) ? 0 : 5;
+        return { ...x, diversity, total: x.theme + x.smart + x.style + x.line + diversity };
+      })
+      .sort((a, b) => b.total - a.total || a.r.title.localeCompare(b.r.title, "vi"));
+    const best = ranked[0]!;
+    positives.push(best);
+    pool.splice(pool.findIndex((x) => x.r.id === best.r.id), 1);
   }
-  const negatives = scored.filter((x) => x.r.classification === "NEGATIVE_REFERENCE").sort((a, b) => b.rel - a.rel).slice(0, 3);
+  const negatives = all.filter((x) => x.r.classification === "NEGATIVE_REFERENCE").sort((a, b) => b.theme - a.theme).slice(0, 3).map((x) => ({ ...x, diversity: 0, total: x.theme + x.line }));
   const pick = [...positives, ...negatives];
   const thumbs = await displayThumbUrls(client, pick.map((x) => meta.get(x.r.id)!).filter(Boolean));
-  const toView = (x: (typeof scored)[number]): MemorySuggestion => ({
-    id: x.r.id,
-    title: x.r.title,
-    classification: x.r.classification,
-    style: x.r.style,
-    score: x.total,
-    learningValue: x.learning,
-    reasons: x.reasons,
-    thumbUrl: thumbs.urls[x.r.id] ?? null,
-    normalized: thumbs.normalized.has(x.r.id),
-    palette: (() => {
-      const m = meta.get(x.r.id);
-      const ok = m && (m.normalizationId || m.imageType === "FLAT_ARTWORK");
-      return ok && Array.isArray(m.colorPalette) ? (m.colorPalette as { hex: string }[]).map((c) => c.hex).slice(0, 6) : [];
-    })(),
-  });
+  const toView = (x: (typeof pick)[number]): MemorySuggestion => {
+    const m = meta.get(x.r.id);
+    const normalized = thumbs.normalized.has(x.r.id);
+    const productPalette = m && (m.normalizationId || m.imageType === "FLAT_ARTWORK") && Array.isArray(m.colorPalette) ? (m.colorPalette as { hex: string }[]).map((c) => c.hex).slice(0, 6) : [];
+    return {
+      id: x.r.id,
+      title: x.r.title,
+      classification: x.r.classification,
+      style: x.r.style,
+      score: x.sm && isCurrentRubric(x.sm.rubricVersion) ? x.sm.total : null,
+      learningValue: null,
+      reasons: [x.hits ? "Đúng chủ đề" : "Tham khảo chéo chủ đề", ...(x.style ? ["Phong cách phù hợp"] : []), ...(x.line ? ["Cùng dòng sản phẩm"] : [])],
+      thumbUrl: thumbs.urls[x.r.id] ?? null,
+      normalized,
+      imageLabel: normalized ? "Artwork chuẩn hóa" : m?.imageType === "FLAT_ARTWORK" ? "Artwork phẳng gốc" : "Ảnh thương mại gốc",
+      palette: productPalette,
+      breakdown: { theme: x.theme, smart: x.smart, style: x.style, line: x.line, diversity: x.diversity, total: x.total },
+    };
+  };
   return { positives: positives.map(toView), negatives: negatives.map(toView) };
 }

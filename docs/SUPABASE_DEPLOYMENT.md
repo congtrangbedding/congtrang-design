@@ -32,6 +32,7 @@ project. The display name is not the database name or project ref; the app only 
 | 20261207090000 | v110_lean_smart_score | — | applied 2026-12-03 (see §2f) |
 | 20261208090000 | v120_smart_design | — | applied 2026-12-03 (see §2g) |
 | 20261209090000 | v130_core_rules | — | applied 2026-12-03 (see §2g) |
+| 20261210090000 | v121_brief_catalog | — | **not applied** (awaiting founder approval) |
 
 All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
 that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was
