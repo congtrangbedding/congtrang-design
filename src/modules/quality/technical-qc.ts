@@ -175,12 +175,9 @@ export async function buildQcItems(args: {
       const landscape = w > h;
       const orientOk = ratio === 1 ? Math.abs(w - h) / Math.max(w, h) < 0.1 : ratio > 1 === landscape;
       add("orientation", "Hướng ảnh", orientOk ? "PASS" : "FAIL", orientOk ? "Đúng hướng yêu cầu." : "Sai hướng (ngang / dọc).", ratio > 1 ? "Ngang" : ratio < 1 ? "Dọc" : "Vuông", landscape ? "Ngang" : w === h ? "Vuông" : "Dọc");
-      if (meta.hasAlpha) add("transparency", "Nền trong suốt", opaque ? "PASS" : "WARNING", opaque ? "Có kênh alpha nhưng không có vùng trong suốt." : "Có vùng trong suốt: cần kiểm tra khi in.");
-      if (q.minDpi === null) add("print_technical", "Yêu cầu kỹ thuật nhà in", "NOT_CHECKED", "Chưa cấu hình yêu cầu DPI của nhà in (Cài đặt → Kiểm duyệt). Không suy diễn “sẵn sàng in”.");
-      else {
-        const dpi = Math.round(w / (Number(plan.widthCm) / 2.54));
-        add("print_technical", "Yêu cầu kỹ thuật nhà in", dpi >= q.minDpi ? "PASS" : "FAIL", `≈ ${dpi} DPI ở ${Number(plan.widthCm)} cm (yêu cầu ${q.minDpi}). Đây là kiểm tra kỹ thuật, không phải kiểm tra in thực tế.`, `≥ ${q.minDpi} DPI`, `${dpi} DPI`);
-      }
+      if (meta.hasAlpha) add("transparency", "Nền trong suốt", opaque ? "PASS" : "WARNING", opaque ? "Có kênh alpha nhưng không có vùng trong suốt." : "Có vùng trong suốt: cần kiểm tra trước khi giao xưởng.");
+      // Phase 05.3: print / DPI requirements are the independent factory's responsibility: not checked here
+      // (earlier reports keep their stored items; the setting is kept but unused).
     }
   }
 

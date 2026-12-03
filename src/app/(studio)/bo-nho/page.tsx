@@ -95,12 +95,11 @@ export default async function ReferenceLibraryPage({ searchParams }: { searchPar
                 {f.label}
               </option>
             ))}
-            <option value="chua">Chưa chấm điểm</option>
+            <option value="chua">Chưa chấm điểm V3.0</option>
           </Select>
           <Select name="sap" defaultValue={sap} className="w-48" aria-label="Sắp xếp">
             <option value="moi">Mới nhất</option>
             <option value="diem">Điểm cao nhất (đủ dữ liệu)</option>
-            <option value="hoc">Giá trị học hỏi cao nhất</option>
           </Select>
           <Select name="anh" defaultValue={anh ?? ""} className="w-44" aria-label="Trạng thái ảnh">
             <option value="">Mọi trạng thái ảnh</option>
@@ -179,7 +178,7 @@ export default async function ReferenceLibraryPage({ searchParams }: { searchPar
                       {r.id === newId ? <Badge variant="success">Mới lưu</Badge> : null}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <ScoreBadge total={r.score?.total ?? null} available={r.score ? r.score.available : null} coverage={r.score?.coverage ?? null} rank={r.score?.rank ?? null} />
+                      <ScoreBadge total={r.score?.total ?? null} available={r.score ? r.score.available : null} coverage={r.score?.coverage ?? null} rank={r.score?.rank ?? null} rubricVersion={r.score?.rubricVersion} />
                       {r.score?.confidence ? <span className="text-[11px] text-muted-foreground">Tin cậy {CONF[r.score.confidence] ?? r.score.confidence}</span> : null}
                       {r.score ? <span className="text-[11px] text-muted-foreground" title="Điểm thương mại là giả thuyết AI từ hình ảnh">Thương mại: chưa xác minh</span> : null}
                       {r.score?.imageStale ? <span className="text-[11px] text-warning">Điểm có thể lỗi thời (ảnh đại diện đã đổi)</span> : null}

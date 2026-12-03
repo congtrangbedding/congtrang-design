@@ -36,7 +36,7 @@ test("V1.1 reference workflow: LEAN (MOCK) → Smart Score → auto advance with
   await page.getByTestId("dna-run").click();
   await expect(page.getByTestId("smart-total")).toHaveText("82/100");
   await expect(page.getByTestId("smart-rank")).toHaveText("Hạng B");
-  await expect(page.getByTestId("smart-criteria").locator("li")).toHaveCount(5);
+  await expect(page.getByTestId("smart-criteria").locator("li")).toHaveCount(4);
   await expect(page.getByTestId("commercial-status")).toContainText("chưa xác minh");
   await expect(page.getByTestId("processing-status")).toContainText("Tính Smart Score");
   await expect(page.getByTestId("processing-status").locator('[data-state="DONE"]')).toHaveCount(7);

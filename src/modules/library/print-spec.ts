@@ -1,3 +1,9 @@
+/**
+ * Phase 05.3 (Core Rules V3.0): production / print features belong to the independent factory, not to HOMIES AI
+ * Design Studio. They are RETIRED from the interface; this module and all stored data are kept (never deleted).
+ */
+export const PRODUCTION_FEATURES_RETIRED = true;
+
 import sharp from "sharp";
 import { z } from "zod";
 import type { HomiesClient } from "@/lib/supabase/types";

@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireMember } from "@/lib/auth";
 import { candidateStorage } from "@/lib/storage/supabase";
 import { loadLibrary, recordExport } from "@/modules/library/library";
-import { getPrintSpecs, productionDerivative } from "@/modules/library/print-spec";
+import { PRODUCTION_FEATURES_RETIRED, getPrintSpecs, productionDerivative } from "@/modules/library/print-spec";
 import { DomainError } from "@/modules/knowledge/errors";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +35,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.redirect(urls[key]!);
     }
     if (kind === "san-xuat") {
+      // Phase 05.3: production derivatives are the factory's responsibility (retired; history kept).
+      if (PRODUCTION_FEATURES_RETIRED) return NextResponse.json({ error: "Bản sản xuất đã ngừng sử dụng: thông số file in do xưởng sản xuất phụ trách." }, { status: 410 });
       const spec = (await getPrintSpecs(supabase)).find((s) => s.id === request.nextUrl.searchParams.get("spec"));
       if (!spec) return NextResponse.json({ error: "Chưa chọn thông số nhà in." }, { status: 400 });
       const original = await store.get(v.storageKey);

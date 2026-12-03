@@ -173,7 +173,9 @@ export function CreateReferenceWithDna({
   };
 
   /** Client-side input check (type, size, readable pixels, short side). The server validates again on save. */
+  const imageRun = useRef(0);
   const checkImage = async () => {
+    const run = ++imageRun.current;
     const f = fileRef.current?.files?.[0];
     setViews([]);
     setActiveId(null);
@@ -188,23 +190,29 @@ export function CreateReferenceWithDna({
     if (!["image/png", "image/jpeg", "image/webp"].includes(f.type)) return setImage({ status: "ERROR", message: "Chỉ nhận PNG, JPEG hoặc WebP." });
     if (f.size > maxUploadMb * 1048576) return setImage({ status: "ERROR", message: `Tệp quá lớn. Tối đa ${maxUploadMb} MB.` });
     try {
+      // One decode: dimensions + a small raster for the (free, local) Smart Shape Detection.
       const bmp = await createImageBitmap(f);
       const { width, height } = bmp;
+      let px: ImageData | null = null;
+      try {
+        const sc = Math.min(1, 256 / Math.max(width, height));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(width * sc));
+        c.height = Math.max(1, Math.round(height * sc));
+        const ctx = c.getContext("2d", { willReadFrequently: true })!;
+        ctx.drawImage(bmp, 0, 0, c.width, c.height);
+        px = ctx.getImageData(0, 0, c.width, c.height);
+      } catch {
+        px = null;
+      }
       bmp.close();
+      if (run !== imageRun.current) return;
       if (Math.min(width, height) < 300) return setImage({ status: "ERROR", message: `Ảnh quá nhỏ (${width}×${height}px): cạnh ngắn cần ≥ 300px.` });
-      // Smart Shape Detection in the browser (free): flat artwork vs product photo, product silhouette.
+      // The image step is complete first; detection only adds a suggestion afterwards (never blocks step 1).
+      setImage({ status: "SUCCESS", url: URL.createObjectURL(f), width, height, key: `${f.name}:${f.size}:${f.lastModified}` });
       let d: ShapeDetection | null = null;
       try {
-        const small = await createImageBitmap(f);
-        const s = Math.min(1, 256 / Math.max(small.width, small.height));
-        const c = document.createElement("canvas");
-        c.width = Math.max(1, Math.round(small.width * s));
-        c.height = Math.max(1, Math.round(small.height * s));
-        const ctx = c.getContext("2d", { willReadFrequently: true })!;
-        ctx.drawImage(small, 0, 0, c.width, c.height);
-        small.close();
-        const px = ctx.getImageData(0, 0, c.width, c.height);
-        d = detectShape({ data: px.data, width: px.width, height: px.height });
+        d = px ? detectShape({ data: px.data, width: px.width, height: px.height }) : null;
       } catch {
         d = null;
       }
@@ -214,9 +222,8 @@ export function CreateReferenceWithDna({
         setProfile({ imageType: "FLAT_ARTWORK", productShape: "UNKNOWN", source: "LOCAL", confidence: d.confidence });
       } else if (d && d.imageType === "COMMERCIAL_PHOTO") {
         // Suggestion only: the editor opens pre-filled and the workflow waits for the user's confirmation.
-        setNormChoice("REGION");
+        setNormChoice((cur) => cur ?? "REGION");
       }
-      setImage({ status: "SUCCESS", url: URL.createObjectURL(f), width, height, key: `${f.name}:${f.size}:${f.lastModified}` });
     } catch {
       setImage({ status: "ERROR", message: "Không đọc được nội dung ảnh trong trình duyệt. Máy chủ sẽ kiểm tra lại khi lưu." });
     }

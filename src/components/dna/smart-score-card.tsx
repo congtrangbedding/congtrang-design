@@ -1,14 +1,21 @@
 import { Badge } from "@/components/ui/badge";
 import { RECOMMENDED_ACTION_LABEL } from "@/modules/dna/lean";
 import type { StoredLeanResult } from "@/modules/dna/analyze";
-import type { SmartRank } from "@/modules/dna/smart-score";
+import { SMART_RUBRIC_VERSION, isCurrentRubric, type SmartRank } from "@/modules/dna/smart-score";
 
 const RANK_VARIANT: Record<SmartRank, "gold" | "success" | "outline" | "warning"> = { S: "gold", A: "success", B: "outline", C: "warning", D: "warning" };
 const CONF_LABEL: Record<string, string> = { LOW: "Thấp", MEDIUM: "Trung bình", HIGH: "Cao" };
 
 /** Compact score badge for library cards. Unscored references never show 0/100. */
-export function ScoreBadge({ total, available, coverage, rank }: { total: number | null; available: number | null; coverage: number | null; rank: string | null }) {
+export function ScoreBadge({ total, available, coverage, rank, rubricVersion }: { total: number | null; available: number | null; coverage: number | null; rank: string | null; rubricVersion?: string | null }) {
   if (total === null && available === null) return <span className="text-xs text-muted-foreground" data-testid="card-score">Chưa chấm điểm</span>;
+  // An older rubric is shown as history, never as a V3.0 score (no direct comparison between versions).
+  if (rubricVersion && !isCurrentRubric(rubricVersion))
+    return (
+      <span className="text-xs text-muted-foreground" data-testid="card-score" title={`Điểm theo rubric ${rubricVersion}, không so sánh trực tiếp với ${SMART_RUBRIC_VERSION}. Chạy LEAN lại nếu cần điểm V3.0.`}>
+        Chưa chấm điểm V3.0 · điểm cũ {total ?? available}/100 ({rubricVersion})
+      </span>
+    );
   if (total === null)
     return (
       <span className="text-xs text-warning" data-testid="card-score" title="Một số tiêu chí chưa được chấm: không xếp hạng chính thức.">
@@ -34,7 +41,9 @@ export function SmartScoreCard({ result, provider, model }: { result: StoredLean
     <div className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-border bg-card p-4" data-testid="smart-score">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs text-muted-foreground">HOMIES Smart Score ({smart.rubricVersion})</p>
+          <p className="text-xs text-muted-foreground">
+            HOMIES Smart Score ({smart.rubricVersion}){!isCurrentRubric(smart.rubricVersion) ? ` · rubric cũ, không so sánh trực tiếp với ${SMART_RUBRIC_VERSION}` : " · Core Rules V3.0"}
+          </p>
           {smart.complete ? (
             <p className="text-3xl font-semibold tracking-tight" data-testid="smart-total">
               {smart.total}
@@ -69,8 +78,9 @@ export function SmartScoreCard({ result, provider, model }: { result: StoredLean
           <li key={c.key} className="flex flex-col gap-1">
             <div className="flex justify-between text-xs">
               <span className="font-medium">
+                {c.rule ? `${c.rule} · ` : ""}
                 {c.label}
-                {c.key === "commercialPotential" ? <span className="ml-1 font-normal text-warning">(giả thuyết AI)</span> : null}
+                {c.key === "commercialPotential" ? <span className="ml-1 font-normal text-warning">(giả thuyết AI, không phải doanh số)</span> : null}
               </span>
               <span>{c.score === null ? "chưa chấm" : `${c.score}/${c.max}`}</span>
             </div>

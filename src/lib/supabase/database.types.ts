@@ -689,6 +689,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"CoreRuleVersion": {
+                  Row: {
+                    "createdAt": string,"criteria": NonNullable<Json>,"notes": string,"rubricVersion": string,"rules": NonNullable<Json>,"status": string,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "createdAt"?: string,"criteria": NonNullable<Json>,"notes"?: string,"rubricVersion": string,"rules": NonNullable<Json>,"status": string,"version": string
+                  }
+                  Update: {
+                    "createdAt"?: string,"criteria"?: NonNullable<Json>,"notes"?: string,"rubricVersion"?: string,"rules"?: NonNullable<Json>,"status"?: string,"version"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"CreativeAutoBrief": {
                   Row: {
                     "configKey": string,"createdAt": string,"createdBy": string | null,"id": string,"incompleteReason": string | null,"input": NonNullable<Json>,"inputHash": string,"model": string | null,"promptVersion": string,"provider": Database["public"]['Enums']["AiProvider"],"rawRejected": string | null,"result": NonNullable<Json>,"status": string,"usageLogId": string | null

@@ -12,7 +12,7 @@ export async function latestScores(client: HomiesClient, refs: { id: string; sha
   const norm = new Map(refs.map((r) => [r.id, r.normalizationId ?? null]));
   const { data, error } = await client
     .from("ReferenceArtworkAnalysis")
-    .select("referenceArtworkId, sourceSha256, smartTotal, smartAvailable, smartCoverage, smartRank, learningValue, confidence, createdAt, normalizationId")
+    .select("referenceArtworkId, sourceSha256, smartTotal, smartAvailable, smartCoverage, smartRank, learningValue, confidence, createdAt, normalizationId, rubricVersion")
     .eq("analysisMode", "LEAN")
     .eq("status", "COMPLETED")
     .not("referenceArtworkId", "is", null)
@@ -31,6 +31,7 @@ export async function latestScores(client: HomiesClient, refs: { id: string; sha
       confidence: a.confidence,
       createdAt: a.createdAt,
       imageStale: (a.normalizationId ?? null) !== (norm.get(id) ?? null),
+      rubricVersion: a.rubricVersion,
     });
   }
   return out;

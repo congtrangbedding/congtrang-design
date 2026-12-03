@@ -1,3 +1,4 @@
+import { CORE_RULES_VERSION, homiesStandard } from "@/modules/rules/core-rules";
 import Link from "next/link";
 import { ActionForm } from "@/components/artwork/action-form";
 import { ImageViewer } from "@/components/artwork/image-viewer";
@@ -106,6 +107,8 @@ export async function StepQuality({
   const approval = qws.approvals.find((a) => a.versionId === version.id && a.status === "ACTIVE") ?? null;
   const planApproval = qws.approvals.find((a) => a.artworkPlanId === plan.id && a.status === "ACTIVE") ?? null;
   const gate = await approvalGate(client, version.id);
+  // Core Rules V3.0: HM-R05 (hard rule) from existing QC + human checks, no AI call.
+  const standard = homiesStandard(report ? items : null, { exactText: latestHuman("EXACT_TEXT"), signature: latestHuman("SIGNATURE"), visual: latestHuman("VISUAL_DEFECTS") });
   const state = reviewState({ candidateStatus: candidate.status, qcStatus: (report?.status as QcStatus) ?? null, founder: founderEvals[0] ?? null, approved: Boolean(approval), gateEligible: gate.eligible });
   const recs = buildRecommendations({ qcItems: items, evaluations: evals, textMethod: report?.textMethod === "TEXT_LAYER" ? "TEXT_LAYER" : "AI_TEXT", humanTextFailed: latestHuman("EXACT_TEXT")?.status === "FAIL" });
   const thumbs = await thumbnailPreviews(client, version.previewKey, settings.thumbnailSizes);
@@ -630,6 +633,22 @@ export async function StepQuality({
               </>
             ) : (
               <>
+                <div className="mb-3 rounded border border-border p-2 text-xs" data-testid="homies-standard">
+                  <p className="mb-1 font-medium">
+                    HM-R05 Tiêu chuẩn HOMIES (HARD_RULE, Core Rules {CORE_RULES_VERSION}):{" "}
+                    <span className={standard.status === "PASS" ? "text-success" : standard.status === "FAIL" ? "text-destructive" : "text-warning"} data-testid="homies-standard-status">
+                      {standard.status === "PASS" ? "Đạt" : standard.status === "FAIL" ? "Không đạt" : "Cần xác nhận"}
+                    </span>
+                  </p>
+                  <ul className="space-y-0.5">
+                    {standard.items.map((i) => (
+                      <li key={i.key}>
+                        {i.status === "PASS" ? "✓" : i.status === "FAIL" ? "✗" : "…"} {i.label}: <span className="text-muted-foreground">{i.detail}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-muted-foreground">Kiểm tra từ dữ liệu kỹ thuật và xác nhận bằng mắt có sẵn, không gọi AI. Điều kiện duyệt (gate) vẫn bắt buộc các mục này.</p>
+                </div>
                 {gate.blockers.length ? (
                   <ul className="list-disc space-y-1 pl-4 text-destructive" data-testid="gate-blockers">
                     {gate.blockers.map((b) => (

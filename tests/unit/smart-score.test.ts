@@ -16,29 +16,30 @@ import {
 } from "@/modules/dna/smart-score";
 import { canAutoAdvance, markStale, type StepDef } from "@/lib/auto-advance";
 
-const full = (scores: [number | null, number | null, number | null, number | null, number | null]): SmartScoreInput =>
+const full = (scores: [number | null, number | null, number | null, number | null]): SmartScoreInput =>
   Object.fromEntries(SMART_CRITERIA.map((c, i) => [c.key, { score: scores[i] ?? null, reason: "lý do" }])) as SmartScoreInput;
 
 describe("HOMIES Smart Score rubric (Lean)", () => {
-  it("1. five criteria, weights 25/20/20/25/10, total exactly 100, versioned", () => {
-    expect(SMART_CRITERIA.map((c) => [c.key, c.max])).toEqual([
-      ["visualImpact", 25],
-      ["artisticQuality", 20],
-      ["creativeDifferentiation", 20],
-      ["commercialPotential", 25],
-      ["learningValue", 10],
+  it("1. V3.0: four criteria 30/20/20/30 = HM-R01..R04, total exactly 100; learning value is not scored", () => {
+    expect(SMART_CRITERIA.map((c) => [c.key, c.rule, c.max])).toEqual([
+      ["visualImpact", "HM-R01", 30],
+      ["artisticQuality", "HM-R02", 20],
+      ["creativeDifferentiation", "HM-R03", 20],
+      ["commercialPotential", "HM-R04", 30],
     ]);
     expect(SMART_MAX_TOTAL).toBe(100);
-    expect(SMART_RUBRIC_VERSION).toBe("smart-1.0");
+    expect(SMART_RUBRIC_VERSION).toBe("smart-3.0");
+    expect(LEAN_JSON_SCHEMA).not.toHaveProperty(["properties", "smartScore", "properties", "learningValue"]);
+    expect(LEAN_JSON_SCHEMA).toHaveProperty(["properties", "learningNotes"]);
   });
 
   it("2. scores respect each criterion maximum (validator and schema)", () => {
-    expect(() => computeSmartScore(full([26, 20, 20, 25, 10]))).toThrow(SmartScoreError);
-    expect(() => computeSmartScore(full([25, 20, 20, 25, 11]))).toThrow(/learningValue/);
-    expect(() => computeSmartScore(full([-1, 20, 20, 25, 10]))).toThrow();
-    expect(() => computeSmartScore(full([12.5, 20, 20, 25, 10]))).toThrow();
+    expect(() => computeSmartScore(full([31, 20, 20, 30]))).toThrow(SmartScoreError);
+    expect(() => computeSmartScore(full([30, 20, 20, 31]))).toThrow(/commercialPotential/);
+    expect(() => computeSmartScore(full([-1, 20, 20, 30]))).toThrow();
+    expect(() => computeSmartScore(full([12.5, 20, 20, 30]))).toThrow();
     const base = mockLean();
-    for (const [k, bad] of [["visualImpact", 26], ["learningValue", 11], ["artisticQuality", 7.5], ["commercialPotential", -1]] as const) {
+    for (const [k, bad] of [["visualImpact", 31], ["artisticQuality", 21], ["creativeDifferentiation", 7.5], ["commercialPotential", -1]] as const) {
       const r = leanAnalysisSchema.safeParse({ ...base, smartScore: { ...base.smartScore, [k]: { score: bad, reason: "x" } } });
       expect(r.success, `${k}=${bad}`).toBe(false);
     }
@@ -50,29 +51,30 @@ describe("HOMIES Smart Score rubric (Lean)", () => {
     const parsed = leanAnalysisSchema.parse({ ...mockLean(), totalScore: 100, smartScore: { ...mockLean().smartScore } });
     expect("totalScore" in parsed).toBe(false);
     const s = computeSmartScore(parsed.smartScore);
-    expect(s.total).toBe(22 + 17 + 15 + 20 + 8);
+    expect(s.total).toBe(26 + 17 + 15 + 24);
+    expect(s.learningValue).toBeNull();
     expect(s.complete).toBe(true);
     expect(s.coverage).toBe(1);
     expect(LEAN_JSON_SCHEMA).not.toHaveProperty(["properties", "totalScore"]);
   });
 
   it("4–6. missing criteria are not zero: partial result with coverage, no official rank", () => {
-    const s = computeSmartScore(full([20, null, 18, null, 9]));
+    const s = computeSmartScore(full([20, null, 18, null]));
     expect(s.complete).toBe(false);
     expect(s.total).toBeNull();
-    expect(s.available).toBe(47);
-    expect(s.availableWeight).toBe(25 + 20 + 10);
-    expect(s.coverage).toBe(0.55);
+    expect(s.available).toBe(38);
+    expect(s.availableWeight).toBe(30 + 20);
+    expect(s.coverage).toBe(0.5);
     expect(s.rank).toBeNull();
     expect(s.recommendation).toMatch(/Chưa đủ dữ liệu/);
-    const none = computeSmartScore(full([null, null, null, null, null]));
+    const none = computeSmartScore(full([null, null, null, null]));
     expect(none).toMatchObject({ total: null, available: 0, coverage: 0, rank: null });
   });
 
   it("ranks: S 95–100, A 85–94, B 75–84, C 65–74, D below 65 (low scores are never rejected)", () => {
     expect([100, 95, 94, 85, 84, 75, 74, 65, 64, 0].map(rankFor)).toEqual(["S", "S", "A", "A", "B", "B", "C", "C", "D", "D"]);
     expect(RANK_BANDS.find((b) => b.rank === "S")!.recommendation).toBe("Ứng viên tham chiếu xuất sắc.");
-    expect(computeSmartScore(full([5, 5, 5, 5, 2])).recommendation).toBe("Xem lại giá trị học hỏi cụ thể.");
+    expect(computeSmartScore(full([5, 5, 5, 5])).recommendation).toBe("Xem lại giá trị học hỏi cụ thể.");
   });
 
   it("10. library filters keep incomplete scores out of score bands; sorting puts complete rankings first", () => {
@@ -92,7 +94,13 @@ describe("HOMIES Smart Score rubric (Lean)", () => {
     expect(ids("chua")).toEqual(["d"]);
     expect(ids(undefined)).toHaveLength(5);
     expect([...rows].sort((x, y) => compareByScore("diem", x, y)).map((r) => r.id)).toEqual(["a", "c", "e", "d", "b"]);
-    expect([...rows].sort((x, y) => compareByScore("hoc", x, y)).map((r) => r.id)).toEqual(["c", "a", "e", "d", "b"]);
+    // V3.0 no longer scores learning value: "hoc" (old links) sorts by date.
+    expect([...rows].sort((x, y) => compareByScore("hoc", x, y)).map((r) => r.id)).toEqual(["d", "b", "c", "a", "e"]);
+    // Scores of an older rubric never enter V3.0 bands or score sorting (no direct comparison).
+    const old = { id: "o", createdAt: "2026-12-05", score: { ...sc(99, 9, "2026-12-05")!, rubricVersion: "smart-1.0" } };
+    expect(matchesScoreFilter(old.score, "s")).toBe(false);
+    expect(matchesScoreFilter(old.score, "chua")).toBe(true);
+    expect([...rows, old].sort((x, y) => compareByScore("diem", x, y))[0]!.id).toBe("a");
     expect([...rows].sort((x, y) => compareByScore("moi", x, y)).map((r) => r.id)).toEqual(["d", "b", "c", "a", "e"]);
   });
 });
@@ -100,10 +108,11 @@ describe("HOMIES Smart Score rubric (Lean)", () => {
 describe("LEAN schema and cache key", () => {
   it("the exported manual schema carries numeric ranges, nullable scores, enums, item counts and string lengths", () => {
     const vi = ((LEAN_DOCUMENTED_JSON_SCHEMA.properties as Record<string, { properties: Record<string, { properties: Record<string, unknown> }> }>).smartScore!.properties.visualImpact!.properties.score) as { anyOf: Record<string, unknown>[] };
-    expect(vi.anyOf).toEqual(expect.arrayContaining([expect.objectContaining({ type: "integer", minimum: 0, maximum: 25 }), { type: "null" }]));
+    expect(vi.anyOf).toEqual(expect.arrayContaining([expect.objectContaining({ type: "integer", minimum: 0, maximum: 30 }), { type: "null" }]));
     expect(LEAN_DOCUMENTED_JSON_SCHEMA).toMatchObject({ required: expect.arrayContaining(["smartScore", "strengths", "confidence"]), additionalProperties: false });
-    expect(LEAN_LIMITS).toContain("- smartScore.visualImpact.score: số nguyên từ 0 đến 25");
-    expect(LEAN_LIMITS).toContain("- smartScore.learningValue.score: số nguyên từ 0 đến 10");
+    expect(LEAN_LIMITS).toContain("- smartScore.visualImpact.score: số nguyên từ 0 đến 30");
+    expect(LEAN_LIMITS).toContain("- smartScore.commercialPotential.score: số nguyên từ 0 đến 30");
+    expect(LEAN_LIMITS).not.toContain("learningValue");
     expect(LEAN_LIMITS).toContain("- strengths: tối đa 3 phần tử");
     expect(LEAN_LIMITS).toContain("- suggestedTitle: tối đa 120 ký tự");
     expect(LEAN_LIMITS).toContain("- smartScore.visualImpact.reason: tối đa 120 ký tự");

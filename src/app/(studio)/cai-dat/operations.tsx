@@ -8,7 +8,7 @@ import { getImageSettings } from "@/modules/artwork/image-settings";
 import { imageProviderStatuses } from "@/modules/artwork/providers/registry";
 import { getAiSettings } from "@/modules/creative/ai-settings";
 import { providerStatuses } from "@/modules/creative/providers/registry";
-import { getPrintSpecs } from "@/modules/library/print-spec";
+import { PRODUCTION_FEATURES_RETIRED, getPrintSpecs } from "@/modules/library/print-spec";
 import { exportZipMaxBytes } from "@/modules/library/settings";
 import pkg from "../../../../package.json";
 import { addPrintSpecAction, removePrintSpecAction, saveExportLimitAction } from "./actions";
@@ -31,7 +31,8 @@ export async function OperationsSection({ client, role }: { client: HomiesClient
     ...text.map((p) => ({ name: `${p.label} (ý tưởng / đánh giá ảnh)`, states: [p.ready ? "CONFIGURED" : "NOT_CONFIGURED", ...(p.ready ? (["LIVE_UNVERIFIED"] as State[]) : [])] as State[], note: p.note })),
     ...image.map((p) => ({ name: `${p.label} (tạo ảnh)`, states: [p.ready ? "CONFIGURED" : "NOT_CONFIGURED", ...(p.ready ? (["LIVE_UNVERIFIED"] as State[]) : [])] as State[] })),
     { name: "Thủ công (ChatGPT / Gemini)", states: ["AVAILABLE"] },
-    { name: "Thông số nhà in", states: [specs.length ? "CONFIGURED" : "NOT_CONFIGURED"], note: `${specs.length} thông số` },
+    // Phase 05.3: print specifications are the factory's responsibility (hidden, stored data kept).
+    ...(PRODUCTION_FEATURES_RETIRED ? [] : [{ name: "Thông số nhà in", states: [specs.length ? "CONFIGURED" : "NOT_CONFIGURED"] as State[], note: `${specs.length} thông số` }]),
   ];
   const founder = role === "FOUNDER";
   return (
@@ -61,6 +62,7 @@ export async function OperationsSection({ client, role }: { client: HomiesClient
           </p>
         </CardContent>
       </Card>
+      {PRODUCTION_FEATURES_RETIRED ? null : (
       <Card data-testid="print-specs">
         <CardHeader>
           <CardTitle>Thông số nhà in</CardTitle>
@@ -119,6 +121,7 @@ export async function OperationsSection({ client, role }: { client: HomiesClient
           ) : null}
         </CardContent>
       </Card>
+      )}
     </div>
   );
 }

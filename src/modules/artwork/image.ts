@@ -52,18 +52,12 @@ export async function technicalReport(
   });
   if (meta.hasAlpha) {
     const { isOpaque } = await sharp(data, { limitInputPixels: CANDIDATE_LIMITS.maxPixels }).stats();
-    items.push({ key: "alpha", label: "Nền trong suốt", status: isOpaque ? "PASSED" : "WARNING", detail: isOpaque ? "Có kênh alpha nhưng ảnh không trong suốt" : "Ảnh có vùng trong suốt: cần kiểm tra khi in" });
+    items.push({ key: "alpha", label: "Nền trong suốt", status: isOpaque ? "PASSED" : "WARNING", detail: isOpaque ? "Có kênh alpha nhưng ảnh không trong suốt" : "Ảnh có vùng trong suốt: cần kiểm tra trước khi giao xưởng" });
   }
   if (meta.orientation && meta.orientation !== 1) {
     items.push({ key: "exif", label: "Xoay EXIF", status: "WARNING", detail: `Ảnh có cờ xoay EXIF (${meta.orientation}); bản gốc được giữ nguyên, bản xem trước đã xoay đúng` });
   }
-  const dpi = v.width / (plan.widthCm / 2.54);
-  items.push({
-    key: "resolution",
-    label: "Độ phân giải tương đương",
-    status: dpi < 60 ? "WARNING" : "INFO",
-    detail: `≈ ${Math.round(dpi)} DPI ở ${plan.widthCm}×${plan.heightCm} cm. Chưa kiểm tra theo yêu cầu nhà in: không phải "sẵn sàng in".`,
-  });
+  // Phase 05.3: no production DPI validation (print specifications belong to the independent factory).
   const status = items.some((i) => i.status === "FAILED") ? "FAILED" : items.some((i) => i.status === "WARNING") ? "WARNING" : "PASSED";
   return { status, items };
 }

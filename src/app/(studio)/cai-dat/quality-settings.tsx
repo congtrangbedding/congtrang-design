@@ -97,10 +97,8 @@ export async function QualitySettingsSection({ client }: { client: HomiesClient 
               Dung lượng tối đa (MB)
               <Input name="maxFileMb" defaultValue={s.qc.maxFileMb} />
             </label>
-            <label className={row}>
-              DPI tối thiểu theo nhà in (trống = chưa cấu hình)
-              <Input name="minDpi" defaultValue={s.qc.minDpi ?? ""} />
-            </label>
+            {/* Phase 05.3: print DPI is the factory's responsibility; the stored value is kept unchanged (not used). */}
+            <input type="hidden" name="minDpi" value={s.qc.minDpi ?? ""} />
             <label className={row}>
               Kích thước ảnh thu nhỏ (px)
               <Input name="thumbnailSizes" defaultValue={s.thumbnailSizes.join(", ")} />

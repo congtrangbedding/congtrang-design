@@ -201,6 +201,14 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
   `src/modules/creative/usage.ts#recordProviderFailure` (ambiguous → PENDING `UNKNOWN_OUTCOME`, reconciled by a founder).
 - AI pages export `maxDuration = 300`; provider timeout ≤ 240 s (`providerTimeoutMs`).
 
+## Code map (V1.3 Core Rules V3.0)
+
+- `src/modules/rules/core-rules.ts` (5 rules, `homiesStandard` = HM-R05 from QC + human checks), `dna/smart-score.ts`
+  (`smart-3.0`, 4 criteria; `SMART_RUBRIC_HISTORY`), `dna/lean.ts` (`lean-3.0`), table `CoreRuleVersion`.
+- Production / print features: `PRODUCTION_FEATURES_RETIRED` in `library/print-spec.ts` (UI hidden, data kept).
+- Rules: one AI request for DNA + score; no AI for rule checks; never compare scores of different rubric versions;
+  HM-R05 never applied to external references; no production management in this app.
+
 ## Code map (V1.2 Smart Design Experience)
 
 - `src/modules/normalize/shape-detect.ts` (local detection, pure), `normalize.ts` (profile, QC, manual variant,

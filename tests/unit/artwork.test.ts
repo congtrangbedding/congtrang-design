@@ -162,7 +162,8 @@ describe("image validation and technical checks", () => {
     const v = await validateCandidateImage(await png());
     const r = await technicalReport(await png(), v, { aspectRatio: "3:2", widthCm: 60, heightCm: 40 });
     expect(r.status).toBe("PASSED");
-    expect(r.items.find((i) => i.key === "resolution")!.detail).toMatch(/không phải "sẵn sàng in"/);
+    // Phase 05.3: no production DPI validation (the factory owns print specifications).
+    expect(r.items.some((i) => i.key === "resolution" || /DPI/.test(i.detail ?? ""))).toBe(false);
   });
   it("crop and pad reach the target ratio without stretching", async () => {
     const sq = await png(1000, 1000);

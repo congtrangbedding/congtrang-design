@@ -11,7 +11,7 @@ import { requireMember } from "@/lib/auth";
 import { candidateStorage } from "@/lib/storage/supabase";
 import { VERSION_KIND_LABEL } from "@/modules/artwork/constants";
 import { MASTER_STATUS_LABEL, PRINT_STATUS_LABEL, getMasterDetail } from "@/modules/library/library";
-import { getPrintSpecs } from "@/modules/library/print-spec";
+import { PRODUCTION_FEATURES_RETIRED, getPrintSpecs } from "@/modules/library/print-spec";
 import { PROVIDER_KIND_LABEL, QC_STATUS_LABEL, type QcStatus } from "@/modules/quality/constants";
 import type { QcItem } from "@/modules/quality/technical-qc";
 import { archiveAction, metadataAction, printStatusAction, specCheckAction } from "../actions";
@@ -34,7 +34,8 @@ export default async function MasterDetailPage({ params }: { params: Promise<{ c
   const founder = role === "FOUNDER";
   const v = m.approval?.version ?? null;
   const urls = v ? await candidateStorage(supabase).signedUrls([v.previewKey], 1800) : {};
-  const specs = founder ? await getPrintSpecs(supabase) : [];
+  // Phase 05.3: production downloads / print checks are retired from the interface (data and module kept).
+  const specs = founder && !PRODUCTION_FEATURES_RETIRED ? await getPrintSpecs(supabase) : [];
   const f = d.founder[0] ?? null;
   const qcItems = (d.qc?.checks as unknown as QcItem[]) ?? [];
 
@@ -205,7 +206,7 @@ export default async function MasterDetailPage({ params }: { params: Promise<{ c
                 </ActionForm>
               </CardContent>
             </Card>
-            {m.status === "ACTIVE" ? (
+            {m.status === "ACTIVE" && !PRODUCTION_FEATURES_RETIRED ? (
               <Card data-testid="print-validation">
                 <CardHeader>
                   <CardTitle className="text-sm">Kiểm tra in</CardTitle>

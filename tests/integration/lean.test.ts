@@ -63,7 +63,7 @@ describe("LEAN: one request, computed score, cache", () => {
       smartTotal: 82,
       smartAvailable: 82,
       smartRank: "B",
-      learningValue: 8,
+      learningValue: null,
       confidence: "LOW",
       imageSource: "ORIGINAL",
       providerRequestId: "req_fake_lean",
@@ -117,20 +117,20 @@ describe("LEAN: one request, computed score, cache", () => {
     const partial = { ...mockLean().smartScore, commercialPotential: { score: null, reason: "Không đánh giá được từ ảnh" } };
     const r = await runDnaAnalysis(ctx.founder, { source: { referenceId: ref.id }, providerId: "OPENAI", requestKey: key(), confirmPaid: true, analysisMode: "LEAN" }, fakePaid(() => leanJson({ smartScore: partial, confidence: "LOW" }), calls));
     expect(calls).toHaveLength(1);
-    expect(r.analysis).toMatchObject({ smartTotal: null, smartAvailable: 62, smartRank: null });
-    expect(Number(r.analysis.smartCoverage)).toBe(0.75);
+    expect(r.analysis).toMatchObject({ smartTotal: null, smartAvailable: 58, smartRank: null });
+    expect(Number(r.analysis.smartCoverage)).toBe(0.7);
     expect((await listAnalyses(ctx.founder, ref.id)).map((a) => a.analysisMode)).toEqual(["LEAN"]);
   });
 
   it("an out-of-range score is rejected (INCOMPLETE, no score summary), never clipped", async () => {
     await priced();
     const { ref } = await reference();
-    const bad = { ...mockLean().smartScore, visualImpact: { score: 30, reason: "quá điểm" } };
+    const bad = { ...mockLean().smartScore, visualImpact: { score: 31, reason: "quá điểm" } };
     await expect(runDnaAnalysis(ctx.founder, { source: { referenceId: ref.id }, providerId: "OPENAI", requestKey: key(), confirmPaid: true, analysisMode: "LEAN" }, fakePaid(() => leanJson({ smartScore: bad })))).rejects.toThrow(/CHƯA HOÀN TẤT/);
     const rows = await listAnalyses(ctx.founder, ref.id);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ status: "INCOMPLETE", analysisMode: "LEAN", smartTotal: null, smartRank: null });
-    expect(rows[0]!.rawRejected).toContain("30");
+    expect(rows[0]!.rawRejected).toContain("31");
   });
 });
 
@@ -199,8 +199,8 @@ describe("LEAN: cost and safety controls", () => {
     const deps: DnaDeps = { visionFactory: (id, s) => { factoryCalls++; return createVisionProvider(id, s); } };
     const pkg = await manualDnaPackage(ctx.founder, { referenceId: ref.id }, deps, "LEAN");
     expect(pkg.prompt).toContain("smartScore");
-    expect(pkg.prompt).toContain('"maximum":25');
-    await expect(importManualDna(ctx.founder, { source: { referenceId: ref.id }, rawJson: leanJson({ smartScore: { ...mockLean().smartScore, learningValue: { score: 12, reason: "x" } } }), model: null, externalSource: "ChatGPT", attestImageAttached: true, analysisMode: "LEAN" }, deps)).rejects.toThrow(/smartScore\.learningValue\.score/);
+    expect(pkg.prompt).toContain('"maximum":30');
+    await expect(importManualDna(ctx.founder, { source: { referenceId: ref.id }, rawJson: leanJson({ smartScore: { ...mockLean().smartScore, commercialPotential: { score: 32, reason: "x" } } }), model: null, externalSource: "ChatGPT", attestImageAttached: true, analysisMode: "LEAN" }, deps)).rejects.toThrow(/smartScore\.commercialPotential\.score/);
     expect(await listAnalyses(ctx.founder, ref.id)).toHaveLength(0);
     const row = await importManualDna(ctx.founder, { source: { referenceId: ref.id }, rawJson: "```json\n" + leanJson() + "\n```", model: "gpt-x", externalSource: "ChatGPT", attestImageAttached: true, analysisMode: "LEAN" }, deps);
     expect(row).toMatchObject({ provider: "MANUAL", mode: "MANUAL_IMPORT", analysisMode: "LEAN", smartTotal: 82, smartRank: "B" });
@@ -249,7 +249,7 @@ describe("LEAN: independence, normalized input, library, database rules", () => 
     expect(scores.size).toBe(0);
     await runDnaAnalysis(ctx.founder, { source: { referenceId: ref.id }, providerId: "MOCK", requestKey: key(), confirmPaid: false, analysisMode: "LEAN" });
     scores = await latestScores(ctx.founder, [ref, plain.ref]);
-    expect(scores.get(ref.id)).toMatchObject({ total: 82, rank: "B", coverage: 1, learningValue: 8 });
+    expect(scores.get(ref.id)).toMatchObject({ total: 82, rank: "B", coverage: 1, learningValue: null, rubricVersion: "smart-3.0" });
     expect(scores.has(plain.ref.id)).toBe(false);
   });
 
