@@ -59,6 +59,10 @@ describe("Contextual catalog (zero AI)", () => {
     expect(names("DESIGN_STYLE", "SEASONAL", "tet-viet-nam")).toEqual(expect.arrayContaining(["Kawaii Việt hóa", "Festive Signature", "Modern Tết", "Minimal Luxury", "Traditional Illustration", "Contemporary Vietnamese Art"]));
     expect(names("DESIGN_STYLE", "KIDS", null)).toEqual(expect.arrayContaining(["Kawaii Kids", "Pastel Illustration", "Scandinavian Kids", "Storybook", "Adventure Kids", "Cute Animal Illustration"]));
     expect(names("DESIGN_STYLE", "GIFT", null)).toEqual(expect.arrayContaining(["Elegant Gift", "Romantic", "Minimal Luxury", "Handcrafted Illustration"]));
+    expect(names("DESIGN_STYLE", "SEASONAL", "tet-viet-nam")).toEqual(expect.arrayContaining(["Oriental Art Deco", "Vietnamese Heritage"]));
+    expect(names("DESIGN_STYLE", "FAMILY", null)).toEqual(expect.arrayContaining(["Japandi", "Scandinavian", "Modern Minimalism", "Cozy Home", "Modern Botanical", "Kawaii Family"]));
+    expect(names("DESIGN_STYLE", "LIVING_SET", null)).toEqual(expect.arrayContaining(["Japandi Living", "Modern Botanical", "Scandinavian Home", "Contemporary Geometry", "Signature Kitchen"]));
+    expect(names("DESIGN_STYLE", "SIGNATURE", null)).toEqual(expect.arrayContaining(["Oriental Art Deco", "Modern Luxury", "Vietnamese Heritage", "Premium Botanical", "Contemporary Art"]));
     expect(names("CHARACTER", "SEASONAL", "giang-sinh")).toEqual(expect.arrayContaining(["Ông già Noel", "Tuần lộc", "Người tuyết", "Gấu Giáng sinh", "Gấu Bắc Cực", "Chim cánh cụt", "Chú lùn", "Người bánh gừng"]));
     expect(names("CHARACTER", "SEASONAL", "tet-viet-nam")).toEqual(expect.arrayContaining(["Linh vật đúng năm", "Linh vật dễ thương", "Linh vật thần tài", "Gia đình linh vật", "Em bé đón Tết"]));
     expect(names("DECORATIVE_MOTIF", "SEASONAL", "giang-sinh")).toEqual(expect.arrayContaining(["Cây thông", "Bông tuyết", "Hộp quà", "Chuông vàng", "Kẹo gậy", "Vòng nguyệt quế", "Quả châu", "Caro Tartan", "Ngôi sao", "Cành thông"]));

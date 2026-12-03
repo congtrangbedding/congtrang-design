@@ -19,7 +19,7 @@
 
 ## Phase 05.2 REFINEMENT — Smart Creative Brief contextual options (V1.2.1, 2026-12-03)
 
-- Same 12 sections, same Creative Director. Catalog +81 SYSTEM options (9 business objectives, grouped customers,
+- Same 12 sections, same Creative Director. Catalog +91 SYSTEM options (9 business objectives, grouped customers,
   theme / line styles, grouped characters and motifs) and missing `group` / `defaultLanguage` attributes added to seed
   rows only (migration `20261210090000_v121_brief_catalog.sql`, additive, ON CONFLICT DO NOTHING).
 - Per-field AI control AUTO / USER_SELECTED / CUSTOM / NONE (`fieldModes`, brief-1.1; brief-1.0 snapshots derive it);
