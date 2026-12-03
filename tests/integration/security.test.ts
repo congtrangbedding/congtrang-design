@@ -254,3 +254,24 @@ describe("RLS: V1.1 Lean Smart Score columns (no new table)", () => {
     expect(upd.error).not.toBeNull();
   });
 });
+
+describe("RLS: V1.2 creative catalog and AI Auto Brief", () => {
+  it("RLS on; members read; writers insert (+ update for options); no DELETE; anon nothing; auto briefs immutable", async () => {
+    const rows = await rawQuery<{ t: string; rls: boolean; policies: string; del: boolean; anonSel: boolean }>(
+      `SELECT c.relname AS t, c.relrowsecurity AS rls, (SELECT string_agg(policyname || ':' || cmd, ',' ORDER BY policyname) FROM pg_policies p WHERE p.tablename = c.relname) AS policies,
+              has_table_privilege('authenticated', c.oid, 'DELETE') AS del, has_table_privilege('anon', c.oid, 'SELECT') AS "anonSel"
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relname IN ('CreativeAutoBrief', 'CreativeOption') ORDER BY 1`,
+    );
+    expect(rows).toEqual([
+      { t: "CreativeAutoBrief", rls: true, policies: "members read:SELECT,writers insert:INSERT", del: false, anonSel: false },
+      { t: "CreativeOption", rls: true, policies: "members read:SELECT,writers insert:INSERT,writers update:UPDATE", del: false, anonSel: false },
+    ]);
+    expect((await anonClient().from("CreativeOption").select("id").limit(1)).data ?? []).toHaveLength(0);
+    expect((await ctx.outsider.from("CreativeOption").select("id").limit(1)).data ?? []).toHaveLength(0);
+    expect((await ctx.viewer.from("CreativeAutoBrief").insert({ provider: "MANUAL", promptVersion: "x", configKey: "x", inputHash: "a".repeat(64), input: {}, status: "COMPLETED" })).error).not.toBeNull();
+    const h = await anonClient().rpc("app_health");
+    expect((h.data as { v120?: boolean }).v120).toBe(true);
+    // Evidence sources cannot be stored without their evidence URL (no fictional trend / sales data).
+    expect((await ctx.founder.from("CreativeOption").insert({ category: "DESIGN_THEME", key: "fake-trend", nameVi: "Xu hướng giả", source: "TREND_EVIDENCE" })).error).not.toBeNull();
+  });
+});

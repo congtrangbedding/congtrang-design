@@ -28,7 +28,7 @@ Details, reproduced defects and the checklist: docs/SMART_DESIGN_V12.md.
   creative direction A / B / C, catalog management in Bộ nhớ HOMIES.
 
 ### Verification (local)
-lint, typecheck, Vitest 464 (+28), Playwright 35 (+4), build.
+lint, typecheck, Vitest 465 (+29), Playwright 35 (+4), build.
 
 ### Known limitations
 - Detection accuracy on real photographs and live AI Auto Brief cost are UNVERIFIED.
