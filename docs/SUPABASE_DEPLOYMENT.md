@@ -29,7 +29,7 @@ project. The display name is not the database name or project ref; the app only 
 | 20261204090000 | phase05_library_release | — | applied 2026-12-01 (see §2c) |
 | 20261205090000 | v101_artwork_dna | — | applied 2026-12-01 (see §2d) |
 | 20261206090000 | phase051_reference_normalization | — | applied 2026-12-03 (see §2e) |
-| 20261207090000 | v110_lean_smart_score | — | **not applied** (awaiting founder approval) |
+| 20261207090000 | v110_lean_smart_score | — | applied 2026-12-03 (see §2f) |
 
 All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
 that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was
@@ -138,6 +138,14 @@ History of the earlier read-only check:
 - Additive only: two new tables (`ReferenceRegionDetection`, `ReferenceNormalization`, RLS, immutable), one nullable
   column `ReferenceArtwork.normalizationId`, two functions, storage delete policy recreated (also protects normalized
   outputs), `app_health` gains `phase051`. No existing row was changed.
+
+### 2f. V1.1 Lean Premium status on the cloud (2026-12-03)
+
+- **Applied 2026-12-03** with the founder's approval: sign-up OFF verified → backup `backups/cloud-2026-12-03T05-07-20/`
+  (42 tables, 18 storage files) → dry run listed only the V1.1 file → push → `pnpm supabase:check` all PASS (incl.
+  V1.1) → cloud smoke 39/39, cloud data identical to before.
+- Additive only: new nullable / defaulted columns and consistency constraints on `ReferenceArtworkAnalysis`, one index,
+  `app_health` gains `v110`. Existing analyses read as `analysisMode = 'DEEP'`; no row was rewritten.
 
 ### Applying future migrations (official workflow)
 

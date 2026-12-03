@@ -36,7 +36,7 @@ Not present in the repository (so not reused): a separate "Smart Reference Analy
 - [x] G. Reference library: score, rank, confidence, commercial status on cards; score filters; sorting; highlight.
 - [x] H. Settings (inside Cài đặt): default LEAN, cross-check off, LEAN/DEEP models, reuse, batch budget, workflow prefs.
 - [x] I. Error recovery: form, image, region and analysis kept on any failure; save retry without re-analysis.
-- [x] J. Additive migration (local applied + types regenerated). **Cloud: not applied (awaiting approval).**
+- [x] J. Additive migration (local applied + types regenerated). Cloud: applied 2026-12-03 (backup `backups/cloud-2026-12-03T05-07-20/`).
 - [x] K. Regression + new tests; L. production build; M. documentation.
 
 ## 3. LEAN scoring schema

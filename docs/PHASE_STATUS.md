@@ -12,7 +12,7 @@
 | 05 | Master Artwork Library & Release | ✅ DEVELOPMENT_COMPLETE + migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39). ⏳ UAT on production; live AI unverified | `v1.0.0-rc.1` (see `git log`: "feat: complete phase 05 …") |
 | 1.0.1 | HOMIES Artwork DNA Analyzer | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39); code pushed with the OpenAI hotfix. ⏳ live OpenAI/Gemini UNVERIFIED | `v1.0.1-rc.1` (see `git log`: "feat: add homies artwork dna analyzer") |
 | 05.1 | Product background removal (reference normalization) | ✅ Implemented + verified locally (synthetic fixtures, Mock / simulated AI). ✅ Migration applied to SUPPER-APP 2026-12-03 (check PASS, smoke 39/39); real-photo quality and live AI region suggestions UNVERIFIED | see `git log` ("feat: phase 05.1 …") |
-| 05.1 (V1.1) | Lean Premium optimization: Smart Score, LEAN analysis, global loading, auto step navigation | ✅ Implemented + verified locally (fake / MOCK providers). ⏳ Migration `20261207090000` NOT applied to SUPPER-APP; live LEAN cost UNVERIFIED | see `git log` ("feat: v1.1 lean premium …") |
+| 05.1 (V1.1) | Lean Premium optimization: Smart Score, LEAN analysis, global loading, auto step navigation | ✅ Implemented + verified locally (fake / MOCK providers). ✅ Migration `20261207090000` applied to SUPPER-APP 2026-12-03 (check PASS, smoke 39/39); live LEAN cost UNVERIFIED | see `git log` ("feat: v1.1 lean premium …") |
 
 ## Phase 05.1 — LEAN PREMIUM OPTIMIZATION (HOMIES AI Design Studio LEAN PREMIUM V1.1, 2026-12-03)
 
@@ -34,7 +34,7 @@ lint, typecheck, Vitest 436 (+33), Playwright 31 (+6), build.
 
 ### Known limitations
 - Live LEAN cost (target 500–1,000 VND / image) and real-image score quality are UNVERIFIED (no paid call made).
-- Migration not yet on SUPPER-APP: apply it before deploying this code (health reports `v110`).
+- Migration applied to SUPPER-APP on 2026-12-03 (backup `backups/cloud-2026-12-03T05-07-20/`); health reports `v110`.
 
 
 ## Phase 05.1: Product background removal / reference normalization (2026-12-03)
