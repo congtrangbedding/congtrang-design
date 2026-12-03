@@ -28,7 +28,7 @@ project. The display name is not the database name or project ref; the app only 
 | 20261203090100 | phase04_seed | — | applied 2026-12-01 |
 | 20261204090000 | phase05_library_release | — | applied 2026-12-01 (see §2c) |
 | 20261205090000 | v101_artwork_dna | — | applied 2026-12-01 (see §2d) |
-| 20261206090000 | phase051_reference_normalization | — | **not applied** (awaiting founder approval) |
+| 20261206090000 | phase051_reference_normalization | — | applied 2026-12-03 (see §2e) |
 
 All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
 that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was
@@ -126,6 +126,17 @@ History of the earlier read-only check:
   (must list only `20261205090000_v101_artwork_dna.sql`) → push → `pnpm supabase:check` (DNA analyzer PASS) →
   `pnpm build && pnpm supabase:smoke-cloud --confirm-cloud` → push the code (Vercel). Apply the migration **before**
   deploying the code.
+
+### 2e. Phase 05.1 (reference normalization) status on the cloud (2026-12-03)
+
+- **Applied 2026-12-03** with the founder's approval: sign-up OFF verified (`disable_signup: true`) → backup
+  `backups/cloud-2026-12-03T04-13-55/` (40 tables, 12 storage files) → dry run listed only the Phase 05.1 file → push →
+  `pnpm supabase:check` all PASS (incl. Phase 05.1) → cloud smoke 39/39, cloud data identical to before.
+- Smoke script adjusted: the founder reclassified HM-GOLDEN-SEASONAL-001 as `POSITIVE_REFERENCE` (2026-12-03 03:23 UTC),
+  so the retrieval check now follows the reference's current classification instead of assuming it is still Golden.
+- Additive only: two new tables (`ReferenceRegionDetection`, `ReferenceNormalization`, RLS, immutable), one nullable
+  column `ReferenceArtwork.normalizationId`, two functions, storage delete policy recreated (also protects normalized
+  outputs), `app_health` gains `phase051`. No existing row was changed.
 
 ### Applying future migrations (official workflow)
 

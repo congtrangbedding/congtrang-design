@@ -389,7 +389,7 @@ async function main() {
     record("Historical AI evaluation stored separately (94 / 90)", ai?.aestheticScore === 94 && ai.commercialScore === 90, `${evals.data?.length ?? 0} evaluation(s) in total`);
     const golden = await c.from("ReferenceArtwork").select("goldenCode, imageStatus, title").eq("goldenCode", "HM-GOLDEN-SEASONAL-001").maybeSingle();
     // Either still awaiting the founder's original, or uploaded by the founder (never a generated substitute).
-    const goldenImg = await c.from("ReferenceArtwork").select("imageStatus, storageKey, sha256, sourceArtworkVersionId").eq("goldenCode", "HM-GOLDEN-SEASONAL-001").maybeSingle();
+    const goldenImg = await c.from("ReferenceArtwork").select("imageStatus, storageKey, sha256, sourceArtworkVersionId, classification").eq("goldenCode", "HM-GOLDEN-SEASONAL-001").maybeSingle();
     const gi = goldenImg.data;
     record("Golden Reference HM-GOLDEN-SEASONAL-001 (awaiting upload, or the founder's uploaded original)",
       !!gi && (gi.imageStatus === "AWAITING_UPLOAD" ? !gi.storageKey : Boolean(gi.storageKey && gi.sha256)), golden.data?.imageStatus);
@@ -437,8 +437,12 @@ async function main() {
     const suggestion = await suggestContext(c, project);
     const { payload } = await buildContext(c, project, { withImages: false });
     const goldenRef = payload.references.find((r) => r.goldenCode === "HM-GOLDEN-SEASONAL-001");
-    record("Knowledge retrieval selects HM-GOLDEN-SEASONAL-001 for a SEASONAL project (image availability matches its status)",
-      !!goldenRef && goldenRef.imageAvailable === (gi?.imageStatus === "UPLOADED") && suggestion.golden.length >= 1);
+    // The founder may reclassify this reference (e.g. GOLDEN → POSITIVE); retrieval must follow the CURRENT classification.
+    const stillGolden = gi?.classification === "GOLDEN_REFERENCE";
+    const inGoldenGroup = suggestion.golden.some((r) => r.goldenCode === "HM-GOLDEN-SEASONAL-001");
+    record("Knowledge retrieval includes HM-GOLDEN-SEASONAL-001 for a SEASONAL project, grouped by its current classification (image availability matches its status)",
+      !!goldenRef && goldenRef.imageAvailable === (gi?.imageStatus === "UPLOADED") && inGoldenGroup === stillGolden,
+      `classification=${gi?.classification} inContext=${!!goldenRef} imageAvailable=${goldenRef?.imageAvailable} status=${gi?.imageStatus} goldenGroup=${suggestion.golden.length}`);
     const pkg = conceptsPrompt(payload);
     const schema = toProviderJsonSchema(conceptsOutputSchema);
     record("Manual provider package (prompt + JSON schema) built from cloud knowledge",
