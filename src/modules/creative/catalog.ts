@@ -207,10 +207,17 @@ export async function memorySuggestions(
   const negatives = all.filter((x) => x.r.classification === "NEGATIVE_REFERENCE").sort((a, b) => b.theme - a.theme).slice(0, 3).map((x) => ({ ...x, diversity: 0, total: x.theme + x.line }));
   const pick = [...positives, ...negatives];
   const thumbs = await displayThumbUrls(client, pick.map((x) => meta.get(x.r.id)!).filter(Boolean));
+  // Product colours: the displayed normalization's palette is measured from product pixels only (outside the mask is
+  // ignored); the reference palette may be a whole-photo measurement (sofa, floor, banner) and is used only for flat artwork.
+  const normIds = pick.map((x) => meta.get(x.r.id)?.normalizationId).filter((v): v is string => Boolean(v));
+  const normPalettes = new Map(
+    normIds.length ? ((await client.from("ReferenceNormalization").select("id, palette").in("id", normIds)).data ?? []).map((n) => [n.id, Array.isArray(n.palette) ? (n.palette as { hex: string }[]) : []]) : [],
+  );
   const toView = (x: (typeof pick)[number]): MemorySuggestion => {
     const m = meta.get(x.r.id);
     const normalized = thumbs.normalized.has(x.r.id);
-    const productPalette = m && (m.normalizationId || m.imageType === "FLAT_ARTWORK") && Array.isArray(m.colorPalette) ? (m.colorPalette as { hex: string }[]).map((c) => c.hex).slice(0, 6) : [];
+    const normPalette = m?.normalizationId ? (normPalettes.get(m.normalizationId) ?? []) : [];
+    const productPalette = (normPalette.length ? normPalette : m && m.imageType === "FLAT_ARTWORK" && Array.isArray(m.colorPalette) ? (m.colorPalette as { hex: string }[]) : []).map((c) => c.hex).slice(0, 6);
     return {
       id: x.r.id,
       title: x.r.title,

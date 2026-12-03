@@ -78,6 +78,7 @@ test("V1.2 existing reference repair: free local detection → round product →
   await expect(page).toHaveURL(/\/bo-nho\?moi=/);
   await page.getByTestId("new-reference-card").click();
 
+  await page.getByTestId("tab-chuan-hoa").click();
   await page.getByTestId("detect-local").click();
   await expect(page.getByTestId("local-detection")).toContainText("Tròn");
   await page.getByTestId("apply-local-detection").click();
@@ -86,8 +87,11 @@ test("V1.2 existing reference repair: free local detection → round product →
   await expect(page.getByTestId("region-before-after")).toBeVisible();
   await page.getByTestId("region-confirm").check();
   await page.getByTestId("region-process").click();
+  await expect(page.getByTestId("panel-dna")).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId("tab-lich-su").click();
   await expect(page.getByTestId("normalization-history")).toContainText("Tách nền theo hình sản phẩm", { timeout: 15_000 });
   await expect(page.getByTestId("normalization-history")).toContainText("Hình dạng: Tròn");
+  await page.getByTestId("tab-tong-quan").click();
   await page.getByTestId("view-ORIGINAL").click();
 
   await page.goto("/bo-nho");
@@ -100,7 +104,13 @@ test("V1.2 existing reference repair: free local detection → round product →
 test("V1.2 invalid geometry: a concave 4-corner selection cannot be confirmed", async ({ page }) => {
   await page.goto("/bo-nho");
   await page.getByText("Merry Christmas — Caro đỏ (fixture)").first().click();
+  await page.getByTestId("tab-chuan-hoa").click();
   await page.getByTestId("method-PERSPECTIVE_QUAD").click();
+  // The product ratio is never taken from the photo: it must be confirmed first.
+  await expect(page.getByTestId("aspect-needed")).toBeVisible();
+  await expect(page.getByTestId("region-confirm")).toBeDisabled();
+  await page.getByTestId("aspect-3-2").click();
+  await expect(page.getByTestId("aspect-chosen")).toContainText("1.50");
   await page.getByTestId("handle-c2").scrollIntoViewIfNeeded();
   const stage = (await page.getByTestId("region-stage").boundingBox())!;
   const h = (await page.getByTestId("handle-c2").boundingBox())!;

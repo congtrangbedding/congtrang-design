@@ -56,8 +56,10 @@ test("seeded HM-EXP-0001 is shown correctly with AI scores kept separate", async
   await page.goto("/bo-nho?loai=GOLDEN_REFERENCE");
   await page.getByRole("link", { name: /Dê mang lộc về/ }).click();
   await expect(page.getByTestId("golden-code")).toHaveText("HM-GOLDEN-SEASONAL-001");
-  await expect(page.getByText("Chưa có ảnh gốc")).toBeVisible();
+  await expect(page.getByText("Chưa có ảnh gốc. Hãy tải lên file gốc thật")).toBeVisible();
+  await page.getByTestId("tab-danh-gia").click();
   const founder = page.getByTestId("founder-evaluations");
+  await expect(founder).toBeVisible();
   await expect(founder).toContainText("HM-EXP-0001");
   await expect(founder.getByTestId("expert-comment")).toContainText("màu sắc bắt mắt dễ tạo ấn tượng");
   const ai = page.getByTestId("ai-evaluations");
@@ -89,6 +91,8 @@ test("founder uploads a real reference, evaluates it, and data persists after re
   expect(imgRes.status()).toBe(200);
   expect(imgRes.headers()["content-type"]).toBe("image/webp");
 
+  // Founder evaluation is optional and lives in its own tab.
+  await page.getByTestId("tab-danh-gia").click();
   // Empty scores are rejected (no default).
   await page.getByRole("button", { name: "Lưu đánh giá mới" }).click();
   await expect(page.getByText("Bắt buộc nhập điểm.").first()).toBeVisible();
@@ -199,6 +203,7 @@ test("DNA analyzer: labelled MOCK analysis fills empty fields, user edits, saves
   await expect(page).toHaveURL(/\/bo-nho\/[a-z0-9-]+$/);
   await expect(page.getByTestId("reference-title")).toHaveText("Dê DNA E2E");
   await expect(page.getByTestId("reference-palette")).toBeVisible();
+  await page.getByTestId("tab-dna").click();
   await expect(page.getByTestId("dna-history")).toContainText("MOCK");
   await expect(page.getByTestId("dna-history")).toContainText("đã xác nhận 1 lần");
   // Existing values are preserved by default: the user's title is not pre-selected for replacement.

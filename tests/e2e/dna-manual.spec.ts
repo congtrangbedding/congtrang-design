@@ -99,6 +99,7 @@ test("DNA manual import keeps the form, fills empty fields, and the saved refere
   await expect(page.getByTestId("reference-title")).toHaveText("Thảm tròn Giáng Sinh kẻ tartan đỏ");
   await expect(page.getByText("Thảm tròn màu đỏ hoạ tiết kẻ tartan").first()).toBeVisible();
   await expect(page.getByTestId("reference-palette")).toBeVisible();
+  await page.getByTestId("tab-dna").click();
   await expect(page.getByTestId("dna-history")).toContainText("MANUAL");
   await expect(page.getByTestId("dna-history")).toContainText("đã xác nhận 1 lần");
   expect(errors.filter((e) => /hydrat|nest|<form>/i.test(e))).toEqual([]);

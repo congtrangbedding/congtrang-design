@@ -10,6 +10,7 @@ import { Input, Select } from "@/components/ui/form-controls";
 import { LoadingButton } from "@/components/ui/loading";
 import type { ProviderStatus } from "@/modules/dna/view";
 import { IMAGE_TYPES, IMAGE_TYPE_LABEL, PRODUCT_SHAPES, SHAPE_CONFIDENCE_OK, SHAPE_LABEL, type ImageType, type ProductShape, type ShapeDetection } from "@/modules/normalize/shape-detect";
+import { useReferenceTabs } from "@/components/reference-tabs";
 import { RegionEditor } from "./region-editor";
 
 export type ImageProfile = { imageType: ImageType | null; productShape: ProductShape | null; source: string | null; confidence: number | null };
@@ -27,6 +28,7 @@ export function NormalizeWorkbench({
   providers,
   canWrite,
   profile,
+  onProcessed,
 }: {
   referenceId: string;
   imageUrl: string | null;
@@ -35,8 +37,10 @@ export function NormalizeWorkbench({
   providers: ProviderStatus[];
   canWrite: boolean;
   profile: ImageProfile;
+  onProcessed?: () => void;
 }) {
   const router = useRouter();
+  const tabs = useReferenceTabs();
   const [pending, start] = useTransition();
   const [detection, setDetection] = useState<ShapeDetection | null>(null);
   const [applied, setApplied] = useState(0);
@@ -136,6 +140,8 @@ export function NormalizeWorkbench({
         initialShape={applied && detection ? detection.shape : (profile.productShape ?? null)}
         imageType={type}
         detection={applied && detection ? { source: "LOCAL", confidence: detection.confidence } : null}
+        // After a saved normalized image: move to the DNA tab (nothing is run there; analysis stays a user action).
+        onProcessed={onProcessed ?? (() => tabs?.advance("dna"))}
       />
 
       {canWrite ? (
@@ -160,6 +166,7 @@ export function NormalizeWorkbench({
                 if (r.ok) {
                   setFile(null);
                   router.refresh();
+                  tabs?.advance("dna");
                 }
               })
             }

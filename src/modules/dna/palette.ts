@@ -23,3 +23,31 @@ export function largestRemainder(weights: number[], total: number): number[] {
 export function palettePercents(palette: { proportion: number }[]): number[] {
   return largestRemainder(palette.map((c) => c.proportion), 100);
 }
+
+/** Where a palette was measured (Phase 05.2 hotfix). Only PRODUCT_REGION colours describe the artwork itself. */
+export type PaletteOrigin = "PRODUCT_REGION" | "WHOLE_IMAGE" | "UNKNOWN";
+export const PALETTE_ORIGIN_LABEL: Record<PaletteOrigin, string> = {
+  PRODUCT_REGION: "Màu vùng sản phẩm",
+  WHOLE_IMAGE: "Màu toàn ảnh nguồn (có thể lẫn màu nền, sofa, sàn, tường, banner)",
+  UNKNOWN: "Màu đã lưu (chưa rõ nguồn đo: chưa xác minh là màu sản phẩm)",
+};
+
+const sameHexes = (a: { hex: string }[], b: { hex: string }[]) => a.length === b.length && a.every((c, i) => c.hex.toUpperCase() === b[i]!.hex.toUpperCase());
+
+/**
+ * Origin of the palette stored on a reference (applied from a DNA analysis): the analysis whose measured palette equals
+ * it tells whether only product pixels were measured (normalized product / confirmed upload region) or the whole photo.
+ * A whole-image palette counts as product colour only for a confirmed FLAT_ARTWORK (the image IS the artwork).
+ */
+export function appliedPaletteOrigin(
+  palette: { hex: string }[] | null,
+  analyses: { palette: { hex: string }[]; imageSource: string | null; technical: { paletteSource?: string } | null }[],
+  imageType: string | null,
+): PaletteOrigin | null {
+  if (!palette?.length) return null;
+  const a = analyses.find((x) => sameHexes(x.palette, palette));
+  if (!a) return "UNKNOWN";
+  const product = a.technical?.paletteSource === "NORMALIZED_PRODUCT" || a.imageSource === "NORMALIZED_PRODUCT" || a.imageSource === "UPLOAD_REGION";
+  if (product) return "PRODUCT_REGION";
+  return imageType === "FLAT_ARTWORK" ? "PRODUCT_REGION" : "WHOLE_IMAGE";
+}

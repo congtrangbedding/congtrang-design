@@ -16,6 +16,29 @@
 | 05.2 (V1.2) | Smart Design Experience: image normalization fixes, Smart Shape Detection, Smart Creative Brief | ✅ Implemented + verified locally (synthetic fixtures, mock / fake providers). ✅ Migration `20261208090000` applied to SUPPER-APP 2026-12-03; real-photo detection accuracy and live AI Auto Brief UNVERIFIED | see `git log` ("feat: v1.2 smart design …") |
 | 05.3 (V1.3) | Ecommerce Lean Core Rules V3.0: 5 rules, Smart Score V3.0 (4 criteria), production scope retired from the UI | ✅ Implemented + verified locally. ✅ Migration `20261209090000` applied to SUPPER-APP 2026-12-03 (check PASS, smoke 39/39) | see `git log` ("feat: v1.3 core rules …") |
 | 05.2 refinement (V1.2.1) | Smart Creative Brief: contextual options, per-field AI control, theme-first memory, sticky action bar | ✅ Implemented + verified locally. ⏳ Migration `20261210090000` (catalog seed) NOT applied to SUPPER-APP | see `git log` ("feat: v1.2.1 …") |
+| 05.2 hotfix (V1.2.2) | Reference image editor & detail UX: editor overlay fix, confirmed product ratio, product-only colours, 5 tabs, changed-only DNA comparison | ✅ Implemented + verified locally (synthetic 1122×1402 portrait photo). No migration. ⏳ Not deployed; real-photo check on production pending | see `git log` ("fix: phase 05.2 hotfix …") |
+
+## Phase 05.2 HOTFIX — Reference image editor & detail UX (V1.2.2, 2026-12-03)
+
+- Root cause of the "green stage": `vector-effect="non-scaling-stroke"` was set on the SVG `<g>`; the property is not
+  inherited, so the 2-unit stroke in the 0–1 viewBox (twice the image size) painted the whole photo opaque green. The
+  image itself loaded (reproduced: `complete`, 1122×1402). Fixed on each shape; regression test in unit + E2E pixel check.
+- Image lifecycle: LOADING / LOADED / ERROR (onLoad / onError + pre-hydration check), handles and overlay only on a
+  loaded image, explicit error with "Tải lại ảnh" (new signed URL via refresh); preview / confirm disabled until loaded.
+  Buckets stay private.
+- Four-corner flattening never uses the photo ratio: the product ratio must be confirmed (3:2, 1:1, 3:1, 2:3, estimate
+  from the corners, or custom W × H). "Hình tròn" merged into the ellipse method as a "khóa hình tròn" option.
+- Colours: "Màu vùng sản phẩm" = displayed normalization palette (pixels outside the mask ignored); the stored reference
+  palette is labelled by where it was measured (whole photo vs product region, `appliedPaletteOrigin`); memory
+  suggestions use the normalization palette. Old palettes kept and listed in Lịch sử. No AI for colours.
+- Detail page: 5 client tabs (Tổng quan, Chuẩn hóa ảnh, DNA & Smart Score, Đánh giá (tùy chọn), Lịch sử); panels stay
+  mounted (no lost input, no refetch), `?tab=` kept; `items-start` grid (no stretched image card); print check hidden.
+  Saving a normalization moves to the DNA tab when auto advance is on; nothing is run there.
+- DNA comparison: changed fields only by default, "Chọn tất cả trường thay đổi", "Bỏ chọn tất cả", "Xem cả trường
+  không thay đổi", full-width textareas for long values, one confirmation for the selected group; user values never
+  pre-selected.
+- No migration, no schema change, no AI call added. Verification: lint, typecheck, Vitest 479, Playwright 41, build.
+- Limitation: verified with a synthetic real-size photo; the founder's actual photo on production is not yet checked.
 
 ## Phase 05.2 REFINEMENT — Smart Creative Brief contextual options (V1.2.1, 2026-12-03)
 

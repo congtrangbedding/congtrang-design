@@ -218,6 +218,9 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
   `components/creative/smart-brief-form.tsx`, `y-tuong/brief-actions.ts`, `bo-nho/danh-muc`.
 - Rules: detection only proposes; never infer shape from the photo frame; no automatic ratio tags; catalog options
   are archived not deleted; project snapshots copy names; NO_TEXT is an explicit empty exact text; no fictional trends.
+- V1.2.2 hotfix: reference detail = 5 client tabs (`components/reference-tabs.tsx`, `lib/reference-tabs.ts`; panels stay
+  mounted). Region editor: set `vector-effect` on each SVG shape (not inherited), edit only a LOADED image, four-corner
+  ratio must be confirmed by the user. Product colours only from the confirmed region (`dna/palette.ts#appliedPaletteOrigin`).
 
 ## Code map (V1.1 Lean Premium: Smart Score, loading, auto advance)
 

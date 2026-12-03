@@ -77,6 +77,7 @@ test("V1.1 reference workflow: LEAN (MOCK) → Smart Score → auto advance with
 
   // The saved reference keeps the LEAN analysis in its immutable history; nothing was re-run.
   await page.getByText("Thảm LEAN E2E").first().click();
+  await page.getByTestId("tab-dna").click();
   await expect(page.getByTestId("dna-history").locator("li")).toHaveCount(1);
   await expect(page.getByTestId("dna-history")).toContainText("82/100 · hạng B");
 });
@@ -99,6 +100,7 @@ test("V1.1 product region during creation: LEAN analyses the confirmed region, s
   await expect(card.getByTestId("card-normalized")).toBeVisible();
   await card.click();
   await expect(page.getByTestId("image-views")).toBeVisible();
+  await page.getByTestId("tab-lich-su").click();
   await expect(page.getByTestId("normalization-history")).toContainText("Đang hiển thị");
 });
 

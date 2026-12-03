@@ -22,6 +22,7 @@ async function createPhotoReference(page: import("@playwright/test").Page, title
 
 test("Phase 05.1: select a product region, preview in the browser, process, switch views, original preserved", async ({ page }) => {
   await createPhotoReference(page, "Thảm tròn chụp thực tế E2E", 501);
+  await page.getByTestId("tab-chuan-hoa").click();
   const section = page.getByTestId("normalize-section");
   await expect(section).toBeVisible();
   await page.getByTestId("method-ELLIPSE_MASK").click();
@@ -39,12 +40,17 @@ test("Phase 05.1: select a product region, preview in the browser, process, swit
   await expect(page.getByTestId("region-process")).toBeDisabled();
   await page.getByTestId("region-confirm").check();
   await page.getByTestId("region-process").click();
-  await expect(page.getByText("Đã lưu vùng chọn và tạo artwork chuẩn hóa. Ảnh gốc được giữ nguyên.")).toBeVisible();
+  await expect(page.getByText("Đã lưu vùng chọn và tạo artwork chuẩn hóa. Ảnh gốc được giữ nguyên.")).toBeAttached();
+  // Auto advance: a saved normalization moves to the DNA tab (nothing is run there).
+  await expect(page.getByTestId("panel-dna")).toBeVisible();
+  await expect(page).toHaveURL(/tab=dna/);
 
+  await page.getByTestId("tab-tong-quan").click();
   await expect(page.getByTestId("image-views")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("normalized-image")).toBeVisible();
   await page.getByTestId("view-COMPARE").click();
   await expect(page.getByText("Ảnh gốc (giữ nguyên)")).toBeVisible();
+  await page.getByTestId("tab-lich-su").click();
   await expect(page.getByTestId("normalization-history")).toContainText("Đang hiển thị");
   await expect(page.getByTestId("normalization-history")).toContainText("Tách vùng tròn / ellipse");
 
@@ -54,6 +60,7 @@ test("Phase 05.1: select a product region, preview in the browser, process, swit
 
 test("Phase 05.1: save a region only, then process it from the batch page", async ({ page }) => {
   await createPhotoReference(page, "Thảm xử lý hàng loạt E2E", 502);
+  await page.getByTestId("tab-chuan-hoa").click();
   await page.getByTestId("method-RECT_CROP").click();
   await page.getByTestId("region-confirm").check();
   await page.getByTestId("region-save-only").click();
