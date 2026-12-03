@@ -205,6 +205,17 @@ async function loadSource(client: HomiesClient, source: DnaSource, deps: DnaDeps
   }
 }
 
+/** The displayed normalized PNG of a reference (null if unavailable; never blocks the analysis). */
+async function loadNormalizedOutput(client: HomiesClient, normalizationId: string, deps: DnaDeps): Promise<Buffer | null> {
+  const { data } = await client.from("ReferenceNormalization").select("storageKey, status").eq("id", normalizationId).maybeSingle();
+  if (!data?.storageKey || data.status !== "PROCESSED") return null;
+  try {
+    return await (deps.referenceStorage ?? referenceStorage)(client).get(data.storageKey);
+  } catch {
+    return null;
+  }
+}
+
 export type PreparedDna = {
   reference: Tables<"ReferenceArtwork"> | null;
   technical: TechnicalDna;
@@ -235,7 +246,11 @@ export async function prepareDna(client: HomiesClient, source: DnaSource, deps: 
   }
   const settings = await getDnaSettings(client);
   const vocab = vocabularyFrom(settings);
-  const [palette, preview, context] = await Promise.all([extractPalette(loaded.data), analysisPreview(loaded.data), loadContext(client, vocab)]);
+  // Smart colour (Phase 05.1): with a processed normalization, measure only the product pixels (outside the mask is
+  // transparent and ignored), so floors, walls and banners never become design colours.
+  const normalized = loaded.reference?.normalizationId ? await loadNormalizedOutput(client, loaded.reference.normalizationId, deps) : null;
+  technical.paletteSource = normalized ? "NORMALIZED_PRODUCT" : "ORIGINAL";
+  const [palette, preview, context] = await Promise.all([extractPalette(normalized ?? loaded.data), analysisPreview(loaded.data), loadContext(client, vocab)]);
   return { reference: loaded.reference, technical, palette, previewBase64: preview.toString("base64"), context, vocab, system: DNA_SYSTEM, user: buildDnaUser(context, technical) };
 }
 
@@ -253,6 +268,8 @@ function pricing(settings: AiSettings, id: VisionProviderId) {
 }
 
 export const configKeyFor = (provider: string, model: string | null) => `${provider}:${model ?? "-"}:${DNA_PROMPT_VERSION}`;
+/** A new confirmed normalization changes the measured palette, so it is part of the cache key. */
+const paletteKey = (prep: Pick<PreparedDna, "reference">) => (prep.reference?.normalizationId ? `:norm:${prep.reference.normalizationId}` : "");
 
 export function estimateDnaCost(settings: AiSettings, providerId: VisionProviderId, promptChars: number) {
   return estimateCostVnd(pricing(settings, providerId), { promptChars, images: IMAGE_WEIGHT, maxOutputTokens: Math.min(settings.maxOutputTokens, DNA_MAX_OUTPUT_TOKENS) });
@@ -272,7 +289,7 @@ export async function estimateDna(client: HomiesClient, source: DnaSource, provi
   const provider = (deps.visionFactory ?? createVisionProvider)(providerId, ai);
   const prep = await prepareDna(client, source, deps);
   const e = provider.isPaid ? estimateDnaCost(ai, providerId, prep.system.length + prep.user.length) : { costVnd: 0 };
-  const cached = await findCachedAnalysis(client, prep.technical.sha256, configKeyFor(providerId, provider.model));
+  const cached = await findCachedAnalysis(client, prep.technical.sha256, configKeyFor(providerId, provider.model) + paletteKey(prep));
   const ceiling = provider.isPaid ? dnaSettings.maxCostPerImageVnd : null;
   return {
     provider: providerId,
@@ -370,7 +387,7 @@ export async function runDnaAnalysis(client: HomiesClient, args: RunDnaArgs, dep
   const provider = (deps.visionFactory ?? createVisionProvider)(args.providerId, ai);
   if (provider.notConfiguredReason) throw new DomainError(provider.notConfiguredReason);
   const prep = await prepareDna(client, args.source, deps);
-  const configKey = configKeyFor(args.providerId, provider.model);
+  const configKey = configKeyFor(args.providerId, provider.model) + paletteKey(prep);
 
   if (!args.force) {
     const cached = await findCachedAnalysis(client, prep.technical.sha256, configKey);

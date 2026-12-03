@@ -6,6 +6,9 @@
 import sharp from "sharp";
 import { getMaxUploadBytes, IMAGE_LIMITS } from "@/lib/config";
 import { ImageValidationError, validateImage } from "@/lib/image-validation";
+import { largestRemainder } from "./palette";
+
+export { largestRemainder, palettePercents } from "./palette";
 
 export type PaletteColor = { hex: string; proportion: number };
 export type TechnicalDna = {
@@ -19,6 +22,8 @@ export type TechnicalDna = {
   hasAlpha: boolean;
   aspectRatio: { exact: string; decimal: number; nearestStandard: string | null };
   orientation: "LANDSCAPE" | "PORTRAIT" | "SQUARE";
+  /** Phase 05.1: where the palette was measured (product pixels of the confirmed normalization, or the whole original). */
+  paletteSource?: "NORMALIZED_PRODUCT" | "ORIGINAL";
 };
 
 const STANDARD_RATIOS: [number, number][] = [
@@ -117,8 +122,8 @@ export async function extractPalette(data: Buffer, maxColors = 6): Promise<Palet
   clusters = merged.sort((a, b) => b.n - a.n);
   const total = px.length;
   const kept = clusters.filter((x) => x.n / total >= 0.03).slice(0, maxColors);
-  const keptTotal = kept.reduce((s, x) => s + x.n, 0);
-  return kept.map((x) => ({ hex: hex(x.c), proportion: Math.round((x.n / keptTotal) * 1000) / 1000 }));
+  const shares = largestRemainder(kept.map((x) => x.n), 1000);
+  return kept.map((x, i) => ({ hex: hex(x.c), proportion: shares[i]! / 1000 }));
 }
 
 export class DnaImageError extends Error {}

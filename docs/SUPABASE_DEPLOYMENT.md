@@ -28,6 +28,7 @@ project. The display name is not the database name or project ref; the app only 
 | 20261203090100 | phase04_seed | — | applied 2026-12-01 |
 | 20261204090000 | phase05_library_release | — | applied 2026-12-01 (see §2c) |
 | 20261205090000 | v101_artwork_dna | — | applied 2026-12-01 (see §2d) |
+| 20261206090000 | phase051_reference_normalization | — | **not applied** (awaiting founder approval) |
 
 All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
 that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was

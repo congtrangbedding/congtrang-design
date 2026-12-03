@@ -11,6 +11,32 @@
 | 04 | Quality Control & Approval | ✅ Implemented + verified locally (Mock + Manual, simulated paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + cloud smoke 39/39). ⏳ Live OpenAI/Gemini vision UNVERIFIED | see `git log` ("feat: complete phase 04 …") |
 | 05 | Master Artwork Library & Release | ✅ DEVELOPMENT_COMPLETE + migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39). ⏳ UAT on production; live AI unverified | `v1.0.0-rc.1` (see `git log`: "feat: complete phase 05 …") |
 | 1.0.1 | HOMIES Artwork DNA Analyzer | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39); code pushed with the OpenAI hotfix. ⏳ live OpenAI/Gemini UNVERIFIED | `v1.0.1-rc.1` (see `git log`: "feat: add homies artwork dna analyzer") |
+| 05.1 | Product background removal (reference normalization) | ✅ Implemented + verified locally (synthetic fixtures, Mock / simulated AI). ⏳ Migration NOT applied to SUPPER-APP; real-photo quality and live AI region suggestions UNVERIFIED | see `git log` ("feat: phase 05.1 …") |
+
+## Phase 05.1: Product background removal / reference normalization (2026-12-03)
+
+Details and measured quality: docs/REFERENCE_NORMALIZATION.md.
+
+### Delivered (IMPLEMENTED)
+- Pure TypeScript geometry (homography + bilinear, rectangle, ellipse, polygon masks) shared by browser preview and
+  server render; Sharp for decoding / PNG / previews. No OpenCV.js, GPU, Python or paid service.
+- Region editor on the reference detail page (4 corners, rectangle, ellipse, polygon, zoom, reset, browser preview,
+  confirmation), optional AI region suggestion with the existing vision providers (budget, cache, reconciliation).
+- Immutable history (`ReferenceRegionDetection`, `ReferenceNormalization`), displayed output pointer, protected storage.
+- Library cards and detail page prefer the confirmed normalized artwork; views original / normalized / before-after.
+- Smart colour on product pixels only; colour percentages always sum to 100 %.
+- Batch processing of confirmed regions on the "Phân tích DNA nhiều ảnh" page.
+- Fix found while testing: the DNA batch page embed `ReferenceArtworkAnalysis(count)` became ambiguous after V1.0.1
+  (two foreign keys) → PGRST201; now uses the explicit foreign key.
+
+### Verification (local)
+lint, typecheck, Vitest 403 (+19: 11 acceptance/geometry, 7 integration, 1 security), Playwright 25 (+2), build.
+
+### Known limitations
+- Quality measured on synthetic images only (see the table in REFERENCE_NORMALIZATION.md); real photographs unmeasured.
+- Live AI region suggestions unverified; ellipse → circle is an opt-in affine approximation.
+- Migration not yet on SUPPER-APP: apply it before deploying this code (health reports `phase051`).
+
 
 ## Hotfix 2026-12-03: JSON schema synchronization (all AI modules)
 

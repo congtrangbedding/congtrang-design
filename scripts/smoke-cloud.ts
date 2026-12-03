@@ -63,6 +63,8 @@ const TABLES = [
   "MasterCollection", "MasterArtwork", "MasterArtworkEvent", "ArtworkExportEvent",
   // V1.0.1
   "ReferenceArtworkAnalysis",
+  // Phase 05.1
+  "ReferenceRegionDetection", "ReferenceNormalization",
 ] as const;
 const BUCKETS = ["homies-references", "homies-previews", "homies-candidates"] as const;
 const PROBE_DIR = "smoke-test";

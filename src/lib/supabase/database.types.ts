@@ -1131,14 +1131,14 @@ isOneToOne: false
                   ]
                 },"ReferenceArtwork": {
                   Row: {
-                    "classification": Database["public"]['Enums']["ReferenceClassification"],"collection": string | null,"colorPalette": Json | null,"createdAt": string,"decorativeMotifs": (string)[],"dnaAnalysisId": string | null,"dnaConfirmedAt": string | null,"fileSizeBytes": number | null,"goldenCode": string | null,"height": number | null,"id": string,"imageStatus": Database["public"]['Enums']["ImageStatus"],"legalExclusivity": Database["public"]['Enums']["ValidationStatus"],"mainSubject": string | null,"mimeType": string | null,"notes": string | null,"originalFilename": string | null,"previewKey": string | null,"previewSizeBytes": number | null,"productLineId": string,"salesValidation": Database["public"]['Enums']["ValidationStatus"],"secondaryStyles": (string)[],"sha256": string | null,"sourceArtworkVersionId": string | null,"storageKey": string | null,"style": string | null,"tags": (string)[] | null,"technicalPrintStatus": Database["public"]['Enums']["ValidationStatus"],"thumbKey": string | null,"title": string,"updatedAt": string,"uploadedAt": string | null,"width": number | null
+                    "classification": Database["public"]['Enums']["ReferenceClassification"],"collection": string | null,"colorPalette": Json | null,"createdAt": string,"decorativeMotifs": (string)[],"dnaAnalysisId": string | null,"dnaConfirmedAt": string | null,"fileSizeBytes": number | null,"goldenCode": string | null,"height": number | null,"id": string,"imageStatus": Database["public"]['Enums']["ImageStatus"],"legalExclusivity": Database["public"]['Enums']["ValidationStatus"],"mainSubject": string | null,"mimeType": string | null,"normalizationId": string | null,"notes": string | null,"originalFilename": string | null,"previewKey": string | null,"previewSizeBytes": number | null,"productLineId": string,"salesValidation": Database["public"]['Enums']["ValidationStatus"],"secondaryStyles": (string)[],"sha256": string | null,"sourceArtworkVersionId": string | null,"storageKey": string | null,"style": string | null,"tags": (string)[] | null,"technicalPrintStatus": Database["public"]['Enums']["ValidationStatus"],"thumbKey": string | null,"title": string,"updatedAt": string,"uploadedAt": string | null,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "classification"?: Database["public"]['Enums']["ReferenceClassification"],"collection"?: string | null,"colorPalette"?: Json | null,"createdAt"?: string,"decorativeMotifs"?: (string)[],"dnaAnalysisId"?: string | null,"dnaConfirmedAt"?: string | null,"fileSizeBytes"?: number | null,"goldenCode"?: string | null,"height"?: number | null,"id"?: string,"imageStatus"?: Database["public"]['Enums']["ImageStatus"],"legalExclusivity"?: Database["public"]['Enums']["ValidationStatus"],"mainSubject"?: string | null,"mimeType"?: string | null,"notes"?: string | null,"originalFilename"?: string | null,"previewKey"?: string | null,"previewSizeBytes"?: number | null,"productLineId": string,"salesValidation"?: Database["public"]['Enums']["ValidationStatus"],"secondaryStyles"?: (string)[],"sha256"?: string | null,"sourceArtworkVersionId"?: string | null,"storageKey"?: string | null,"style"?: string | null,"tags"?: (string)[] | null,"technicalPrintStatus"?: Database["public"]['Enums']["ValidationStatus"],"thumbKey"?: string | null,"title": string,"updatedAt"?: string,"uploadedAt"?: string | null,"width"?: number | null
+                    "classification"?: Database["public"]['Enums']["ReferenceClassification"],"collection"?: string | null,"colorPalette"?: Json | null,"createdAt"?: string,"decorativeMotifs"?: (string)[],"dnaAnalysisId"?: string | null,"dnaConfirmedAt"?: string | null,"fileSizeBytes"?: number | null,"goldenCode"?: string | null,"height"?: number | null,"id"?: string,"imageStatus"?: Database["public"]['Enums']["ImageStatus"],"legalExclusivity"?: Database["public"]['Enums']["ValidationStatus"],"mainSubject"?: string | null,"mimeType"?: string | null,"normalizationId"?: string | null,"notes"?: string | null,"originalFilename"?: string | null,"previewKey"?: string | null,"previewSizeBytes"?: number | null,"productLineId": string,"salesValidation"?: Database["public"]['Enums']["ValidationStatus"],"secondaryStyles"?: (string)[],"sha256"?: string | null,"sourceArtworkVersionId"?: string | null,"storageKey"?: string | null,"style"?: string | null,"tags"?: (string)[] | null,"technicalPrintStatus"?: Database["public"]['Enums']["ValidationStatus"],"thumbKey"?: string | null,"title": string,"updatedAt"?: string,"uploadedAt"?: string | null,"width"?: number | null
                   }
                   Update: {
-                    "classification"?: Database["public"]['Enums']["ReferenceClassification"],"collection"?: string | null,"colorPalette"?: Json | null,"createdAt"?: string,"decorativeMotifs"?: (string)[],"dnaAnalysisId"?: string | null,"dnaConfirmedAt"?: string | null,"fileSizeBytes"?: number | null,"goldenCode"?: string | null,"height"?: number | null,"id"?: string,"imageStatus"?: Database["public"]['Enums']["ImageStatus"],"legalExclusivity"?: Database["public"]['Enums']["ValidationStatus"],"mainSubject"?: string | null,"mimeType"?: string | null,"notes"?: string | null,"originalFilename"?: string | null,"previewKey"?: string | null,"previewSizeBytes"?: number | null,"productLineId"?: string,"salesValidation"?: Database["public"]['Enums']["ValidationStatus"],"secondaryStyles"?: (string)[],"sha256"?: string | null,"sourceArtworkVersionId"?: string | null,"storageKey"?: string | null,"style"?: string | null,"tags"?: (string)[] | null,"technicalPrintStatus"?: Database["public"]['Enums']["ValidationStatus"],"thumbKey"?: string | null,"title"?: string,"updatedAt"?: string,"uploadedAt"?: string | null,"width"?: number | null
+                    "classification"?: Database["public"]['Enums']["ReferenceClassification"],"collection"?: string | null,"colorPalette"?: Json | null,"createdAt"?: string,"decorativeMotifs"?: (string)[],"dnaAnalysisId"?: string | null,"dnaConfirmedAt"?: string | null,"fileSizeBytes"?: number | null,"goldenCode"?: string | null,"height"?: number | null,"id"?: string,"imageStatus"?: Database["public"]['Enums']["ImageStatus"],"legalExclusivity"?: Database["public"]['Enums']["ValidationStatus"],"mainSubject"?: string | null,"mimeType"?: string | null,"normalizationId"?: string | null,"notes"?: string | null,"originalFilename"?: string | null,"previewKey"?: string | null,"previewSizeBytes"?: number | null,"productLineId"?: string,"salesValidation"?: Database["public"]['Enums']["ValidationStatus"],"secondaryStyles"?: (string)[],"sha256"?: string | null,"sourceArtworkVersionId"?: string | null,"storageKey"?: string | null,"style"?: string | null,"tags"?: (string)[] | null,"technicalPrintStatus"?: Database["public"]['Enums']["ValidationStatus"],"thumbKey"?: string | null,"title"?: string,"updatedAt"?: string,"uploadedAt"?: string | null,"width"?: number | null
                   }
                   Relationships: [
                     {
@@ -1146,6 +1146,12 @@ isOneToOne: false
       columns: ["dnaAnalysisId"]
 isOneToOne: false
       referencedRelation: "ReferenceArtworkAnalysis"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ReferenceArtwork_normalizationId_fkey"
+      columns: ["normalizationId"]
+isOneToOne: false
+      referencedRelation: "ReferenceNormalization"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "ReferenceArtwork_productLineId_fkey"
@@ -1181,6 +1187,58 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "ReferenceArtworkAnalysis_usageLogId_fkey"
+      columns: ["usageLogId"]
+isOneToOne: false
+      referencedRelation: "AiUsageLog"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ReferenceNormalization": {
+                  Row: {
+                    "confirmedBy": string | null,"createdAt": string,"detectionId": string | null,"fileSizeBytes": number | null,"height": number | null,"id": string,"method": string,"options": NonNullable<Json>,"palette": Json | null,"previewKey": string | null,"processedAt": string | null,"referenceArtworkId": string,"region": NonNullable<Json>,"sha256": string | null,"sourceSha256": string,"status": string,"storageKey": string | null,"thumbKey": string | null,"width": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "confirmedBy"?: string | null,"createdAt"?: string,"detectionId"?: string | null,"fileSizeBytes"?: number | null,"height"?: number | null,"id"?: string,"method": string,"options"?: NonNullable<Json>,"palette"?: Json | null,"previewKey"?: string | null,"processedAt"?: string | null,"referenceArtworkId": string,"region": NonNullable<Json>,"sha256"?: string | null,"sourceSha256": string,"status": string,"storageKey"?: string | null,"thumbKey"?: string | null,"width"?: number | null
+                  }
+                  Update: {
+                    "confirmedBy"?: string | null,"createdAt"?: string,"detectionId"?: string | null,"fileSizeBytes"?: number | null,"height"?: number | null,"id"?: string,"method"?: string,"options"?: NonNullable<Json>,"palette"?: Json | null,"previewKey"?: string | null,"processedAt"?: string | null,"referenceArtworkId"?: string,"region"?: NonNullable<Json>,"sha256"?: string | null,"sourceSha256"?: string,"status"?: string,"storageKey"?: string | null,"thumbKey"?: string | null,"width"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ReferenceNormalization_detectionId_fkey"
+      columns: ["detectionId"]
+isOneToOne: false
+      referencedRelation: "ReferenceRegionDetection"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ReferenceNormalization_referenceArtworkId_fkey"
+      columns: ["referenceArtworkId"]
+isOneToOne: false
+      referencedRelation: "ReferenceArtwork"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ReferenceRegionDetection": {
+                  Row: {
+                    "configKey": string,"createdAt": string,"createdBy": string | null,"id": string,"incompleteReason": string | null,"model": string | null,"promptVersion": string,"provider": Database["public"]['Enums']["AiProvider"],"rawRejected": string | null,"referenceArtworkId": string,"result": NonNullable<Json>,"sourceSha256": string,"status": string,"usageLogId": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "configKey": string,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"incompleteReason"?: string | null,"model"?: string | null,"promptVersion": string,"provider": Database["public"]['Enums']["AiProvider"],"rawRejected"?: string | null,"referenceArtworkId": string,"result"?: NonNullable<Json>,"sourceSha256": string,"status": string,"usageLogId"?: string | null
+                  }
+                  Update: {
+                    "configKey"?: string,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"incompleteReason"?: string | null,"model"?: string | null,"promptVersion"?: string,"provider"?: Database["public"]['Enums']["AiProvider"],"rawRejected"?: string | null,"referenceArtworkId"?: string,"result"?: NonNullable<Json>,"sourceSha256"?: string,"status"?: string,"usageLogId"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ReferenceRegionDetection_referenceArtworkId_fkey"
+      columns: ["referenceArtworkId"]
+isOneToOne: false
+      referencedRelation: "ReferenceArtwork"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ReferenceRegionDetection_usageLogId_fkey"
       columns: ["usageLogId"]
 isOneToOne: false
       referencedRelation: "AiUsageLog"
@@ -1239,6 +1297,7 @@ isOneToOne: false
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
 "mainSubject": string | null,
 "mimeType": string | null,
+"normalizationId": string | null,
 "notes": string | null,
 "originalFilename": string | null,
 "previewKey": string | null,
@@ -1408,6 +1467,7 @@ isOneToOne: false
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
 "mainSubject": string | null,
 "mimeType": string | null,
+"normalizationId": string | null,
 "notes": string | null,
 "originalFilename": string | null,
 "previewKey": string | null,
@@ -1460,6 +1520,34 @@ isOneToOne: false
                           SetofOptions: {
         from: "*"
         to: "AiUsageLog"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"complete_reference_normalization":
+{ Args: { "p_id": string,"p_output": Json }; Returns: {
+              "confirmedBy": string | null,
+"createdAt": string,
+"detectionId": string | null,
+"fileSizeBytes": number | null,
+"height": number | null,
+"id": string,
+"method": string,
+"options": NonNullable<Json>,
+"palette": Json | null,
+"previewKey": string | null,
+"processedAt": string | null,
+"referenceArtworkId": string,
+"region": NonNullable<Json>,
+"sha256": string | null,
+"sourceSha256": string,
+"status": string,
+"storageKey": string | null,
+"thumbKey": string | null,
+"width": number | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "ReferenceNormalization"
         isOneToOne: false
         isSetofReturn: true
       } },
@@ -1525,6 +1613,7 @@ isOneToOne: false
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
 "mainSubject": string | null,
 "mimeType": string | null,
+"normalizationId": string | null,
 "notes": string | null,
 "originalFilename": string | null,
 "previewKey": string | null,
@@ -2027,6 +2116,7 @@ isOneToOne: false
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
 "mainSubject": string | null,
 "mimeType": string | null,
+"normalizationId": string | null,
 "notes": string | null,
 "originalFilename": string | null,
 "previewKey": string | null,
@@ -2114,6 +2204,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"set_reference_normalization":
+{ Args: { "p_normalization_id": string,"p_reference_id": string }; Returns: undefined
+                           },
 "set_rubric_status":
 { Args: { "p_rubric_id": string,"p_status": string }; Returns: {
               "createdAt": string,
@@ -2260,6 +2353,7 @@ isOneToOne: false
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
 "mainSubject": string | null,
 "mimeType": string | null,
+"normalizationId": string | null,
 "notes": string | null,
 "originalFilename": string | null,
 "previewKey": string | null,

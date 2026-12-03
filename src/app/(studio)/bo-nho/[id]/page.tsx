@@ -21,6 +21,11 @@ import { EvaluationForm } from "../evaluation-form";
 import { ReferenceForm } from "../reference-form";
 import { UploadOriginalForm } from "../upload-original-form";
 import { DnaSection } from "./dna-section";
+import { ImageViews, NormalizationHistory, type NormalizationItem } from "@/components/normalize/image-views";
+import { RegionEditor } from "@/components/normalize/region-editor";
+import { palettePercents } from "@/modules/dna/palette";
+import type { RegionMethod } from "@/modules/normalize/geometry";
+import { listNormalizations, normalizationUrls } from "@/modules/normalize/normalize";
 
 export const dynamic = "force-dynamic";
 // Server actions on this page may wait for one AI provider call (≤ 240 s, see PROVIDER_TIMEOUT_CAP_SECONDS).
@@ -48,19 +53,35 @@ export default async function ReferenceDetailPage({ params, searchParams }: { pa
   const { dna: dnaFlag } = await searchParams;
   const member = await requireMember();
   const { supabase } = member;
-  const [ref, productLines, aiSettings, dnaSettings, analyses] = await Promise.all([
+  const [ref, productLines, aiSettings, dnaSettings, analyses, normalizations] = await Promise.all([
     getReference(supabase, id),
     listProductLines(supabase),
     getAiSettings(supabase),
     getDnaSettings(supabase),
     listAnalyses(supabase, id),
+    listNormalizations(supabase, id),
   ]);
   if (!ref || !ref.productLine) notFound();
   const palette = (ref.colorPalette as PaletteColor[] | null) ?? null;
-  const [previews, downloadUrl] = await Promise.all([
+  const [previews, downloadUrl, normPreviews, normThumbs] = await Promise.all([
     imageUrlsFor(supabase, [ref], "preview"),
     originalDownloadUrl(supabase, ref),
+    normalizationUrls(supabase, normalizations, "preview"),
+    normalizationUrls(supabase, normalizations, "thumb"),
   ]);
+  const displayed = normalizations.find((n) => n.id === ref.normalizationId && n.status === "PROCESSED") ?? null;
+  const normalizationItems: NormalizationItem[] = normalizations.map((n) => ({
+    id: n.id,
+    method: n.method as RegionMethod,
+    status: n.status as NormalizationItem["status"],
+    createdAt: n.createdAt,
+    width: n.width,
+    height: n.height,
+    thumbUrl: normThumbs[n.id] ?? null,
+    palette: (n.palette as { hex: string; proportion: number }[] | null) ?? [],
+    displayed: n.id === ref.normalizationId,
+  }));
+  const paletteShares = palette ? palettePercents(palette) : [];
 
   const founder = ref.evaluations.filter((e) => e.evaluatorType === "FOUNDER");
   const ai = ref.evaluations.filter((e) => e.evaluatorType === "AI_HISTORICAL");
@@ -92,7 +113,11 @@ export default async function ReferenceDetailPage({ params, searchParams }: { pa
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
         <Card>
           <CardContent className="p-4">
-            <ArtworkPreview src={previews[ref.id]} title={ref.title} imageStatus={ref.imageStatus} width={ref.width} height={ref.height} size="large" />
+            {displayed && normPreviews[displayed.id] ? (
+              <ImageViews title={ref.title} originalUrl={previews[ref.id] ?? null} normalizedUrl={normPreviews[displayed.id] ?? null} />
+            ) : (
+              <ArtworkPreview src={previews[ref.id]} title={ref.title} imageStatus={ref.imageStatus} width={ref.width} height={ref.height} size="large" />
+            )}
             {ref.imageStatus === "UPLOADED" ? (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                 <span>
@@ -155,8 +180,8 @@ export default async function ReferenceDetailPage({ params, searchParams }: { pa
                   <>
                     <dt className="text-muted-foreground">Bảng màu (đo)</dt>
                     <dd className="flex flex-wrap items-center gap-1" data-testid="reference-palette">
-                      {palette.map((c) => (
-                        <span key={c.hex} className="inline-block size-4 rounded border border-border" style={{ background: c.hex }} title={`${c.hex} ${Math.round(c.proportion * 100)}%`} />
+                      {palette.map((c, i) => (
+                        <span key={c.hex} className="inline-block size-4 rounded border border-border" style={{ background: c.hex }} title={`${c.hex} ${paletteShares[i]}%`} />
                       ))}
                     </dd>
                   </>
@@ -201,6 +226,32 @@ export default async function ReferenceDetailPage({ params, searchParams }: { pa
           </details>
         </div>
       </div>
+
+      {ref.imageStatus === "UPLOADED" ? (
+        <Card className="mt-6" data-testid="normalize-section">
+          <CardHeader>
+            <CardTitle>Chuẩn hóa ảnh sản phẩm (tách nền / làm phẳng)</CardTitle>
+            <CardDescription>
+              Xử lý ảnh xác định, không dùng AI tạo lại ảnh. Chọn vùng sản phẩm (có thể nhờ AI đề xuất rồi chỉnh), xem trước, xác nhận. Ảnh gốc luôn được giữ nguyên; mỗi lần xử
+              lý là một bản mới trong lịch sử.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-6">
+            <RegionEditor
+              referenceId={ref.id}
+              imageUrl={previews[ref.id] ?? null}
+              imageWidth={ref.width ?? 1}
+              imageHeight={ref.height ?? 1}
+              providers={providerStatuses(aiSettings)}
+              canWrite={hasRole(member, ["FOUNDER", "EDITOR"])}
+            />
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">Lịch sử chuẩn hóa</h3>
+              <NormalizationHistory referenceId={ref.id} items={normalizationItems} canWrite={hasRole(member, ["FOUNDER", "EDITOR"])} />
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <DnaSection
         referenceId={ref.id}

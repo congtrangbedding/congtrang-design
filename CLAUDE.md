@@ -201,6 +201,15 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
   `src/modules/creative/usage.ts#recordProviderFailure` (ambiguous → PENDING `UNKNOWN_OUTCOME`, reconciled by a founder).
 - AI pages export `maxDuration = 300`; provider timeout ≤ 240 s (`providerTimeoutMs`).
 
+## Code map (Phase 05.1: reference normalization)
+
+- `src/modules/normalize/`: `geometry.ts` (pure, client-safe: regions, homography, masks), `normalize.ts` (confirm region,
+  render from the original, store PNG + previews, palette, display pointer), `detect.ts` (AI region suggestion).
+- UI: `components/normalize/*` (region editor, views, history, batch), `bo-nho/normalize-actions.ts`, detail page
+  section, batch section on `bo-nho/phan-tich-dna`. Migration `20261206090000_phase051_reference_normalization.sql`.
+- Rules: never generative; originals never touched; regions/outputs immutable; AI coordinates are suggestions only;
+  output is a reference, never a Master Artwork; no cm inferred from pixels.
+
 ## Code map (Phase 02.1: cloud activation)
 
 - `src/lib/supabase/env.ts`: `supabaseTarget(url)` / `environmentLabel()`; `src/components/environment-badge.tsx`.

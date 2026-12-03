@@ -13,7 +13,7 @@ import {
   type Classification,
   type ProductLineCode,
 } from "@/modules/knowledge/constants";
-import { imageUrlsFor, listProductLines, listReferences } from "@/modules/knowledge/references";
+import { displayThumbUrls, listProductLines, listReferences } from "@/modules/knowledge/references";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Bộ nhớ HOMIES" };
@@ -39,7 +39,7 @@ export default async function ReferenceLibraryPage({ searchParams }: { searchPar
     listReferences(supabase, { q, productLine, classification, imageStatus }),
     listProductLines(supabase),
   ]);
-  const thumbs = await imageUrlsFor(supabase, references, "thumb");
+  const { urls: thumbs, normalized } = await displayThumbUrls(supabase, references);
   const filtered = Boolean(q || productLine || classification || imageStatus);
 
   return (
@@ -105,6 +105,7 @@ export default async function ReferenceLibraryPage({ searchParams }: { searchPar
                 <Card className="overflow-hidden transition-shadow group-hover:shadow-md">
                   <div className="p-3">
                     <ArtworkPreview src={thumbs[r.id]} title={r.title} imageStatus={r.imageStatus} width={r.width} height={r.height} />
+                    {normalized.has(r.id) ? <span className="mt-1 block text-[11px] text-muted-foreground" data-testid="card-normalized">Artwork chuẩn hóa</span> : null}
                   </div>
                   <CardContent className="flex flex-col gap-2 pt-1">
                     <div className="flex flex-wrap items-center gap-2">

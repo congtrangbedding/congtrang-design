@@ -8,6 +8,8 @@ import { getDnaSettings } from "@/modules/dna/settings";
 import { providerStatuses } from "@/modules/dna/view";
 import { assertOk } from "@/modules/knowledge/errors";
 import { BatchRunner } from "./batch-runner";
+import { NormalizeBatch, type PendingRegion } from "@/components/normalize/normalize-batch";
+import type { RegionMethod } from "@/modules/normalize/geometry";
 
 export const dynamic = "force-dynamic";
 // Server actions on this page may wait for one AI provider call (≤ 240 s, see PROVIDER_TIMEOUT_CAP_SECONDS).
@@ -18,11 +20,13 @@ export const metadata = { title: "Phân tích DNA nhiều ảnh" };
 export default async function DnaBatchPage() {
   const member = await requireMember();
   const { supabase } = member;
-  const [refs, ai, dna] = await Promise.all([
-    supabase.from("ReferenceArtwork").select("id, title, goldenCode, analyses:ReferenceArtworkAnalysis(count)").eq("imageStatus", "UPLOADED").order("createdAt", { ascending: false }).limit(200),
+  const [refs, ai, dna, pendingRows] = await Promise.all([
+    supabase.from("ReferenceArtwork").select("id, title, goldenCode, analyses:ReferenceArtworkAnalysis!ReferenceArtworkAnalysis_referenceArtworkId_fkey(count)").eq("imageStatus", "UPLOADED").order("createdAt", { ascending: false }).limit(200),
     getAiSettings(supabase),
     getDnaSettings(supabase),
+    supabase.from("ReferenceNormalization").select("id, referenceArtworkId, method, createdAt, reference:ReferenceArtwork!ReferenceNormalization_referenceArtworkId_fkey(title)").eq("status", "REGION_CONFIRMED").order("createdAt").limit(200),
   ]);
+  const pending: PendingRegion[] = assertOk(pendingRows).map((n) => ({ id: n.id, referenceId: n.referenceArtworkId, method: n.method as RegionMethod, createdAt: n.createdAt, title: (n.reference as unknown as { title: string } | null)?.title ?? "—" }));
   const items = assertOk(refs).map((r) => ({ id: r.id, title: r.title, code: r.goldenCode, analyses: (r.analyses as unknown as { count: number }[])[0]?.count ?? 0 }));
   return (
     <>
@@ -46,6 +50,16 @@ export default async function DnaBatchPage() {
             <BatchRunner items={items} providers={providerStatuses(ai)} maxBatch={dna.maxBatchSize} />
           )}
         </CardContent>
+      </Card>
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Chuẩn hóa ảnh hàng loạt (vùng sản phẩm đã xác nhận)</CardTitle>
+          <CardDescription>
+            Mỗi ảnh có vùng chọn và trạng thái riêng. Chỉ xử lý các vùng đã được xác nhận trên trang chi tiết; không gọi AI tạo ảnh, không tính phí. Phân tích DNA sau khi chuẩn hóa sẽ đo
+            màu chỉ trong vùng sản phẩm.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>{hasRole(member, ["FOUNDER", "EDITOR"]) ? <NormalizeBatch items={pending} /> : <Alert variant="warning">Tài khoản chỉ xem không chuẩn hóa ảnh.</Alert>}</CardContent>
       </Card>
     </>
   );

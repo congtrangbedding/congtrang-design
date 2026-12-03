@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import type { PaletteColor, TechnicalDna } from "@/modules/dna/image-dna";
+import { palettePercents } from "@/modules/dna/palette";
 import type { DnaView } from "@/modules/dna/view";
 
 const LEVEL: Record<string, string> = { LOW: "Thấp", MEDIUM: "Trung bình", HIGH: "Cao", NO_TEXT: "Không có chữ" };
@@ -20,6 +21,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 const list = (items: string[]) => (items.length ? items.join(" · ") : null);
 
 export function TechnicalFacts({ technical, palette }: { technical: TechnicalDna; palette: PaletteColor[] }) {
+  const percents = palettePercents(palette);
   return (
     <div className="flex flex-col gap-3" data-testid="dna-technical">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
@@ -40,14 +42,14 @@ export function TechnicalFacts({ technical, palette }: { technical: TechnicalDna
         <div>
           <div className="mb-1 text-xs text-muted-foreground">Bảng màu đo từ điểm ảnh thật ({palette.length} màu)</div>
           <div className="flex overflow-hidden rounded-[var(--radius-control)] border border-border" data-testid="dna-palette">
-            {palette.map((c) => (
-              <div key={c.hex} className="h-8" style={{ background: c.hex, width: `${Math.max(c.proportion * 100, 6)}%` }} title={`${c.hex} · ${Math.round(c.proportion * 100)}%`} />
+            {palette.map((c, i) => (
+              <div key={c.hex} className="h-8" style={{ background: c.hex, width: `${Math.max(c.proportion * 100, 6)}%` }} title={`${c.hex} · ${percents[i]}%`} />
             ))}
           </div>
           <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
-            {palette.map((c) => (
+            {palette.map((c, i) => (
               <span key={c.hex}>
-                {c.hex} {Math.round(c.proportion * 100)}%
+                {c.hex} {percents[i]}%
               </span>
             ))}
           </div>

@@ -218,3 +218,21 @@ describe("RLS: V1.0.1 reference DNA analyses", () => {
     expect(fn.error).not.toBeNull();
   });
 });
+
+describe("RLS: Phase 05.1 reference normalization", () => {
+  it("RLS on; member read, writer insert (+ guarded update for outputs); no DELETE; anon cannot call the write functions", async () => {
+    const rows = await rawQuery<{ t: string; rls: boolean; policies: string; del: boolean; anonSel: boolean }>(
+      `SELECT c.relname AS t, c.relrowsecurity AS rls, (SELECT string_agg(policyname || ':' || cmd, ',' ORDER BY policyname) FROM pg_policies p WHERE p.tablename = c.relname) AS policies,
+              has_table_privilege('authenticated', c.oid, 'DELETE') AS del, has_table_privilege('anon', c.oid, 'SELECT') AS "anonSel"
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relname IN ('ReferenceNormalization', 'ReferenceRegionDetection') ORDER BY 1`,
+    );
+    expect(rows).toEqual([
+      { t: "ReferenceNormalization", rls: true, policies: "members read:SELECT,writers insert:INSERT,writers update:UPDATE", del: false, anonSel: false },
+      { t: "ReferenceRegionDetection", rls: true, policies: "members read:SELECT,writers insert:INSERT", del: false, anonSel: false },
+    ]);
+    const fn = await anonClient().rpc("complete_reference_normalization", { p_id: "x", p_output: {} });
+    expect(fn.error).not.toBeNull();
+    const del = await rawQuery<{ q: string }>(`SELECT qual AS q FROM pg_policies WHERE schemaname = 'storage' AND policyname = 'homies members remove unreferenced uploads'`);
+    expect(del[0]!.q).toContain("ReferenceNormalization");
+  });
+});

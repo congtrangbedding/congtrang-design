@@ -76,6 +76,28 @@ export async function imageUrlsFor(
   return Object.fromEntries(keyed.filter((x) => urls[x.key]).map((x) => [x.id, urls[x.key]!]));
 }
 
+/**
+ * Phase 05.1: card thumbnails prefer the confirmed (displayed) normalized artwork; references without one keep the
+ * original's thumbnail. Keyed by reference id.
+ */
+export async function displayThumbUrls(client: HomiesClient, refs: (Pick<Tables<"ReferenceArtwork">, "id" | "thumbKey" | "previewKey"> & { normalizationId?: string | null })[]) {
+  const base = await imageUrlsFor(client, refs, "thumb");
+  const ids = refs.map((r) => r.normalizationId).filter((x): x is string => Boolean(x));
+  if (!ids.length) return { urls: base, normalized: new Set<string>() };
+  const { data } = await client.from("ReferenceNormalization").select("id, referenceArtworkId, thumbKey").in("id", ids).eq("status", "PROCESSED");
+  const rows = (data ?? []).filter((r): r is typeof r & { thumbKey: string } => Boolean(r.thumbKey));
+  const urls = await previewStorage(client).signedUrls(rows.map((r) => r.thumbKey), SIGNED_URL_TTL_SECONDS);
+  const normalized = new Set<string>();
+  for (const r of rows) {
+    const u = urls[r.thumbKey];
+    if (u) {
+      base[r.referenceArtworkId] = u;
+      normalized.add(r.referenceArtworkId);
+    }
+  }
+  return { urls: base, normalized };
+}
+
 /** Short-lived download link for the untouched original file. */
 export async function originalDownloadUrl(
   client: HomiesClient,
