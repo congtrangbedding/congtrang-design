@@ -8,6 +8,7 @@ import { DomainError, type ActionState } from "@/modules/knowledge/errors";
 import { createFounderEvaluation } from "@/modules/knowledge/evaluations";
 import { createReference, updateReferenceMetadata, uploadOriginalImage, type UploadedFile } from "@/modules/knowledge/references";
 import { parseNumberField, splitList, type ReferenceMetadataInput } from "@/modules/knowledge/schemas";
+import { confirmAndProcess } from "@/modules/normalize/normalize";
 
 function str(v: FormDataEntryValue | null): string | undefined {
   return typeof v === "string" ? v : undefined;
@@ -40,6 +41,7 @@ export async function createReferenceAction(_prev: ActionState, formData: FormDa
   const { supabase } = await requireMember();
   let id: string;
   let dnaFailed = false;
+  let normalizeFailed = false;
   try {
     const meta = readMetadata(formData);
     const created = await createReference(supabase, meta, await readFile(formData));
@@ -69,12 +71,26 @@ export async function createReferenceAction(_prev: ActionState, formData: FormDa
       } catch {
         dnaFailed = true;
       }
+      // V1.1: the product region confirmed during creation becomes a normalized reference (rendered from the stored
+      // original, which is never modified). A failure keeps the saved reference; the region can be redone later.
+      const regionText = str(formData.get("region"));
+      if (regionText) {
+        try {
+          await confirmAndProcess(supabase, { referenceId: id, region: JSON.parse(regionText) });
+        } catch {
+          normalizeFailed = true;
+        }
+      }
     }
   } catch (e) {
     return toState(e);
   }
   revalidatePath("/", "layout");
-  redirect(`/bo-nho/${id}${dnaFailed ? "?dna=chua-luu" : ""}`);
+  const flags = [dnaFailed ? "dna=chua-luu" : null, normalizeFailed ? "chuanhoa=loi" : null].filter(Boolean);
+  // Auto advance: after a successful save, back to the library with the new reference highlighted (or the detail page
+  // when the user turned auto advance off).
+  if (str(formData.get("autoAdvance")) === "off") redirect(`/bo-nho/${id}${flags.length ? `?${flags.join("&")}` : ""}`);
+  redirect(`/bo-nho?moi=${id}${flags.length ? `&${flags.join("&")}` : ""}`);
 }
 
 export async function updateReferenceAction(id: string, _prev: ActionState, formData: FormData): Promise<ActionState> {

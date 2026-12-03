@@ -19,6 +19,8 @@ export type StructuredResult = {
   model: string;
   inputTokens: number | null;
   outputTokens: number | null;
+  /** Reasoning tokens when the provider reports them (already included in outputTokens for billing). */
+  reasoningTokens?: number | null;
   /** Provider request id (safe to display), when the SDK exposes it. */
   requestId?: string | null;
   durationMs?: number;

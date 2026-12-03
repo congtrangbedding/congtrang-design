@@ -7,7 +7,8 @@
  * ONE provider call (no automatic retry) → usage completed → strict validation + post-processing → immutable history
  * row. Nothing is written to the reference until the founder applies selected fields (applyDna).
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import sharp from "sharp";
 import { referenceStorage, candidateStorage } from "@/lib/storage/supabase";
 import type { SignedUrlStorage } from "@/lib/storage/types";
 import { supabaseTarget } from "@/lib/supabase/env";
@@ -22,8 +23,12 @@ import { DomainError, assertOk, toDomainError } from "@/modules/knowledge/errors
 import { createVisionProvider, type VisionProviderFactory, type VisionProviderId } from "@/modules/quality/providers";
 import { DnaImageError, analysisPreview, extractPalette, measureImage, type PaletteColor, type TechnicalDna } from "./image-dna";
 import { APPLICABLE_FIELDS, DNA_JSON_SCHEMA, DNA_LIMITS, DNA_PROMPT_VERSION, dnaAnalysisSchema, dnaValuesSchema, type ApplicableField, type DnaAnalysis } from "./schemas";
-import { getDnaSettings, vocabularyFrom } from "./settings";
-import { DNA_MANUAL_JSON_SCHEMA, describeIssues, validateManualDna } from "./manual-json";
+import { getDnaSettings, modelOverride, vocabularyFrom, type AnalysisMode, type DnaSettings } from "./settings";
+import { DNA_MANUAL_JSON_SCHEMA, describeIssues, validateManualDna, validateManualLean } from "./manual-json";
+import { LEAN_DOCUMENTED_JSON_SCHEMA, LEAN_JSON_SCHEMA, LEAN_PROMPT_VERSION, LEAN_SYSTEM, buildLeanUser, leanAnalysisSchema, mockLean, type LeanAnalysis } from "./lean";
+import { COMMERCIAL_EVIDENCE, COMMERCIAL_VERIFICATION, SMART_RUBRIC_VERSION, computeSmartScore, type ComputedSmartScore } from "./smart-score";
+import { regionSchema, type Region } from "@/modules/normalize/geometry";
+import { renderRegion } from "@/modules/normalize/normalize";
 import { TAG_CATEGORIES, normalizeList, normalizeTag, suggestTags, type SuggestedTag, type Vocabulary } from "./tags";
 
 export type DnaDeps = {
@@ -31,7 +36,9 @@ export type DnaDeps = {
   referenceStorage?: (client: HomiesClient) => SignedUrlStorage;
   candidateStorage?: (client: HomiesClient) => SignedUrlStorage;
 };
-export type DnaSource = { referenceId: string } | { upload: Buffer };
+/** A saved reference, or an unsaved upload (optionally with the product region the user confirmed in the browser). */
+export type DnaSource = { referenceId: string } | { upload: Buffer; region?: Region | null };
+export type { AnalysisMode };
 
 /** maybeSingle() result → row or null (assertOk would turn "no row" into an error). */
 function maybe<R extends { data: unknown; error: unknown }>(r: R): NonNullable<R["data"]> | null {
@@ -43,6 +50,9 @@ export type AnalysisRow = Tables<"ReferenceArtworkAnalysis">;
 /** The single image counts as 3 images in the token estimate (sent at high detail). */
 const IMAGE_WEIGHT = 3;
 const DNA_MAX_OUTPUT_TOKENS = 5000;
+/** LEAN output is compact (≈ 1/3 of the full DNA); the ceiling still leaves room for reasoning tokens. */
+const LEAN_MAX_OUTPUT_TOKENS = 2500;
+const maxOutputFor = (mode: AnalysisMode) => (mode === "LEAN" ? LEAN_MAX_OUTPUT_TOKENS : DNA_MAX_OUTPUT_TOKENS);
 
 // ---------------------------------------------------------------------------
 // Prompt
@@ -152,6 +162,27 @@ export function postProcessDna(dna: DnaAnalysis, vocab: Vocabulary, technical: T
   };
 }
 
+export type ProcessedLean = { lean: LeanAnalysis; smart: ComputedSmartScore; tags: SuggestedTag[]; droppedTags: { tag: string; reason: string }[] };
+
+export function validateLeanOutput(raw: unknown): LeanAnalysis {
+  const parsed = leanAnalysisSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new InvalidAiOutputError(`Kết quả LEAN không đúng cấu trúc: ${describeIssues(parsed.error, 4).join("; ")}`);
+  }
+  return parsed.data;
+}
+
+/** Tags through the vocabulary; detected text only Unicode-normalised; totals computed here (never from the AI). */
+export function postProcessLean(lean: LeanAnalysis, vocab: Vocabulary, technical: TechnicalDna): ProcessedLean {
+  const { tags, dropped } = suggestTags(lean.suggestedTags, vocab, technical.aspectRatio.nearestStandard);
+  return {
+    lean: { ...lean, detectedText: lean.detectedText.normalize("NFC"), supportingMotifs: normalizeList(lean.supportingMotifs) },
+    smart: computeSmartScore(lean.smartScore),
+    tags,
+    droppedTags: dropped,
+  };
+}
+
 /** Deterministic MOCK analysis (tests/demos only; clearly labelled, never a fallback). */
 export function mockDna(technical: TechnicalDna): DnaAnalysis {
   return {
@@ -216,18 +247,30 @@ async function loadNormalizedOutput(client: HomiesClient, normalizationId: strin
   }
 }
 
+export type ImageSource = "ORIGINAL" | "NORMALIZED_PRODUCT" | "UPLOAD_REGION";
 export type PreparedDna = {
+  mode: AnalysisMode;
   reference: Tables<"ReferenceArtwork"> | null;
   technical: TechnicalDna;
   palette: PaletteColor[];
   previewBase64: string;
+  /** Which image the provider receives (LEAN prefers the confirmed product area; DEEP always the original). */
+  imageSource: ImageSource;
+  normalizationId: string | null;
+  /** Short hash of a confirmed upload region (part of the cache key). */
+  regionKey: string | null;
   context: DnaContext;
   vocab: Vocabulary;
   system: string;
   user: string;
 };
 
-export async function prepareDna(client: HomiesClient, source: DnaSource, deps: DnaDeps = {}): Promise<PreparedDna> {
+/** Transparent outside the product → flattened on a neutral grey (never mistaken for a design colour by the model). */
+async function productPreview(png: Buffer): Promise<Buffer> {
+  return sharp(png).flatten({ background: "#d9d9d9" }).resize(1024, 1024, { fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+}
+
+export async function prepareDna(client: HomiesClient, source: DnaSource, deps: DnaDeps = {}, mode: AnalysisMode = "DEEP"): Promise<PreparedDna> {
   const loaded = await loadSource(client, source, deps);
   let technical: TechnicalDna;
   try {
@@ -249,9 +292,41 @@ export async function prepareDna(client: HomiesClient, source: DnaSource, deps: 
   // Smart colour (Phase 05.1): with a processed normalization, measure only the product pixels (outside the mask is
   // transparent and ignored), so floors, walls and banners never become design colours.
   const normalized = loaded.reference?.normalizationId ? await loadNormalizedOutput(client, loaded.reference.normalizationId, deps) : null;
-  technical.paletteSource = normalized ? "NORMALIZED_PRODUCT" : "ORIGINAL";
-  const [palette, preview, context] = await Promise.all([extractPalette(normalized ?? loaded.data), analysisPreview(loaded.data), loadContext(client, vocab)]);
-  return { reference: loaded.reference, technical, palette, previewBase64: preview.toString("base64"), context, vocab, system: DNA_SYSTEM, user: buildDnaUser(context, technical) };
+  // Unsaved upload with a region confirmed in the browser: the same geometry code renders the product area here.
+  let regionPng: Buffer | null = null;
+  let regionKey: string | null = null;
+  if ("upload" in source && source.region) {
+    const region = regionSchema.safeParse(source.region);
+    if (!region.success) throw new DomainError("Vùng sản phẩm không hợp lệ: hãy chọn lại vùng.");
+    regionPng = (await renderRegion(source.upload, region.data)).png;
+    regionKey = createHash("sha256").update(JSON.stringify(region.data)).digest("hex").slice(0, 12);
+  }
+  const product = normalized ?? regionPng;
+  const imageSource: ImageSource = normalized ? "NORMALIZED_PRODUCT" : regionPng ? "UPLOAD_REGION" : "ORIGINAL";
+  technical.paletteSource = product ? "NORMALIZED_PRODUCT" : "ORIGINAL";
+  const [palette, preview, context] = await Promise.all([
+    extractPalette(product ?? loaded.data),
+    mode === "LEAN" && product ? productPreview(product) : analysisPreview(loaded.data),
+    loadContext(client, vocab),
+  ]);
+  const user =
+    mode === "LEAN"
+      ? buildLeanUser({ productLines: context.productLines.map((l) => ({ code: l.code, name: l.name, style: l.style })), vocabulary: context.vocabulary }, { widthPx: technical.width, heightPx: technical.height, normalized: Boolean(product) })
+      : buildDnaUser(context, technical);
+  return {
+    mode,
+    reference: loaded.reference,
+    technical,
+    palette,
+    previewBase64: preview.toString("base64"),
+    imageSource: mode === "LEAN" ? imageSource : "ORIGINAL",
+    normalizationId: normalized ? (loaded.reference?.normalizationId ?? null) : null,
+    regionKey,
+    context,
+    vocab,
+    system: mode === "LEAN" ? LEAN_SYSTEM : DNA_SYSTEM,
+    user,
+  };
 }
 
 /** Deterministic measurements only (no provider, no cost). Used to fill measured fields before any AI call. */
@@ -267,12 +342,39 @@ function pricing(settings: AiSettings, id: VisionProviderId) {
   return id === "OPENAI" ? settings.openai : id === "GEMINI" ? settings.gemini : { inputVndPer1M: 0, outputVndPer1M: 0 };
 }
 
-export const configKeyFor = (provider: string, model: string | null) => `${provider}:${model ?? "-"}:${DNA_PROMPT_VERSION}`;
-/** A new confirmed normalization changes the measured palette, so it is part of the cache key. */
-const paletteKey = (prep: Pick<PreparedDna, "reference">) => (prep.reference?.normalizationId ? `:norm:${prep.reference.normalizationId}` : "");
+/**
+ * Cache key: provider + model + prompt/schema version (+ rubric version and reasoning effort for LEAN). The image
+ * checksum is a separate column. A changed image, model, mode, schema or rubric never reuses an old answer.
+ */
+export const configKeyFor = (provider: string, model: string | null, mode: AnalysisMode = "DEEP", ai?: Pick<AiSettings, "openai"> | null) =>
+  mode === "LEAN"
+    ? `${provider}:${model ?? "-"}:${LEAN_PROMPT_VERSION}:${SMART_RUBRIC_VERSION}${provider === "OPENAI" && ai ? `:re-${ai.openai.reasoningEffort ?? "default"}` : ""}`
+    : `${provider}:${model ?? "-"}:${DNA_PROMPT_VERSION}`;
+/** A confirmed normalization or upload region changes the analysed pixels and the palette: part of the cache key. */
+const paletteKey = (prep: Pick<PreparedDna, "reference" | "regionKey">) =>
+  prep.reference?.normalizationId ? `:norm:${prep.reference.normalizationId}` : prep.regionKey ? `:region:${prep.regionKey}` : "";
 
-export function estimateDnaCost(settings: AiSettings, providerId: VisionProviderId, promptChars: number) {
-  return estimateCostVnd(pricing(settings, providerId), { promptChars, images: IMAGE_WEIGHT, maxOutputTokens: Math.min(settings.maxOutputTokens, DNA_MAX_OUTPUT_TOKENS) });
+export function estimateDnaCost(settings: AiSettings, providerId: VisionProviderId, promptChars: number, mode: AnalysisMode = "DEEP") {
+  return estimateCostVnd(pricing(settings, providerId), { promptChars, images: IMAGE_WEIGHT, maxOutputTokens: Math.min(settings.maxOutputTokens, maxOutputFor(mode)) });
+}
+
+/** Vision provider for a mode: the per-mode model override when set (Cài đặt → Phân tích DNA), never a silent change. */
+export function visionFor(ai: AiSettings, dna: DnaSettings, providerId: VisionProviderId, mode: AnalysisMode, deps: DnaDeps = {}) {
+  const override = modelOverride(dna, mode, providerId);
+  const settings: AiSettings = override
+    ? { ...ai, openai: providerId === "OPENAI" ? { ...ai.openai, model: override } : ai.openai, gemini: providerId === "GEMINI" ? { ...ai.gemini, model: override } : ai.gemini }
+    : ai;
+  return (deps.visionFactory ?? createVisionProvider)(providerId, settings);
+}
+
+export type BudgetStatus = { monthlyBudgetVnd: number; spentVnd: number; remainingVnd: number };
+
+/** Monthly budget shared with every paid AI call (same numbers reserve_ai_usage() uses). */
+export async function budgetStatus(client: HomiesClient): Promise<BudgetStatus> {
+  const [setting, usage] = await Promise.all([client.from("ApplicationSetting").select("value").eq("key", "monthlyAiBudgetVnd").maybeSingle(), client.rpc("ai_usage_month")]);
+  const budget = Number(setting.data?.value ?? 2_000_000) || 2_000_000;
+  const spent = Number((usage.data as { spentVnd?: number } | null)?.spentVnd ?? 0);
+  return { monthlyBudgetVnd: budget, spentVnd: spent, remainingVnd: Math.max(0, budget - spent) };
 }
 
 export async function findCachedAnalysis(client: HomiesClient, sha256: string, configKey: string): Promise<AnalysisRow | null> {
@@ -282,16 +384,35 @@ export async function findCachedAnalysis(client: HomiesClient, sha256: string, c
   return rows[0] ?? null;
 }
 
-export type DnaEstimate = { provider: VisionProviderId; model: string | null; isPaid: boolean; ready: boolean; note: string | null; costVnd: number | null; ceilingVnd: number | null; overCeiling: boolean; cached: AnalysisRow | null };
+export type DnaEstimate = {
+  mode: AnalysisMode;
+  provider: VisionProviderId;
+  model: string | null;
+  isPaid: boolean;
+  ready: boolean;
+  note: string | null;
+  costVnd: number | null;
+  ceilingVnd: number | null;
+  overCeiling: boolean;
+  cached: AnalysisRow | null;
+  /** Provider requests one analysis makes (LEAN and DEEP: exactly 1; no retry, no automatic cross-check). */
+  requestCount: number;
+  budget: BudgetStatus;
+  imageSource: ImageSource;
+};
 
-export async function estimateDna(client: HomiesClient, source: DnaSource, providerId: VisionProviderId, deps: DnaDeps = {}): Promise<DnaEstimate> {
-  const [ai, dnaSettings] = await Promise.all([getAiSettings(client), getDnaSettings(client)]);
-  const provider = (deps.visionFactory ?? createVisionProvider)(providerId, ai);
-  const prep = await prepareDna(client, source, deps);
-  const e = provider.isPaid ? estimateDnaCost(ai, providerId, prep.system.length + prep.user.length) : { costVnd: 0 };
-  const cached = await findCachedAnalysis(client, prep.technical.sha256, configKeyFor(providerId, provider.model) + paletteKey(prep));
+export async function estimateDna(client: HomiesClient, source: DnaSource, providerId: VisionProviderId, deps: DnaDeps = {}, mode: AnalysisMode = "DEEP"): Promise<DnaEstimate> {
+  const [ai, dnaSettings, budget] = await Promise.all([getAiSettings(client), getDnaSettings(client), budgetStatus(client)]);
+  const provider = visionFor(ai, dnaSettings, providerId, mode, deps);
+  const prep = await prepareDna(client, source, deps, mode);
+  const e = provider.isPaid ? estimateDnaCost(ai, providerId, prep.system.length + prep.user.length, mode) : { costVnd: 0 };
+  const cached = dnaSettings.reuseResults ? await findCachedAnalysis(client, prep.technical.sha256, configKeyFor(providerId, provider.model, mode, ai) + paletteKey(prep)) : null;
   const ceiling = provider.isPaid ? dnaSettings.maxCostPerImageVnd : null;
   return {
+    mode,
+    requestCount: 1,
+    budget,
+    imageSource: prep.imageSource,
     provider: providerId,
     model: provider.model,
     isPaid: provider.isPaid,
@@ -315,7 +436,30 @@ type SaveArgs = {
   configKey: string;
   crossCheckKey?: string | null;
   usageLogId?: string | null;
+  meta?: { providerRequestId?: string | null; reasoningTokens?: number | null; pricingSnapshot?: Record<string, unknown> | null };
 };
+
+/** Columns shared by complete and incomplete rows (analysis mode, analysed image, cost metadata). */
+const commonColumns = (a: SaveArgs) => ({
+  analysisMode: a.prep.mode,
+  imageSource: a.prep.imageSource,
+  normalizationId: a.prep.normalizationId,
+  promptVersion: a.prep.mode === "LEAN" ? LEAN_PROMPT_VERSION : DNA_PROMPT_VERSION,
+  rubricVersion: a.prep.mode === "LEAN" ? SMART_RUBRIC_VERSION : null,
+  providerRequestId: a.meta?.providerRequestId?.slice(0, 200) ?? null,
+  reasoningTokens: a.meta?.reasoningTokens ?? null,
+  pricingSnapshot: (a.meta?.pricingSnapshot ?? null) as never,
+});
+
+/** Score summary columns of a LEAN analysis (computed by computeSmartScore, never taken from the AI). */
+const smartColumns = (smart: ComputedSmartScore, confidence: string) => ({
+  smartTotal: smart.total,
+  smartAvailable: smart.available,
+  smartCoverage: smart.coverage,
+  smartRank: smart.rank,
+  learningValue: smart.learningValue,
+  confidence,
+});
 
 async function saveIncomplete(client: HomiesClient, a: SaveArgs & { reason: string; raw?: unknown }) {
   const { data, error } = await client
@@ -326,7 +470,7 @@ async function saveIncomplete(client: HomiesClient, a: SaveArgs & { reason: stri
       mode: a.mode,
       provider: a.provider,
       model: a.model,
-      promptVersion: DNA_PROMPT_VERSION,
+      ...commonColumns(a),
       configKey: a.configKey,
       crossCheckKey: a.crossCheckKey ?? null,
       status: "INCOMPLETE",
@@ -342,7 +486,12 @@ async function saveIncomplete(client: HomiesClient, a: SaveArgs & { reason: stri
   return data!;
 }
 
-async function saveCompleted(client: HomiesClient, a: SaveArgs & { processed: ProcessedDna; extra?: Record<string, unknown> }) {
+async function saveCompleted(client: HomiesClient, a: SaveArgs & { processed: ProcessedDna | ProcessedLean; extra?: Record<string, unknown> }) {
+  const p = a.processed;
+  const result =
+    "lean" in p
+      ? { lean: p.lean, smart: p.smart, tags: p.tags, droppedTags: p.droppedTags, commercialEvidence: COMMERCIAL_EVIDENCE, commercialVerification: COMMERCIAL_VERIFICATION, imageSource: a.prep.imageSource, ...a.extra }
+      : { dna: p.dna, tags: p.tags, droppedTags: p.droppedTags, collection: p.collection, ...a.extra };
   const { data, error } = await client
     .from("ReferenceArtworkAnalysis")
     .insert({
@@ -351,13 +500,14 @@ async function saveCompleted(client: HomiesClient, a: SaveArgs & { processed: Pr
       mode: a.mode,
       provider: a.provider,
       model: a.model,
-      promptVersion: DNA_PROMPT_VERSION,
+      ...commonColumns(a),
+      ...("lean" in p ? smartColumns(p.smart, p.lean.confidence) : {}),
       configKey: a.configKey,
       crossCheckKey: a.crossCheckKey ?? null,
       status: "COMPLETED",
       technical: a.prep.technical as never,
       palette: a.prep.palette as never,
-      result: { dna: a.processed.dna, tags: a.processed.tags, droppedTags: a.processed.droppedTags, collection: a.processed.collection, ...a.extra } as never,
+      result: result as never,
       usageLogId: a.usageLogId ?? null,
     })
     .select("*")
@@ -378,26 +528,32 @@ export type RunDnaArgs = {
   force?: boolean;
   mode?: "AI_STANDARD" | "AI_CROSS_CHECK";
   crossCheckKey?: string | null;
+  /** LEAN (compact DNA + Smart Score, one request) or DEEP (full DNA). Never escalated automatically. */
+  analysisMode?: AnalysisMode;
+  /** Item of an approved batch: the batch's total spending can never exceed the approved amount. */
+  batch?: { key: string; approvedVnd: number } | null;
 };
 export type RunDnaResult = { analysis: AnalysisRow; cached: boolean };
 
 export async function runDnaAnalysis(client: HomiesClient, args: RunDnaArgs, deps: DnaDeps = {}): Promise<RunDnaResult> {
   const mode = args.mode ?? "AI_STANDARD";
+  const analysisMode: AnalysisMode = args.analysisMode ?? "DEEP";
   const [ai, dnaSettings] = await Promise.all([getAiSettings(client), getDnaSettings(client)]);
-  const provider = (deps.visionFactory ?? createVisionProvider)(args.providerId, ai);
+  const provider = visionFor(ai, dnaSettings, args.providerId, analysisMode, deps);
   if (provider.notConfiguredReason) throw new DomainError(provider.notConfiguredReason);
-  const prep = await prepareDna(client, args.source, deps);
-  const configKey = configKeyFor(args.providerId, provider.model) + paletteKey(prep);
+  const prep = await prepareDna(client, args.source, deps, analysisMode);
+  const configKey = configKeyFor(args.providerId, provider.model, analysisMode, ai) + paletteKey(prep);
 
-  if (!args.force) {
+  if (!args.force && dnaSettings.reuseResults) {
     const cached = await findCachedAnalysis(client, prep.technical.sha256, configKey);
     if (cached) return { analysis: cached, cached: true };
   }
 
   let estimate = 0;
   if (provider.isPaid) {
-    const e = estimateDnaCost(ai, args.providerId, prep.system.length + prep.user.length);
+    const e = estimateDnaCost(ai, args.providerId, prep.system.length + prep.user.length, analysisMode);
     if (!e) throw new DomainError("Chưa cấu hình giá cho nhà cung cấp này trong Cài đặt: không ước tính được chi phí, không gửi yêu cầu.");
+    if (args.batch) await assertBatchBudget(client, args.batch, e.costVnd, dnaSettings);
     if (dnaSettings.maxCostPerImageVnd !== null && e.costVnd > dnaSettings.maxCostPerImageVnd) {
       throw new DomainError(`Ước tính ~${e.costVnd.toLocaleString("vi-VN")} VND vượt trần ${dnaSettings.maxCostPerImageVnd.toLocaleString("vi-VN")} VND/ảnh (Cài đặt → Phân tích DNA). Không gửi yêu cầu.`);
     }
@@ -410,7 +566,7 @@ export async function runDnaAnalysis(client: HomiesClient, args: RunDnaArgs, dep
       p_provider: args.providerId,
       p_model: provider.model ?? "",
       // Per-image operation: a second identical request for the same image is refused while the first is pending.
-      p_operation: `DNA_ANALYSIS:${prep.technical.sha256.slice(0, 16)}`,
+      p_operation: `${analysisMode === "LEAN" ? "DNA_LEAN" : "DNA_ANALYSIS"}:${prep.technical.sha256.slice(0, 16)}`,
       p_project_id: null as unknown as string,
       p_request_key: args.requestKey,
       p_estimated_cost_vnd: estimate,
@@ -426,11 +582,11 @@ export async function runDnaAnalysis(client: HomiesClient, args: RunDnaArgs, dep
       system: prep.system,
       user: prep.user,
       images: [{ role: "CANDIDATE", id: prep.reference?.id ?? prep.technical.sha256.slice(0, 12), label: "artwork to analyse", mimeType: "image/webp", base64: prep.previewBase64 }],
-      jsonSchema: DNA_JSON_SCHEMA,
-      schemaName: "homies_artwork_dna",
-      maxOutputTokens: Math.min(ai.maxOutputTokens, DNA_MAX_OUTPUT_TOKENS),
+      jsonSchema: analysisMode === "LEAN" ? LEAN_JSON_SCHEMA : DNA_JSON_SCHEMA,
+      schemaName: analysisMode === "LEAN" ? "homies_lean_dna_smart_score" : "homies_artwork_dna",
+      maxOutputTokens: Math.min(ai.maxOutputTokens, maxOutputFor(analysisMode)),
       timeoutMs: providerTimeoutMs(ai),
-      mock: () => mockDna(prep.technical),
+      mock: () => (analysisMode === "LEAN" ? mockLean() : mockDna(prep.technical)),
     });
   } catch (e) {
     const { err, message } = await recordProviderFailure(client, usage!.id, classifyProviderError(e), { paid: provider.isPaid, pricing: provider.isPaid ? pricing(ai, args.providerId) : null });
@@ -439,6 +595,12 @@ export async function runDnaAnalysis(client: HomiesClient, args: RunDnaArgs, dep
   }
 
   const cost = provider.isPaid && result.inputTokens !== null && result.outputTokens !== null ? costFromUsage(pricing(ai, args.providerId), result.inputTokens, result.outputTokens) : null;
+  base.meta = {
+    providerRequestId: result.requestId ?? null,
+    reasoningTokens: result.reasoningTokens ?? null,
+    // Pricing configuration used for the cost (configuration, not a hardcoded price); "measured" = from reported tokens.
+    pricingSnapshot: provider.isPaid ? { ...pricing(ai, args.providerId), costBasis: cost !== null ? "REPORTED_TOKENS" : "ESTIMATE_ONLY", estimatedVnd: estimate } : null,
+  };
   await client.rpc("complete_ai_usage", {
     p_id: usage!.id,
     p_status: "SUCCEEDED",
@@ -448,10 +610,10 @@ export async function runDnaAnalysis(client: HomiesClient, args: RunDnaArgs, dep
   });
 
   let raw: unknown = result.text;
-  let processed: ProcessedDna;
+  let processed: ProcessedDna | ProcessedLean;
   try {
     raw = parseJsonOutput(result.text);
-    processed = postProcessDna(validateDnaOutput(raw), prep.vocab, prep.technical, prep.context.existingCollections);
+    processed = analysisMode === "LEAN" ? postProcessLean(validateLeanOutput(raw), prep.vocab, prep.technical) : postProcessDna(validateDnaOutput(raw), prep.vocab, prep.technical, prep.context.existingCollections);
   } catch (e) {
     const message = e instanceof Error ? e.message : "Kết quả AI không hợp lệ.";
     await saveIncomplete(client, { ...base, model: result.model, reason: message, raw });
@@ -459,6 +621,23 @@ export async function runDnaAnalysis(client: HomiesClient, args: RunDnaArgs, dep
   }
   const analysis = await saveCompleted(client, { ...base, model: result.model, processed });
   return { analysis, cached: false };
+}
+
+/**
+ * Batch budget: the founder approves ONE amount for the whole batch (≤ the configured batch limit). Each item checks,
+ * before its reservation, that the batch's spending so far plus this estimate stays within the approved amount.
+ */
+async function assertBatchBudget(client: HomiesClient, batch: { key: string; approvedVnd: number }, estimateVnd: number, settings: DnaSettings) {
+  if (!/^[a-z0-9-]{8,80}$/i.test(batch.key)) throw new DomainError("Mã lô không hợp lệ.");
+  if (!(batch.approvedVnd > 0)) throw new DomainError("Chưa duyệt ngân sách cho lô này.");
+  if (settings.maxBatchBudgetVnd !== null && batch.approvedVnd > settings.maxBatchBudgetVnd) {
+    throw new DomainError(`Ngân sách lô ${batch.approvedVnd.toLocaleString("vi-VN")} VND vượt giới hạn ${settings.maxBatchBudgetVnd.toLocaleString("vi-VN")} VND (Cài đặt → Phân tích DNA). Không gửi yêu cầu.`);
+  }
+  const rows = assertOk(await client.from("AiUsageLog").select("estimatedCostVnd, actualCostVnd, status").like("requestKey", `${batch.key}#%`));
+  const spent = rows.filter((r) => r.status === "PENDING" || r.status === "SUCCEEDED").reduce((s, r) => s + Number(r.actualCostVnd ?? r.estimatedCostVnd), 0);
+  if (spent + estimateVnd > batch.approvedVnd) {
+    throw new DomainError(`Đã dùng ~${Math.round(spent).toLocaleString("vi-VN")} VND của lô; ảnh này (~${estimateVnd.toLocaleString("vi-VN")} VND) sẽ vượt ngân sách lô đã duyệt ${batch.approvedVnd.toLocaleString("vi-VN")} VND. Không gửi yêu cầu.`);
+  }
 }
 
 /** Optional independent second opinion: two providers, same image + context, neither sees the other. Explicit only. */
@@ -474,10 +653,14 @@ export async function runDnaCrossCheck(client: HomiesClient, args: { source: Dna
 // ---------------------------------------------------------------------------
 // MANUAL mode: export the prompt, paste validated JSON back
 // ---------------------------------------------------------------------------
-export async function manualDnaPackage(client: HomiesClient, source: DnaSource, deps: DnaDeps = {}) {
-  const prep = await prepareDna(client, source, deps);
+export async function manualDnaPackage(client: HomiesClient, source: DnaSource, deps: DnaDeps = {}, mode: AnalysisMode = "DEEP") {
+  const prep = await prepareDna(client, source, deps, mode);
+  const attach =
+    mode === "LEAN" && prep.imageSource !== "ORIGINAL"
+      ? `ĐÍNH KÈM ẢNH: bắt buộc đính kèm ảnh sản phẩm của chính tham chiếu này (ảnh gốc ${prep.technical.width}×${prep.technical.height}px, SHA-256 ${prep.technical.sha256.slice(0, 12)}…). Chỉ đánh giá thiết kế trên sản phẩm, bỏ qua nền, banner và logo.`
+      : `ĐÍNH KÈM ẢNH: bắt buộc đính kèm chính ảnh này (${prep.technical.width}×${prep.technical.height}px, SHA-256 ${prep.technical.sha256.slice(0, 12)}…).`;
   return {
-    prompt: `${prep.system}\n\n${prep.user}\n\nĐÍNH KÈM ẢNH: bắt buộc đính kèm chính ảnh này (${prep.technical.width}×${prep.technical.height}px, SHA-256 ${prep.technical.sha256.slice(0, 12)}…).\n\nTrả về DUY NHẤT một đối tượng JSON đúng schema sau. Mọi trường đều bắt buộc (dùng "" hoặc [] hoặc null khi không chắc). Tuân thủ tuyệt đối giới hạn đã liệt kê ở trên:\n${JSON.stringify(DNA_MANUAL_JSON_SCHEMA)}`,
+    prompt: `${prep.system}\n\n${prep.user}\n\n${attach}\n\nTrả về DUY NHẤT một đối tượng JSON đúng schema sau. Mọi trường đều bắt buộc (dùng "" hoặc [] hoặc null khi không chắc). Tuân thủ tuyệt đối giới hạn đã liệt kê ở trên:\n${JSON.stringify(mode === "LEAN" ? LEAN_DOCUMENTED_JSON_SCHEMA : DNA_MANUAL_JSON_SCHEMA)}`,
     technical: prep.technical,
     palette: prep.palette,
   };
@@ -485,23 +668,28 @@ export async function manualDnaPackage(client: HomiesClient, source: DnaSource, 
 
 export async function importManualDna(
   client: HomiesClient,
-  args: { source: DnaSource; rawJson: string; model: string | null; externalSource: string; attestImageAttached: boolean; expectedSha256?: string | null },
+  args: { source: DnaSource; rawJson: string; model: string | null; externalSource: string; attestImageAttached: boolean; expectedSha256?: string | null; analysisMode?: AnalysisMode },
   deps: DnaDeps = {},
 ) {
   if (!args.attestImageAttached) throw new DomainError("Chưa xác nhận: hãy tích “Tôi đã đính kèm chính ảnh này khi hỏi AI bên ngoài” (không phân tích từ mô tả).");
-  const dna = validateManualDna(args.rawJson);
-  const prep = await prepareDna(client, args.source, deps);
+  const analysisMode = args.analysisMode ?? "DEEP";
+  // Validation first: an invalid answer never touches storage or the database (manual mode never calls a paid API).
+  const parsedInput = analysisMode === "LEAN" ? validateManualLean(args.rawJson) : validateManualDna(args.rawJson);
+  const prep = await prepareDna(client, args.source, deps, analysisMode);
   if (args.expectedSha256 && args.expectedSha256 !== prep.technical.sha256) {
     throw new DomainError(`Ảnh không khớp: ảnh đang chọn (SHA-256 ${prep.technical.sha256.slice(0, 12)}…) khác ảnh đã dùng khi xuất prompt (${args.expectedSha256.slice(0, 12)}…). Hãy xuất lại prompt cho đúng ảnh.`);
   }
-  const processed = postProcessDna(dna, prep.vocab, prep.technical, prep.context.existingCollections);
+  const processed =
+    analysisMode === "LEAN"
+      ? postProcessLean(parsedInput as LeanAnalysis, prep.vocab, prep.technical)
+      : postProcessDna(parsedInput as DnaAnalysis, prep.vocab, prep.technical, prep.context.existingCollections);
   const model = args.model?.trim() || null;
   return saveCompleted(client, {
     prep,
     mode: "MANUAL_IMPORT",
     provider: "MANUAL",
     model,
-    configKey: `${configKeyFor("MANUAL", model)}:${randomUUID().slice(0, 8)}`,
+    configKey: `${configKeyFor("MANUAL", model, analysisMode)}:${randomUUID().slice(0, 8)}`,
     processed,
     extra: { externalSource: args.externalSource.slice(0, 120), attestation: "Người dùng xác nhận đã đính kèm ảnh artwork thật." },
   });
@@ -512,9 +700,26 @@ export async function importManualDna(
 // ---------------------------------------------------------------------------
 export type StoredDnaResult = { dna: DnaAnalysis; tags: SuggestedTag[]; droppedTags: { tag: string; reason: string }[]; collection: CollectionSuggestion; externalSource?: string };
 
-export function storedResult(a: Pick<AnalysisRow, "status" | "result">): StoredDnaResult | null {
-  if (a.status !== "COMPLETED") return null;
+export type StoredLeanResult = {
+  lean: LeanAnalysis;
+  smart: ComputedSmartScore;
+  tags: SuggestedTag[];
+  droppedTags: { tag: string; reason: string }[];
+  commercialEvidence: typeof COMMERCIAL_EVIDENCE;
+  commercialVerification: typeof COMMERCIAL_VERIFICATION;
+  imageSource?: ImageSource;
+  externalSource?: string;
+};
+
+/** Full DNA result (DEEP rows only; LEAN rows → storedLean). */
+export function storedResult(a: Pick<AnalysisRow, "status" | "result"> & { analysisMode?: string }): StoredDnaResult | null {
+  if (a.status !== "COMPLETED" || a.analysisMode === "LEAN") return null;
   return a.result as unknown as StoredDnaResult;
+}
+
+export function storedLean(a: Pick<AnalysisRow, "status" | "result"> & { analysisMode?: string }): StoredLeanResult | null {
+  if (a.status !== "COMPLETED" || a.analysisMode !== "LEAN") return null;
+  return a.result as unknown as StoredLeanResult;
 }
 
 export async function listAnalyses(client: HomiesClient, referenceId: string) {
@@ -529,7 +734,21 @@ export async function getAnalysis(client: HomiesClient, id: string) {
 }
 
 /** Proposed values from an analysis, keyed like the applicable fields (no value = no proposal). */
-export function proposedValues(a: Pick<AnalysisRow, "status" | "result" | "palette">): Partial<Record<ApplicableField, unknown>> {
+export function proposedValues(a: Pick<AnalysisRow, "status" | "result" | "palette"> & { analysisMode?: string }): Partial<Record<ApplicableField, unknown>> {
+  const lean = storedLean(a);
+  if (lean) {
+    const out: Partial<Record<ApplicableField, unknown>> = {};
+    const l = lean.lean;
+    if (l.suggestedTitle.trim()) out.title = l.suggestedTitle.trim();
+    if (l.primaryProductLine) out.productLineCode = l.primaryProductLine;
+    if (l.primaryStyle.trim()) out.style = l.primaryStyle.trim();
+    const known = lean.tags.filter((t) => t.known).map((t) => t.tag);
+    if (known.length) out.tags = known;
+    if (l.mainSubject.trim()) out.mainSubject = l.mainSubject.trim();
+    if (l.supportingMotifs.length) out.decorativeMotifs = normalizeList(l.supportingMotifs);
+    if (Array.isArray(a.palette) && (a.palette as unknown[]).length) out.colorPalette = a.palette;
+    return out;
+  }
   const r = storedResult(a);
   if (!r) return {};
   const out: Partial<Record<ApplicableField, unknown>> = {};

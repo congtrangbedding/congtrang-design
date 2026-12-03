@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { dnaApplyAction } from "@/app/(studio)/bo-nho/dna-actions";
 import { AnalysisControls } from "@/components/dna/analysis-controls";
 import { DnaDetails, TechnicalFacts } from "@/components/dna/dna-details";
+import { LeanDetails, SmartScoreCard } from "@/components/dna/smart-score-card";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ export function DnaSection({
   canWrite,
   providers,
   defaultProvider,
+  defaultAnalysisMode = "LEAN",
   current,
   analyses,
 }: {
@@ -47,6 +49,7 @@ export function DnaSection({
   canWrite: boolean;
   providers: ProviderStatus[];
   defaultProvider: string;
+  defaultAnalysisMode?: "LEAN" | "DEEP";
   current: CurrentDna;
   analyses: DnaView[];
 }) {
@@ -58,7 +61,7 @@ export function DnaSection({
   return (
     <Card className="mt-6" data-testid="dna-section">
       <CardHeader>
-        <CardTitle>Phân tích DNA (AI) — đề xuất cho nhà sáng lập xác nhận</CardTitle>
+        <CardTitle>Phân tích DNA + Smart Score (AI) — đề xuất cho nhà sáng lập xác nhận</CardTitle>
         <CardDescription>
           AI chỉ đề xuất. Không có gì được ghi vào tham chiếu cho đến khi bạn chọn từng trường và xác nhận. Không bao giờ thay đổi: phân loại, mã Golden, điểm và nhận xét của nhà sáng lập, quy
           tắc đã xác nhận, trạng thái xác minh bán hàng / pháp lý / in ấn, ảnh gốc.
@@ -71,6 +74,7 @@ export function DnaSection({
           <AnalysisControls
             providers={providers}
             defaultProvider={defaultProvider}
+            defaultAnalysisMode={defaultAnalysisMode}
             hasPrevious={analyses.length > 0}
             buildSource={() => {
               const fd = new FormData();
@@ -96,7 +100,8 @@ export function DnaSection({
                   <button type="button" onClick={() => setSelectedId(a.id)} className={`flex w-full flex-wrap items-center gap-2 rounded px-2 py-1 text-left ${a.id === selectedId ? "bg-muted" : "hover:bg-muted/60"}`}>
                     <span>{formatDateTime(a.createdAt)}</span>
                     <Badge variant={a.provider === "MOCK" ? "warning" : "outline"}>{a.provider}</Badge>
-                    <span className="text-muted-foreground">{a.model ?? "—"} · {a.mode} · {a.promptVersion}</span>
+                    <span className="text-muted-foreground">{a.model ?? "—"} · {a.analysisMode} · {a.mode} · {a.promptVersion}</span>
+                    {a.lean ? <Badge variant="outline">{a.lean.smart.complete ? `${a.lean.smart.total}/100 · hạng ${a.lean.smart.rank}` : `một phần ${a.lean.smart.available} điểm`}</Badge> : null}
                     <Badge variant={a.status === "COMPLETED" ? "success" : "destructive"}>{a.status === "COMPLETED" ? "Hoàn tất" : "Chưa hoàn tất"}</Badge>
                     {a.outdated ? <Badge variant="warning">Lỗi thời: ảnh đã khác</Badge> : null}
                     {a.applied ? <Badge variant="gold">Đang áp dụng</Badge> : null}
@@ -113,12 +118,19 @@ export function DnaSection({
         {selected ? (
           <div className="grid gap-5 lg:grid-cols-[1fr_2fr]">
             <div className="flex flex-col gap-3">{selected.technical ? <TechnicalFacts technical={selected.technical} palette={selected.palette} /> : null}</div>
-            <details open={selected.status !== "COMPLETED"}>
-              <summary className="cursor-pointer text-sm font-semibold">Chi tiết DNA của lần phân tích này</summary>
-              <div className="mt-3">
-                <DnaDetails view={selected} />
+            {selected.lean ? (
+              <div className="flex flex-col gap-4">
+                <SmartScoreCard result={selected.lean} provider={selected.provider} model={selected.model} />
+                <LeanDetails result={selected.lean} />
               </div>
-            </details>
+            ) : (
+              <details open={selected.status !== "COMPLETED"}>
+                <summary className="cursor-pointer text-sm font-semibold">Chi tiết DNA của lần phân tích này</summary>
+                <div className="mt-3">
+                  <DnaDetails view={selected} />
+                </div>
+              </details>
+            )}
           </div>
         ) : null}
 

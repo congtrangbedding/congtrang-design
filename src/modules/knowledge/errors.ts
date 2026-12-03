@@ -12,6 +12,11 @@ export type ActionState = {
   ok: boolean;
   message?: string;
   fieldErrors?: Record<string, string>;
+  /**
+   * V1.1 auto step navigation: the next workflow step, set by the server ONLY after the action's validation and
+   * persistence succeeded. The client navigates there when auto advance is on; it never executes that step.
+   */
+  next?: string;
 };
 
 export const initialActionState: ActionState = { ok: false };

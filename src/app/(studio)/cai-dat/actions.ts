@@ -12,6 +12,7 @@ import { createRubricVersion, parseCriteriaLines, setRubricStatus } from "@/modu
 import { updateQualitySettings } from "@/modules/quality/settings";
 import { getPrintSpecs, savePrintSpecs } from "@/modules/library/print-spec";
 import { parseVocabularyText, updateDnaSettings } from "@/modules/dna/settings";
+import { updateWorkflowSettings } from "@/modules/workflow/settings";
 
 export async function saveSettingsAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { supabase } = await requireMember();
@@ -262,6 +263,11 @@ export async function saveDnaSettingsAction(_prev: ActionState, fd: FormData): P
       maxBatchSize: num(fd, "maxBatchSize") ?? undefined,
       extraVocabulary: parsed.extraVocabulary,
       synonyms: parsed.synonyms,
+      defaultAnalysisMode: str(fd, "defaultAnalysisMode") === "DEEP" ? "DEEP" : "LEAN",
+      maxBatchBudgetVnd: num(fd, "maxBatchBudgetVnd"),
+      leanModels: { openai: str(fd, "leanOpenai"), gemini: str(fd, "leanGemini") },
+      deepModels: { openai: str(fd, "deepOpenai"), gemini: str(fd, "deepGemini") },
+      reuseResults: fd.get("reuseResults") === "on",
     });
   } catch (e) {
     if (e instanceof DomainError) return { ok: false, message: e.message };
@@ -269,6 +275,19 @@ export async function saveDnaSettingsAction(_prev: ActionState, fd: FormData): P
   }
   revalidatePath("/cai-dat");
   return { ok: true, message: "Đã lưu cấu hình phân tích DNA." };
+}
+
+/** V1.1 workflow preferences (navigation / display only; never approvals or budgets). */
+export async function saveWorkflowSettingsAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await updateWorkflowSettings(supabase, { autoAdvance: fd.get("autoAdvance") === "on", showProcessingStatus: fd.get("showProcessingStatus") === "on" });
+  } catch (e) {
+    if (e instanceof DomainError) return { ok: false, message: e.message };
+    throw e;
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Đã lưu cài đặt quy trình." };
 }
 
 // ---------------------------------------------------------------------------

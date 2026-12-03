@@ -33,13 +33,20 @@ export function RegionEditor({
   imageHeight,
   providers,
   canWrite,
+  onConfirmLocal,
 }: {
-  referenceId: string;
+  /** Saved reference. Omitted for an unsaved upload (local mode). */
+  referenceId?: string;
   imageUrl: string | null;
   imageWidth: number;
   imageHeight: number;
   providers: ProviderStatus[];
   canWrite: boolean;
+  /**
+   * Local mode (reference creation): the confirmed region is handed back instead of being stored. It is stored with
+   * the reference only when the user saves it; the server re-renders it from the original with the same code.
+   */
+  onConfirmLocal?: (region: Region) => void;
 }) {
   const router = useRouter();
   const aspect = imageWidth / imageHeight;
@@ -131,8 +138,10 @@ export function RegionEditor({
     }
   };
 
+  const local = Boolean(onConfirmLocal) || !referenceId;
   const submit = (processNow: boolean) =>
     start(async () => {
+      if (!referenceId) return;
       const args = { referenceId, region, detectionId: detection?.id ?? null, confirmed };
       const r = processNow ? await confirmAndProcessRegionAction(args) : await confirmRegionAction(args);
       setMessage({ ok: r.ok, text: r.ok ? (r.message ?? "Đã lưu.") : r.message });
@@ -252,7 +261,9 @@ export function RegionEditor({
         <div className="flex flex-col gap-3">
           <div className="rounded-[var(--radius-control)] border border-dashed border-primary/40 p-3 text-xs">
             <div className="mb-2 font-medium">AI đề xuất vùng sản phẩm (tuỳ chọn)</div>
-            {providers.some((p) => p.ready) ? (
+            {local ? (
+              <p className="text-muted-foreground">Ảnh chưa được lưu: hãy chọn vùng thủ công. AI đề xuất vùng có trên trang chi tiết sau khi lưu tham chiếu.</p>
+            ) : providers.some((p) => p.ready) ? (
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Select value={provider} onChange={(e) => { setProvider(e.target.value); setEstimate(null); setConfirmPaid(false); }} className="w-56" data-testid="detect-provider">
@@ -282,6 +293,7 @@ export function RegionEditor({
                   data-testid="detect-run"
                   onClick={() =>
                     start(async () => {
+                      if (!referenceId) return;
                       const r = await detectRegionAction({ referenceId, provider, requestKey: `region-${crypto.randomUUID()}`, confirmPaid, force: false });
                       setConfirmPaid(false);
                       if (!r.ok) return setMessage({ ok: false, text: r.message });
@@ -337,7 +349,24 @@ export function RegionEditor({
             </p>
           </div>
 
-          {canWrite ? (
+          {canWrite && local ? (
+            <div className="flex flex-col gap-2">
+              <label className="flex items-center gap-2 text-xs">
+                <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} data-testid="region-confirm" /> Tôi đã kiểm tra vùng chọn và tỷ lệ
+              </label>
+              <Button
+                type="button"
+                disabled={!confirmed}
+                onClick={() => {
+                  onConfirmLocal?.(region);
+                  setMessage({ ok: true, text: "Đã xác nhận vùng sản phẩm. Vùng này được dùng để phân tích và được lưu cùng tham chiếu khi bạn bấm “Lưu tham chiếu”." });
+                }}
+                data-testid="region-use-local"
+              >
+                Dùng vùng sản phẩm này
+              </Button>
+            </div>
+          ) : canWrite ? (
             <div className="flex flex-col gap-2">
               <label className="flex items-center gap-2 text-xs">
                 <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} data-testid="region-confirm" /> Tôi đã kiểm tra vùng chọn và tỷ lệ

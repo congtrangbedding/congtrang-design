@@ -236,3 +236,21 @@ describe("RLS: Phase 05.1 reference normalization", () => {
     expect(del[0]!.q).toContain("ReferenceNormalization");
   });
 });
+
+describe("RLS: V1.1 Lean Smart Score columns (no new table)", () => {
+  it("scores live on ReferenceArtworkAnalysis under the same RLS: viewer / outsider / anon cannot insert a score; analysis rows still cannot be deleted", async () => {
+    const row = { sourceSha256: "c".repeat(64), mode: "AI_STANDARD" as const, provider: "MOCK" as const, promptVersion: "lean-1.0", configKey: "sec-v110", status: "COMPLETED" as const, analysisMode: "LEAN", rubricVersion: "smart-1.0", smartTotal: 99, smartAvailable: 99, smartCoverage: 1, smartRank: "S" };
+    expect((await ctx.viewer.from("ReferenceArtworkAnalysis").insert(row)).error).not.toBeNull();
+    expect((await ctx.outsider.from("ReferenceArtworkAnalysis").insert(row)).error).not.toBeNull();
+    expect((await anonClient().from("ReferenceArtworkAnalysis").insert(row)).error).not.toBeNull();
+    const h = await anonClient().rpc("app_health");
+    expect((h.data as { v110?: boolean }).v110).toBe(true);
+    const ok = await ctx.founder.from("ReferenceArtworkAnalysis").insert(row).select("id").single();
+    expect(ok.error).toBeNull();
+    await ctx.founder.from("ReferenceArtworkAnalysis").delete().eq("id", ok.data!.id);
+    expect((await ctx.founder.from("ReferenceArtworkAnalysis").select("id").eq("id", ok.data!.id)).data).toHaveLength(1);
+    // A later edit of the score is refused (immutable history).
+    const upd = await ctx.founder.from("ReferenceArtworkAnalysis").update({ smartTotal: 100, smartAvailable: 100 }).eq("id", ok.data!.id);
+    expect(upd.error).not.toBeNull();
+  });
+});

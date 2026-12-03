@@ -1,7 +1,13 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { ArtworkPreview } from "@/components/artwork-preview";
+import { ScoreBadge } from "@/components/dna/smart-score-card";
 import { ClassificationBadge } from "@/components/knowledge-badges";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/loading";
+import { SCORE_FILTERS, compareByScore, matchesScoreFilter, type ScoreFilter, type ScoreSort } from "@/modules/dna/smart-score";
+import { latestScores } from "@/modules/knowledge/scores";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/form-controls";
@@ -33,14 +39,26 @@ export default async function ReferenceLibraryPage({ searchParams }: { searchPar
   const productLine = PRODUCT_LINE_CODES.includes(dong as ProductLineCode) ? (dong as ProductLineCode) : undefined;
   const classification = CLASSIFICATIONS.includes(loai as Classification) ? (loai as Classification) : undefined;
   const imageStatus = anh === "cho" ? "AWAITING_UPLOAD" : anh === "co" ? "UPLOADED" : undefined;
+  const diemRaw = one(sp.diem);
+  const diem = ([...SCORE_FILTERS.map((f) => f.value), "chua"] as string[]).includes(diemRaw ?? "") ? (diemRaw as ScoreFilter) : undefined;
+  const sapRaw = one(sp.sap);
+  const sap: ScoreSort = sapRaw === "diem" || sapRaw === "hoc" ? sapRaw : "moi";
+  const newId = one(sp.moi);
+  const CONF: Record<string, string> = { LOW: "thấp", MEDIUM: "trung bình", HIGH: "cao" };
 
   const { supabase } = await requireMember();
-  const [references, productLines] = await Promise.all([
+  const [all, productLines] = await Promise.all([
     listReferences(supabase, { q, productLine, classification, imageStatus }),
     listProductLines(supabase),
   ]);
+  const scores = await latestScores(supabase, all);
+  // Score filter / sort in app code: complete rankings only in score bands; unscored are never 0/100.
+  const references = all
+    .map((r) => ({ ...r, score: scores.get(r.id) ?? null }))
+    .filter((r) => matchesScoreFilter(r.score, diem))
+    .sort((a, b) => compareByScore(sap, a, b));
   const { urls: thumbs, normalized } = await displayThumbUrls(supabase, references);
-  const filtered = Boolean(q || productLine || classification || imageStatus);
+  const filtered = Boolean(q || productLine || classification || imageStatus || diem);
 
   return (
     <>
@@ -62,6 +80,20 @@ export default async function ReferenceLibraryPage({ searchParams }: { searchPar
                 {CLASSIFICATION_LABEL[c]}
               </option>
             ))}
+          </Select>
+          <Select name="diem" defaultValue={diem ?? ""} className="w-40" aria-label="Smart Score">
+            <option value="">Mọi điểm</option>
+            {SCORE_FILTERS.map((f) => (
+              <option key={f.value} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+            <option value="chua">Chưa chấm điểm</option>
+          </Select>
+          <Select name="sap" defaultValue={sap} className="w-48" aria-label="Sắp xếp">
+            <option value="moi">Mới nhất</option>
+            <option value="diem">Điểm cao nhất (đủ dữ liệu)</option>
+            <option value="hoc">Giá trị học hỏi cao nhất</option>
           </Select>
           <Select name="anh" defaultValue={anh ?? ""} className="w-44" aria-label="Trạng thái ảnh">
             <option value="">Mọi trạng thái ảnh</option>
@@ -87,22 +119,28 @@ export default async function ReferenceLibraryPage({ searchParams }: { searchPar
         </div>
       </div>
 
+      {newId && references.some((r) => r.id === newId) ? (
+        <Alert variant="success" className="mb-4" data-testid="saved-notice">
+          Đã lưu tham chiếu mới (được làm nổi bật bên dưới).
+          {one(sp.dna) === "chua-luu" ? " Một số trường DNA chưa được ghi nhận: mở tham chiếu để áp dụng lại." : ""}
+          {one(sp.chuanhoa) === "loi" ? " Chưa tạo được ảnh chuẩn hóa từ vùng đã chọn: mở tham chiếu để chọn lại vùng (ảnh gốc đã được lưu nguyên vẹn)." : ""}
+        </Alert>
+      ) : null}
       <p className="mb-4 text-sm text-muted-foreground" data-testid="result-count">
         {references.length} tham chiếu
       </p>
 
       {references.length === 0 ? (
-        <Card>
-          <CardContent className="p-10 text-center text-sm text-muted-foreground">
-            {filtered ? "Không có tham chiếu phù hợp với bộ lọc." : "Thư viện chưa có tham chiếu nào."}
-          </CardContent>
-        </Card>
+        <EmptyState
+          title={filtered ? "Không có tham chiếu phù hợp với bộ lọc." : "Thư viện chưa có tham chiếu nào."}
+          description={filtered ? "Thử bỏ bớt điều kiện lọc." : "Bấm “Thêm tham chiếu” để bắt đầu."}
+        />
       ) : (
         <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3" data-testid="reference-grid">
           {references.map((r) => (
             <li key={r.id}>
-              <Link href={`/bo-nho/${r.id}`} className="group block">
-                <Card className="overflow-hidden transition-shadow group-hover:shadow-md">
+              <Link href={`/bo-nho/${r.id}`} className="group block" data-testid={r.id === newId ? "new-reference-card" : undefined}>
+                <Card className={`overflow-hidden transition-shadow group-hover:shadow-md ${r.id === newId ? "ring-2 ring-primary" : ""}`}>
                   <div className="p-3">
                     <ArtworkPreview src={thumbs[r.id]} title={r.title} imageStatus={r.imageStatus} width={r.width} height={r.height} />
                     {normalized.has(r.id) ? <span className="mt-1 block text-[11px] text-muted-foreground" data-testid="card-normalized">Artwork chuẩn hóa</span> : null}
@@ -110,7 +148,16 @@ export default async function ReferenceLibraryPage({ searchParams }: { searchPar
                   <CardContent className="flex flex-col gap-2 pt-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <ClassificationBadge value={r.classification} />
-                      <span className="text-xs text-muted-foreground">{r.productLine.nameVi}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {r.productLine.nameVi}
+                        {r.style ? ` · ${r.style}` : ""}
+                      </span>
+                      {r.id === newId ? <Badge variant="success">Mới lưu</Badge> : null}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <ScoreBadge total={r.score?.total ?? null} available={r.score ? r.score.available : null} coverage={r.score?.coverage ?? null} rank={r.score?.rank ?? null} />
+                      {r.score?.confidence ? <span className="text-[11px] text-muted-foreground">Tin cậy {CONF[r.score.confidence] ?? r.score.confidence}</span> : null}
+                      {r.score ? <span className="text-[11px] text-muted-foreground" title="Điểm thương mại là giả thuyết AI từ hình ảnh">Thương mại: chưa xác minh</span> : null}
                     </div>
                     <h3 className="font-semibold leading-snug">{r.title}</h3>
                     <div className="flex justify-between text-xs text-muted-foreground">

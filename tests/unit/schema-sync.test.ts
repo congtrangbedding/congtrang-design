@@ -12,6 +12,7 @@ import { DNA_MANUAL_JSON_SCHEMA } from "@/modules/dna/manual-json";
 import { DNA_DOCUMENTED_JSON_SCHEMA, DNA_LIMITS, dnaAnalysisSchema } from "@/modules/dna/schemas";
 import { buildDnaUser } from "@/modules/dna/analyze";
 import { artworkRuleProposalsSchema, visionEvaluationSchema, VISION_DOCUMENTED_JSON_SCHEMA } from "@/modules/quality/schemas";
+import { leanAnalysisSchema } from "@/modules/dna/lean";
 
 type Node = Record<string, unknown>;
 const SCHEMAS: [string, z.ZodType][] = [
@@ -21,6 +22,7 @@ const SCHEMAS: [string, z.ZodType][] = [
   ["Artwork Evaluation (vision)", visionEvaluationSchema],
   ["Rule extraction (artwork)", artworkRuleProposalsSchema],
   ["Artwork DNA Analyzer", dnaAnalysisSchema],
+  ["LEAN DNA + Smart Score", leanAnalysisSchema],
 ];
 
 /** Minimal valid instance generated from the documented JSON Schema. */

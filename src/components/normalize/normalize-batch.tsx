@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { processNormalizationAction } from "@/app/(studio)/bo-nho/normalize-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BatchProgress, LoadingButton } from "@/components/ui/loading";
 import { METHOD_LABEL, type RegionMethod } from "@/modules/normalize/geometry";
 
 export type PendingRegion = { id: string; referenceId: string; title: string; method: RegionMethod; createdAt: string };
@@ -21,30 +22,41 @@ export function NormalizeBatch({ items: initial }: { items: PendingRegion[] }) {
   const [status, setStatus] = useState<Record<string, { state: State; message?: string }>>({});
   const [running, setRunning] = useState(false);
   const cancelled = useRef(false);
+  const [current, setCurrent] = useState<string | null>(null);
   if (!items.length) return <p className="text-sm text-muted-foreground">Không có vùng chọn nào đang chờ xử lý. Hãy xác nhận vùng sản phẩm trên trang chi tiết của từng tham chiếu.</p>;
 
-  const run = async () => {
+  const run = async (ids: string[] = selected) => {
     cancelled.current = false;
     setRunning(true);
-    for (const id of selected) {
+    setStatus((s) => ({ ...s, ...Object.fromEntries(ids.map((id) => [id, { state: "PENDING" as State }])) }));
+    for (const id of ids) {
       if (cancelled.current) {
         setStatus((s) => ({ ...s, [id]: { state: "CANCELLED" } }));
         continue;
       }
       setStatus((s) => ({ ...s, [id]: { state: "RUNNING" } }));
+      setCurrent(items.find((i) => i.id === id)?.title ?? id);
       const r = await processNormalizationAction(id);
       setStatus((s) => ({ ...s, [id]: r.ok ? { state: "DONE" } : { state: "ERROR", message: r.message } }));
     }
     // No automatic refresh: the results of this run stay visible (processed items leave the pending list on reload).
+    setCurrent(null);
     setRunning(false);
   };
+  const states = Object.values(status);
+  const failedIds = Object.entries(status).filter(([, v]) => v.state === "ERROR" || v.state === "CANCELLED").map(([id]) => id);
 
   return (
     <div className="flex flex-col gap-3" data-testid="normalize-batch">
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={run} disabled={running || selected.length === 0} data-testid="normalize-batch-run">
-          {running ? "Đang xử lý…" : `Xử lý ${selected.length} vùng đã xác nhận`}
-        </Button>
+        <LoadingButton type="button" onClick={() => run()} pending={running} pendingLabel="Đang chuẩn hóa ảnh…" disabled={selected.length === 0} data-testid="normalize-batch-run">
+          {`Xử lý ${selected.length} vùng đã xác nhận`}
+        </LoadingButton>
+        {!running && failedIds.length ? (
+          <Button type="button" variant="outline" size="sm" onClick={() => run(failedIds)}>
+            Thử lại {failedIds.length} ảnh lỗi / đã huỷ
+          </Button>
+        ) : null}
         {running ? (
           <Button type="button" variant="destructive" size="sm" onClick={() => (cancelled.current = true)}>
             Huỷ các ảnh còn lại
@@ -52,6 +64,15 @@ export function NormalizeBatch({ items: initial }: { items: PendingRegion[] }) {
         ) : null}
         <span className="text-xs text-muted-foreground">Không gọi AI, không tính phí. Ảnh gốc giữ nguyên.</span>
       </div>
+      {states.length ? (
+        <BatchProgress
+          total={states.length}
+          completed={states.filter((x) => x.state === "DONE").length}
+          failed={states.filter((x) => x.state === "ERROR").length}
+          cancelled={states.filter((x) => x.state === "CANCELLED").length}
+          current={current}
+        />
+      ) : null}
       <table className="w-full text-sm">
         <tbody>
           {items.map((it) => {

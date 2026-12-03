@@ -88,7 +88,7 @@ function JobDetail({
         <CardDescription>Tạo theo từng lượt (tối đa 2 yêu cầu cùng lúc). Không chạy nền khi đóng trang. Mỗi ảnh là một phương án độc lập.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <GenerationRunner runStep={runStepAction.bind(null, projectId, job.id)} cancel={cancelJobAction.bind(null, projectId, job.id)} pending={pending} autoStart={autoStart} />
+        <GenerationRunner runStep={runStepAction.bind(null, projectId, job.id)} cancel={cancelJobAction.bind(null, projectId, job.id)} pending={pending} autoStart={autoStart} nextHref={href({ buoc: 5 })} />
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs" data-testid="attempts-table">
             <thead>

@@ -23,7 +23,8 @@ export default async function NewReferencePage() {
       <CardHeader>
         <CardTitle>Thêm tham chiếu mới</CardTitle>
         <CardDescription>
-          Nhập tay như trước, hoặc chọn ảnh rồi để AI phân tích DNA và điền các ô còn trống. Mọi đề xuất đều sửa được và chỉ được lưu khi bạn bấm “Lưu tham chiếu”.
+          Sáu bước: ảnh → artwork chuẩn hóa → chế độ phân tích (LEAN mặc định) → chi phí → Visual DNA + Smart Score → xác nhận và lưu. Bạn vẫn có thể nhập tay mà không phân tích. Mọi đề xuất
+          đều sửa được và chỉ được lưu khi bạn bấm “Lưu tham chiếu”.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -33,6 +34,7 @@ export default async function NewReferencePage() {
           maxUploadMb={Math.round(getMaxUploadBytes() / 1048576)}
           providers={providerStatuses(ai)}
           defaultProvider={dna.defaultProvider}
+          defaultAnalysisMode={dna.defaultAnalysisMode}
           vocabulary={vocabularyFrom(dna).entries}
           collections={collections}
         />

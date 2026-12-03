@@ -75,7 +75,12 @@ test("founder uploads a real reference, evaluates it, and data persists after re
   await page.getByLabel("Thẻ").fill("mèo, pastel");
   await page.getByRole("button", { name: "Lưu tham chiếu" }).click();
 
-  await expect(page).toHaveURL(/\/bo-nho\/[a-z0-9]+$/);
+  // V1.1: after a successful save, back to the library with the new reference highlighted.
+  await expect(page).toHaveURL(/\/bo-nho\?moi=/);
+  await expect(page.getByTestId("new-reference-card")).toContainText("Mèo con E2E");
+  await expect(page.getByTestId("new-reference-card")).toContainText("Chưa chấm điểm");
+  await page.getByTestId("new-reference-card").click();
+  await expect(page).toHaveURL(/\/bo-nho\/[a-z0-9-]+$/);
   await expect(page.getByTestId("reference-title")).toHaveText("Mèo con E2E");
   const img = page.getByRole("img", { name: "Mèo con E2E" });
   await expect(img).toBeVisible();
@@ -173,6 +178,8 @@ test("DNA analyzer: labelled MOCK analysis fills empty fields, user edits, saves
   await page.goto("/bo-nho/moi");
   await page.getByLabel("Ảnh gốc").setInputFiles({ name: "de-dna.png", mimeType: "image/png", buffer: await realPng(42) });
   await expect(page.getByTestId("dna-controls")).toContainText("Thủ công: luôn dùng được");
+  // Full DNA (DEEP) is an explicit choice; LEAN is the default.
+  await page.getByTestId("analysis-mode-DEEP").click();
   await page.getByTestId("dna-provider").selectOption("MOCK");
   await page.getByTestId("dna-run").click();
   await expect(page.getByTestId("dna-result")).toBeVisible();
@@ -187,6 +194,8 @@ test("DNA analyzer: labelled MOCK analysis fills empty fields, user edits, saves
 
   await page.getByLabel("Tên tham chiếu").fill("Dê DNA E2E");
   await page.getByRole("button", { name: "Lưu tham chiếu" }).click();
+  await expect(page).toHaveURL(/\/bo-nho\?moi=/);
+  await page.getByTestId("new-reference-card").click();
   await expect(page).toHaveURL(/\/bo-nho\/[a-z0-9-]+$/);
   await expect(page.getByTestId("reference-title")).toHaveText("Dê DNA E2E");
   await expect(page.getByTestId("reference-palette")).toBeVisible();

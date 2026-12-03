@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { advance } from "@/lib/advance";
 import { redirect } from "next/navigation";
 import { requireMember } from "@/lib/auth";
 import { ARTWORK_DEFAULTS, PRODUCT_TYPE_COUNT, type ProductTypeCode } from "@/modules/creative/constants";
@@ -98,7 +99,8 @@ export async function saveContextAction(id: string, _p: ActionState, fd: FormDat
     return toState(e);
   }
   refresh(id);
-  return { ok: true, message: s(fd, "mode") === "auto" ? "Đã quay về gợi ý tự động." : "Đã lưu ngữ cảnh. Lựa chọn này sẽ được ghi lại cho mỗi lần tạo." };
+  // Auto advance (V1.1): context saved → step 3. Opening step 3 never generates concepts by itself.
+  return advance(fd, { ok: true, message: s(fd, "mode") === "auto" ? "Đã quay về gợi ý tự động." : "Đã lưu ngữ cảnh. Lựa chọn này sẽ được ghi lại cho mỗi lần tạo.", next: s(fd, "mode") === "auto" ? undefined : `/y-tuong/${id}?buoc=3` });
 }
 
 const provider = (fd: FormData) => (s(fd, "provider") ?? "MOCK") as ExecutableProvider;
@@ -134,7 +136,8 @@ export async function selectConceptAction(projectId: string, conceptId: string, 
     return toState(e);
   }
   refresh(projectId);
-  return { ok: true, message: "Đã chọn ý tưởng." };
+  // The user selected the concept (never automatic) → step 4. The brief is generated only on explicit request.
+  return advance(fd, { ok: true, message: "Đã chọn ý tưởng.", next: `/y-tuong/${projectId}?buoc=4` });
 }
 
 export async function rejectConceptsAction(projectId: string, _p: ActionState, fd: FormData): Promise<ActionState> {
@@ -220,7 +223,7 @@ export async function editBriefAction(id: string, _p: ActionState, fd: FormData)
   return { ok: true, message: "Đã lưu phiên bản brief mới (cần duyệt lại)." };
 }
 
-export async function approveBriefAction(id: string, briefId: string, _p: ActionState): Promise<ActionState> {
+export async function approveBriefAction(id: string, briefId: string, _p: ActionState, fd?: FormData): Promise<ActionState> {
   const { supabase } = await requireMember();
   try {
     await approveBrief(supabase, briefId);
@@ -228,7 +231,8 @@ export async function approveBriefAction(id: string, briefId: string, _p: Action
     return toState(e);
   }
   refresh(id);
-  return { ok: true, message: "Đã duyệt brief." };
+  // Approved by the founder → step 5 (prompts are prepared only when the user asks).
+  return advance(fd, { ok: true, message: "Đã duyệt brief.", next: `/y-tuong/${id}?buoc=5` });
 }
 
 export async function generatePromptsAction(id: string, _p: ActionState): Promise<ActionState> {

@@ -227,10 +227,10 @@ export function toProviderJsonSchema(schema: z.ZodType): Record<string, unknown>
   return json;
 }
 
-export type FieldLimit = { path: string; kind: "string" | "array" | "enum"; min?: number; max?: number; values?: string[] };
+export type FieldLimit = { path: string; kind: "string" | "array" | "enum" | "number"; min?: number; max?: number; values?: string[]; integer?: boolean };
 
 /** Every constrained field with its path (objects: a.b, array items: a[].b), read from the documented schema. */
-export function schemaFieldLimits(schema: z.ZodType): FieldLimit[] {
+export function schemaFieldLimits(schema: z.ZodType, opts: { numbers?: boolean } = {}): FieldLimit[] {
   const out: FieldLimit[] = [];
   const visit = (node: unknown, path: string) => {
     if (!node || typeof node !== "object") return;
@@ -239,6 +239,8 @@ export function schemaFieldLimits(schema: z.ZodType): FieldLimit[] {
     if (Array.isArray(n.enum)) out.push({ path, kind: "enum", values: (n.enum as unknown[]).filter((v) => v !== null).map(String) });
     else if (n.type === "string" && (typeof n.maxLength === "number" || typeof n.minLength === "number")) {
       out.push({ path, kind: "string", min: n.minLength as number | undefined, max: n.maxLength as number | undefined });
+    } else if (opts.numbers && (n.type === "integer" || n.type === "number") && (typeof n.maximum === "number" || typeof n.minimum === "number")) {
+      out.push({ path, kind: "number", min: n.minimum as number | undefined, max: n.maximum as number | undefined, integer: n.type === "integer" });
     }
     if (n.type === "array") {
       if (typeof n.maxItems === "number" || typeof n.minItems === "number") out.push({ path, kind: "array", min: n.minItems as number | undefined, max: n.maxItems as number | undefined });
@@ -254,9 +256,14 @@ export const LIMITS_INSTRUCTION =
   "TUÂN THỦ TUYỆT ĐỐI giới hạn của TỪNG trường trong JSON Schema, kể cả trường nằm trong object hoặc trong phần tử của mảng: số ký tự tối đa (maxLength), số phần tử tối đa (maxItems) và giá trị cho phép (enum). Nếu nội dung dài hơn giới hạn, hãy viết ngắn gọn lại; không được vượt giới hạn. Câu trả lời vượt giới hạn sẽ bị từ chối toàn bộ, hệ thống không tự cắt bớt.";
 
 /** Human-readable limits block appended to prompts (AI providers and manual exports). */
-export function schemaLimitsBlock(schema: z.ZodType): string {
-  const lines = schemaFieldLimits(schema).map((l) => {
+/**
+ * Numeric ranges are listed only when asked (LEAN Smart Score): earlier prompts stay byte-identical (e.g. the Phase 04
+ * blind evaluation prompt must not mention score field names beyond its schema).
+ */
+export function schemaLimitsBlock(schema: z.ZodType, opts: { numbers?: boolean } = {}): string {
+  const lines = schemaFieldLimits(schema, opts).map((l) => {
     if (l.kind === "enum") return `- ${l.path}: một trong ${l.values!.join(" | ")}`;
+    if (l.kind === "number") return `- ${l.path}: ${l.integer ? "số nguyên" : "số"} từ ${l.min ?? "-∞"} đến ${l.max ?? "+∞"}`;
     const unit = l.kind === "string" ? "ký tự" : "phần tử";
     const range = l.min !== undefined && l.min > 0 && l.max !== undefined ? `${l.min}–${l.max} ${unit}` : l.max !== undefined ? `tối đa ${l.max} ${unit}` : `tối thiểu ${l.min} ${unit}`;
     return `- ${l.path}: ${range}`;

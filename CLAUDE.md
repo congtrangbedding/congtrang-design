@@ -201,6 +201,16 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
   `src/modules/creative/usage.ts#recordProviderFailure` (ambiguous → PENDING `UNKNOWN_OUTCOME`, reconciled by a founder).
 - AI pages export `maxDuration = 300`; provider timeout ≤ 240 s (`providerTimeoutMs`).
 
+## Code map (V1.1 Lean Premium: Smart Score, loading, auto advance)
+
+- `src/modules/dna/smart-score.ts` (pure rubric + computed totals + filters), `dna/lean.ts` (LEAN schema/prompt),
+  `analyze.ts` `analysisMode: "LEAN" | "DEEP"` (one engine), `knowledge/scores.ts` (library scores), `workflow/settings.ts`.
+- UI: `components/ui/loading.tsx`, `components/global-route-progress.tsx`, `components/workflow-prefs.tsx`,
+  `components/use-auto-advance.ts`, `lib/auto-advance.ts` (pure decision), `lib/advance.ts` (server redirect),
+  `components/dna/smart-score-card.tsx`, segment `loading.tsx` / `(studio)/error.tsx`. Migration `20261207090000_v110_lean_smart_score.sql`.
+- Rules: the AI never provides the total; missing ≠ zero; rank only when complete; commercial = AI_HYPOTHESIS / UNVERIFIED;
+  no market score; DEEP never automatic; advancing never executes a step; approvals/costs never depend on UI preferences.
+
 ## Code map (Phase 05.1: reference normalization)
 
 - `src/modules/normalize/`: `geometry.ts` (pure, client-safe: regions, homography, masks), `normalize.ts` (confirm region,

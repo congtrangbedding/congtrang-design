@@ -21,12 +21,10 @@ async function approvedCombo(page: Page) {
   const cards = page.getByTestId("concept-card");
   await expect(cards).toHaveCount(3);
   await cards.first().getByRole("button", { name: "Chọn ý tưởng này" }).click();
-  await expect(cards.first().getByText("Đã chọn")).toBeVisible();
-  await page.getByRole("link", { name: /Master Design Brief/ }).click();
+  await expect(page).toHaveURL(/buoc=4/);
   await page.getByRole("button", { name: "Tạo brief" }).click();
   await page.getByTestId("approve-brief").getByRole("button", { name: "Duyệt brief này" }).click();
-  await expect(page.getByTestId("brief-status")).toHaveText("Đã duyệt");
-  await page.getByRole("link", { name: /Prompt tạo Artwork/ }).click();
+  await expect(page).toHaveURL(/buoc=5/);
   await page.getByRole("button", { name: "Tạo prompt cho từng artwork" }).click();
   await expect(page.getByTestId("artwork-prompts")).toHaveCount(2);
 }
@@ -58,9 +56,10 @@ test("Artwork Studio: confirm → mock candidates → manual import → blind co
   await expect(page.getByTestId("estimate-total")).toHaveText("0 VND");
   await page.getByTestId("create-job-form").getByRole("button", { name: "Tạo phương án" }).click();
 
-  // Step 4 — the runner executes bounded steps automatically
+  // Step 4 — the runner executes bounded steps automatically; when every attempt succeeded, auto advance → step 5.
   await expect(page).toHaveURL(/buoc=4/);
-  await expect(page.getByTestId("attempts-table").getByText("Thành công")).toHaveCount(2, { timeout: 60_000 });
+  await expect(page).toHaveURL(/buoc=5/, { timeout: 60_000 });
+  await expect(page.getByTestId("candidate-gallery").getByTestId("candidate-card")).toHaveCount(2);
 
   // Manual import of an externally generated image (0 VND API cost)
   await page.goto(`${base.pathname}${base.search}&mode=MANUAL`);
@@ -69,10 +68,10 @@ test("Artwork Studio: confirm → mock candidates → manual import → blind co
   const up = page.getByTestId("manual-upload-form");
   await up.locator('input[type="file"]').setInputFiles({ name: "chatgpt.png", mimeType: "image/png", buffer: file });
   await up.getByRole("button", { name: "Tải ảnh thủ công" }).click();
-  await expect(up.getByText(/Đã lưu 1 phương án \(chi phí API 0 VND\)/)).toBeVisible();
+  // Saved (0 VND API cost) → auto advance to step 5.
 
   // Step 5 — gallery, blind comparison, side-by-side
-  await page.getByRole("link", { name: /So sánh & chỉnh sửa/ }).click();
+  await expect(page).toHaveURL(/buoc=5/);
   const gallery = page.getByTestId("candidate-gallery");
   await expect(gallery.getByTestId("candidate-card")).toHaveCount(3);
   await page.getByTestId("blind-toggle").click();

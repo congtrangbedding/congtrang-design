@@ -47,7 +47,7 @@ export default async function DnaBatchPage() {
           ) : items.length === 0 ? (
             <p className="text-sm text-muted-foreground">Chưa có tham chiếu nào có ảnh gốc.</p>
           ) : (
-            <BatchRunner items={items} providers={providerStatuses(ai)} maxBatch={dna.maxBatchSize} />
+            <BatchRunner items={items} providers={providerStatuses(ai)} maxBatch={dna.maxBatchSize} defaultAnalysisMode={dna.defaultAnalysisMode} maxBatchBudgetVnd={dna.maxBatchBudgetVnd} />
           )}
         </CardContent>
       </Card>

@@ -5,6 +5,7 @@
  */
 import { z } from "zod";
 import { InvalidAiOutputError } from "@/modules/creative/validate";
+import { leanAnalysisSchema, type LeanAnalysis } from "./lean";
 import { dnaAnalysisSchema, type DnaAnalysis } from "./schemas";
 
 /** Extracts the JSON object: whole text, a ```json fenced block anywhere, or the outermost {...}. */
@@ -70,6 +71,18 @@ export function validateManualDna(text: string): DnaAnalysis {
     const lines = describeIssues(parsed.error);
     const more = parsed.error.issues.length > lines.length ? ` (và ${parsed.error.issues.length - lines.length} lỗi khác)` : "";
     throw new InvalidAiOutputError(`JSON không đúng cấu trúc phân tích DNA: ${lines.join("; ")}${more}. Không có gì được lưu; nội dung bạn dán được giữ nguyên để sửa.`);
+  }
+  return parsed.data;
+}
+
+/** LEAN manual import: same parsing and messages, validated against the LEAN schema used for providers. */
+export function validateManualLean(text: string): LeanAnalysis {
+  const raw = parseManualJson(text);
+  const parsed = leanAnalysisSchema.safeParse(raw);
+  if (!parsed.success) {
+    const lines = describeIssues(parsed.error);
+    const more = parsed.error.issues.length > lines.length ? ` (và ${parsed.error.issues.length - lines.length} lỗi khác)` : "";
+    throw new InvalidAiOutputError(`JSON không đúng cấu trúc phân tích LEAN (DNA rút gọn + Smart Score): ${lines.join("; ")}${more}. Không có gì được lưu; nội dung bạn dán được giữ nguyên để sửa.`);
   }
   return parsed.data;
 }

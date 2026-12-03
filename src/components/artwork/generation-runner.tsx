@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { useWorkflowPrefs } from "@/components/workflow-prefs";
 import type { ActionState } from "@/modules/knowledge/errors";
 
 type Step = { started: number; succeeded: number; failed: number; unknown: number; recoveryPending: number; waiting: number; remaining: number; messages: string[] };
@@ -18,13 +19,17 @@ export function GenerationRunner({
   cancel,
   pending,
   autoStart,
+  nextHref,
 }: {
   runStep: () => Promise<Step | { error: string }>;
   cancel: () => Promise<ActionState>;
   pending: number;
   autoStart: boolean;
+  /** Auto advance target when EVERY attempt of this run succeeded (no failure, no unknown outcome). */
+  nextHref?: string;
 }) {
   const router = useRouter();
+  const { autoAdvance } = useWorkflowPrefs();
   const [running, setRunning] = useState(false);
   const [log, setLog] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
@@ -34,12 +39,19 @@ export function GenerationRunner({
   async function loop() {
     setRunning(true);
     stopRef.current = false;
+    let succeeded = 0;
+    let problems = 0;
+    let finished = false;
     for (let i = 0; i < 20 && !stopRef.current; i++) {
       const r = await runStep();
       if ("error" in r) {
         setLog((l) => [...l, `Lỗi: ${r.error}`]);
+        problems++;
         break;
       }
+      succeeded += r.succeeded;
+      problems += r.failed + r.unknown + r.recoveryPending;
+      if (r.remaining === 0) finished = true;
       setLog((l) => [
         ...l,
         `Đã xử lý ${r.started}: ${r.succeeded} thành công, ${r.failed} lỗi, ${r.unknown} chưa rõ kết quả, ${r.recoveryPending} chờ khôi phục${r.waiting ? `, ${r.waiting} đang chờ lượt` : ""}. Còn ${r.remaining}.`,
@@ -50,7 +62,9 @@ export function GenerationRunner({
       if (r.started === r.waiting) await new Promise((res) => setTimeout(res, 3000));
     }
     setRunning(false);
-    router.refresh();
+    // Proven completion only: all attempts finished and succeeded, and the user did not stop the run.
+    if (nextHref && autoAdvance && finished && !stopRef.current && succeeded > 0 && problems === 0) router.push(nextHref);
+    else router.refresh();
   }
 
   useEffect(() => {

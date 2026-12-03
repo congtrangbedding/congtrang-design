@@ -18,7 +18,7 @@ import { ProviderError, providerErrorMessage } from "./providers/types";
 
 export const UNKNOWN_OUTCOME = "UNKNOWN_OUTCOME";
 /** Operations handled by this module (image generation uses ArtworkGenerationAttempt reconciliation instead). */
-const RECONCILABLE = /^(CONCEPTS|BRIEF|RULE_EXTRACTION|RULE_EXTRACTION_ARTWORK|QUALITY_EVAL_.+|DNA_ANALYSIS:.+|REGION_DETECT:.+)$/;
+const RECONCILABLE = /^(CONCEPTS|BRIEF|RULE_EXTRACTION|RULE_EXTRACTION_ARTWORK|QUALITY_EVAL_.+|DNA_ANALYSIS:.+|DNA_LEAN:.+|REGION_DETECT:.+)$/;
 /** A pending row older than this was most likely cut off by the hosting time limit (300 s). */
 export const STALE_PENDING_MINUTES = 6;
 

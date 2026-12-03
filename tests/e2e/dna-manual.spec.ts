@@ -59,6 +59,7 @@ test("DNA manual import keeps the form, fills empty fields, and the saved refere
   await page.getByLabel("Ảnh gốc").setInputFiles({ name: "noel-tartan.jpg", mimeType: "image/jpeg", buffer: await christmasPhoto() });
   await page.getByLabel("Phân loại").selectOption("POSITIVE_REFERENCE");
   await page.getByLabel("Ghi chú").fill("Ghi chú của tôi, không được ghi đè");
+  await page.getByTestId("analysis-mode-DEEP").click();
   await page.getByTestId("dna-provider").selectOption("MANUAL");
   await page.getByTestId("dna-export-prompt").click();
   await expect(page.getByTestId("dna-prompt")).toContainText("JSON");
@@ -92,6 +93,8 @@ test("DNA manual import keeps the form, fills empty fields, and the saved refere
   await expect(page.getByTestId("dna-details")).toContainText("Băng rôn Cong Trang Bedding x Shopee Mall");
 
   await page.getByRole("button", { name: "Lưu tham chiếu" }).click();
+  await expect(page).toHaveURL(/\/bo-nho\?moi=/);
+  await page.getByTestId("new-reference-card").click();
   await expect(page).toHaveURL(/\/bo-nho\/[a-z0-9-]+$/);
   await expect(page.getByTestId("reference-title")).toHaveText("Thảm tròn Giáng Sinh kẻ tartan đỏ");
   await expect(page.getByText("Thảm tròn màu đỏ hoạ tiết kẻ tartan").first()).toBeVisible();

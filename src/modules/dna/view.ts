@@ -1,7 +1,7 @@
 import type { Tables } from "@/lib/supabase/types";
 import type { AiSettings } from "@/modules/creative/ai-settings";
 import { createVisionProvider, type VisionProviderFactory } from "@/modules/quality/providers";
-import { proposedValues, storedResult, type StoredDnaResult } from "./analyze";
+import { proposedValues, storedLean, storedResult, type StoredDnaResult, type StoredLeanResult } from "./analyze";
 import type { PaletteColor, TechnicalDna } from "./image-dna";
 import type { ApplicableField } from "./schemas";
 
@@ -21,6 +21,12 @@ export type DnaView = {
   technical: TechnicalDna | null;
   palette: PaletteColor[];
   result: StoredDnaResult | null;
+  /** V1.1: LEAN analyses (compact DNA + Smart Score). */
+  analysisMode: "LEAN" | "DEEP";
+  lean: StoredLeanResult | null;
+  imageSource: string | null;
+  rubricVersion: string | null;
+  providerRequestId: string | null;
   proposed: Partial<Record<ApplicableField, unknown>>;
   confirmations: { fields: string[]; confirmedAt: string }[];
   outdated?: boolean;
@@ -44,6 +50,11 @@ export function toDnaView(a: Tables<"ReferenceArtworkAnalysis"> & { outdated?: b
     technical,
     palette: (a.palette as unknown as PaletteColor[]) ?? [],
     result: storedResult(a),
+    analysisMode: a.analysisMode === "LEAN" ? "LEAN" : "DEEP",
+    lean: storedLean(a),
+    imageSource: a.imageSource,
+    rubricVersion: a.rubricVersion,
+    providerRequestId: a.providerRequestId,
     proposed: proposedValues(a),
     confirmations: ((a.confirmations as unknown as { fields: string[]; confirmedAt: string }[]) ?? []).map((c) => ({ fields: c.fields, confirmedAt: c.confirmedAt })),
     outdated: a.outdated,

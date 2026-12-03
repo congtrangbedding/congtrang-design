@@ -12,6 +12,30 @@
 | 05 | Master Artwork Library & Release | ✅ DEVELOPMENT_COMPLETE + migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39). ⏳ UAT on production; live AI unverified | `v1.0.0-rc.1` (see `git log`: "feat: complete phase 05 …") |
 | 1.0.1 | HOMIES Artwork DNA Analyzer | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39); code pushed with the OpenAI hotfix. ⏳ live OpenAI/Gemini UNVERIFIED | `v1.0.1-rc.1` (see `git log`: "feat: add homies artwork dna analyzer") |
 | 05.1 | Product background removal (reference normalization) | ✅ Implemented + verified locally (synthetic fixtures, Mock / simulated AI). ✅ Migration applied to SUPPER-APP 2026-12-03 (check PASS, smoke 39/39); real-photo quality and live AI region suggestions UNVERIFIED | see `git log` ("feat: phase 05.1 …") |
+| 05.1 (V1.1) | Lean Premium optimization: Smart Score, LEAN analysis, global loading, auto step navigation | ✅ Implemented + verified locally (fake / MOCK providers). ⏳ Migration `20261207090000` NOT applied to SUPPER-APP; live LEAN cost UNVERIFIED | see `git log` ("feat: v1.1 lean premium …") |
+
+## Phase 05.1 — LEAN PREMIUM OPTIMIZATION (HOMIES AI Design Studio LEAN PREMIUM V1.1, 2026-12-03)
+
+Details, schema, coverage tables and the implementation checklist: docs/LEAN_PREMIUM_V11.md.
+
+### Delivered (IMPLEMENTED)
+- HOMIES Smart Score `smart-1.0` (5 criteria, 100 points, computed totals, partial coverage, ranks only when complete).
+- LEAN mode (compact DNA + Smart Score in ONE request) inside the existing DNA engine; DEEP preserved and optional.
+- Cost control: cache key with rubric/schema/mode/model/effort/region, reuse setting, batch budget enforced per item,
+  reasoning tokens, provider request id and pricing snapshot recorded; manual LEAN export/import with full limits.
+- Global loading: route progress, segment skeletons, studio error boundary, LoadingButton, ProcessingStatus,
+  BatchProgress, Empty/Error states, image error fallback, reduced motion.
+- Auto step navigation: reference creation (6 sections), Creative Director (3 transitions), Artwork Studio (2).
+- Library: score / rank / confidence / commercial status on cards, score filters, sorting, new-reference highlight.
+- Settings inside Cài đặt (no new menu): LEAN default, models per mode, reuse, batch budget, workflow preferences.
+
+### Verification (local)
+lint, typecheck, Vitest 436 (+33), Playwright 31 (+6), build.
+
+### Known limitations
+- Live LEAN cost (target 500–1,000 VND / image) and real-image score quality are UNVERIFIED (no paid call made).
+- Migration not yet on SUPPER-APP: apply it before deploying this code (health reports `v110`).
+
 
 ## Phase 05.1: Product background removal / reference normalization (2026-12-03)
 

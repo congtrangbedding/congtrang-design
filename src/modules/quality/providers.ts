@@ -21,7 +21,7 @@ export type VisionRequest = {
   /** Used only by the mock provider. */
   mock?: () => unknown;
 };
-export type VisionResult = { text: string; model: string; inputTokens: number | null; outputTokens: number | null; requestId?: string | null; durationMs?: number };
+export type VisionResult = { text: string; model: string; inputTokens: number | null; outputTokens: number | null; reasoningTokens?: number | null; requestId?: string | null; durationMs?: number };
 export type VisionProviderId = "MOCK" | "OPENAI" | "GEMINI";
 
 export interface VisionEvaluationProvider {
@@ -107,7 +107,7 @@ export class GeminiVisionProvider implements VisionEvaluationProvider {
         throw new ProviderError("INCOMPLETE", "incomplete: MAX_TOKENS", { durationMs, inputTokens, outputTokens, incompleteReason: "max_output_tokens" });
       }
       if (!response.text) throw new ProviderError("EMPTY", undefined, { durationMs });
-      return { text: response.text, model: response.modelVersion ?? this.model, inputTokens, outputTokens, requestId: response.responseId ?? null, durationMs };
+      return { text: response.text, model: response.modelVersion ?? this.model, inputTokens, outputTokens, reasoningTokens: u?.thoughtsTokenCount ?? null, requestId: response.responseId ?? null, durationMs };
     } catch (e) {
       throw classifyProviderError(e, Date.now() - started);
     }

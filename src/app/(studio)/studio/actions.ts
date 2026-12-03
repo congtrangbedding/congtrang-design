@@ -1,5 +1,6 @@
 "use server";
 
+import { advance } from "@/lib/advance";
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -183,7 +184,8 @@ export async function importManualAction(projectId: string, planId: string, _: A
     return { ...st, message: `${done.length ? `Đã lưu ${done.length} ảnh. ` : ""}${st.message}` };
   }
   revalidatePath(studioPath(projectId));
-  return { ok: true, message: `Đã lưu ${done.length} phương án (chi phí API 0 VND). ${done.join("; ")}` };
+  // Auto advance (V1.1): saved images → step 5 (comparison). Nothing is selected or approved automatically.
+  return advance(fd, { ok: true, message: `Đã lưu ${done.length} phương án (chi phí API 0 VND). ${done.join("; ")}`, next: `${studioPath(projectId)}?tp=${planId}&buoc=5` });
 }
 
 export async function refineAction(projectId: string, planId: string, versionId: string, _: ActionState, fd: FormData): Promise<ActionState> {

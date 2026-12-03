@@ -14,6 +14,15 @@ export const dnaSettingsSchema = z.object({
   maxBatchSize: z.number().int().min(1).max(50).default(10),
   extraVocabulary: z.array(z.object({ tag: z.string().trim().min(1).max(40), category: z.enum(TAG_CATEGORIES) })).max(500).default([]),
   synonyms: z.array(z.object({ from: z.string().trim().min(1).max(40), to: z.string().trim().min(1).max(40) })).max(200).default([]),
+  // V1.1 (Lean Premium): LEAN = compact DNA + Smart Score in one request. DEEP (full DNA) is never chosen automatically.
+  defaultAnalysisMode: z.enum(["LEAN", "DEEP"]).default("LEAN"),
+  /** Optional model per mode; empty = the vision model configured in Cài đặt → AI. Never changed silently. */
+  leanModels: z.object({ openai: z.string().trim().max(120).default(""), gemini: z.string().trim().max(120).default("") }).default({ openai: "", gemini: "" }),
+  deepModels: z.object({ openai: z.string().trim().max(120).default(""), gemini: z.string().trim().max(120).default("") }).default({ openai: "", gemini: "" }),
+  /** Reuse a completed result for the same image + configuration (no new paid call). */
+  reuseResults: z.boolean().default(true),
+  /** Upper limit for one approved batch (VND). The founder approves a batch amount at or below this limit. */
+  maxBatchBudgetVnd: z.number().int().min(1).max(10_000_000).nullable().default(20000),
 });
 export type DnaSettings = z.infer<typeof dnaSettingsSchema>;
 export const DEFAULT_DNA_SETTINGS: DnaSettings = dnaSettingsSchema.parse({});
@@ -31,6 +40,15 @@ export async function updateDnaSettings(client: HomiesClient, input: unknown): P
   const { error } = await client.from("ApplicationSetting").upsert({ key: "dnaSettings", value: parsed.data as never }, { onConflict: "key" });
   if (error) throw toDomainError(error);
   return parsed.data;
+}
+
+export type AnalysisMode = "LEAN" | "DEEP";
+
+/** The model for a provider and analysis mode: the per-mode override, otherwise the configured vision model. */
+export function modelOverride(settings: DnaSettings, mode: AnalysisMode, provider: string): string | null {
+  const m = mode === "LEAN" ? settings.leanModels : settings.deepModels;
+  const v = provider === "OPENAI" ? m.openai : provider === "GEMINI" ? m.gemini : "";
+  return v.trim() || null;
 }
 
 export function vocabularyFrom(settings: DnaSettings): Vocabulary {

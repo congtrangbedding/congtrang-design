@@ -48,9 +48,9 @@ function SignalList({ title, items, tone }: { title: string; items: string[]; to
   );
 }
 
-export default async function ReferenceDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ dna?: string }> }) {
+export default async function ReferenceDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ dna?: string; chuanhoa?: string }> }) {
   const { id } = await params;
-  const { dna: dnaFlag } = await searchParams;
+  const { dna: dnaFlag, chuanhoa: normFlag } = await searchParams;
   const member = await requireMember();
   const { supabase } = member;
   const [ref, productLines, aiSettings, dnaSettings, analyses, normalizations] = await Promise.all([
@@ -96,6 +96,11 @@ export default async function ReferenceDetailPage({ params, searchParams }: { pa
       {dnaFlag === "chua-luu" ? (
         <Alert variant="warning" className="mb-4">
           Tham chiếu đã được lưu, nhưng phần xác nhận DNA chưa ghi được. Kết quả phân tích vẫn nằm trong lịch sử bên dưới: hãy áp dụng lại các trường cần thiết.
+        </Alert>
+      ) : null}
+      {normFlag === "loi" ? (
+        <Alert variant="warning" className="mb-4">
+          Tham chiếu và ảnh gốc đã được lưu, nhưng chưa tạo được ảnh chuẩn hóa từ vùng đã chọn. Hãy chọn lại vùng ở mục “Chuẩn hóa ảnh sản phẩm”.
         </Alert>
       ) : null}
       <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -259,6 +264,7 @@ export default async function ReferenceDetailPage({ params, searchParams }: { pa
         canWrite={hasRole(member, ["FOUNDER", "EDITOR"])}
         providers={providerStatuses(aiSettings)}
         defaultProvider={dnaSettings.defaultProvider}
+        defaultAnalysisMode={dnaSettings.defaultAnalysisMode}
         analyses={analyses.map((a) => toDnaView(a, false))}
         current={{
           title: ref.title,

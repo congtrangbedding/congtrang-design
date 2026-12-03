@@ -49,6 +49,8 @@ export async function callOpenAIResponses(
   const requestId = response._request_id ?? null;
   const inputTokens = response.usage?.input_tokens ?? null;
   const outputTokens = response.usage?.output_tokens ?? null;
+  // Reasoning tokens are part of output_tokens (billed as output); recorded separately only for transparency.
+  const reasoningTokens = response.usage?.output_tokens_details?.reasoning_tokens ?? null;
   if (response.status === "incomplete") {
     const reason = response.incomplete_details?.reason ?? "unknown";
     throw new ProviderError(reason === "content_filter" ? "SAFETY" : "INCOMPLETE", `incomplete: ${reason}`, { requestId, durationMs, inputTokens, outputTokens, incompleteReason: reason });
@@ -58,5 +60,5 @@ export async function callOpenAIResponses(
   }
   const text = response.output_text;
   if (!text) throw new ProviderError("EMPTY", "no output_text (possible refusal)", { requestId, durationMs, inputTokens, outputTokens });
-  return { text, model: response.model ?? args.model, inputTokens, outputTokens, requestId, durationMs };
+  return { text, model: response.model ?? args.model, inputTokens, outputTokens, reasoningTokens, requestId, durationMs };
 }

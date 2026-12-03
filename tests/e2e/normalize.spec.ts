@@ -15,6 +15,8 @@ async function createPhotoReference(page: import("@playwright/test").Page, title
   await page.getByLabel("Tên tham chiếu").fill(title);
   await page.getByLabel("Dòng sản phẩm").selectOption("SEASONAL");
   await page.getByRole("button", { name: "Lưu tham chiếu" }).click();
+  await expect(page).toHaveURL(/\/bo-nho\?moi=/);
+  await page.getByTestId("new-reference-card").click();
   await expect(page).toHaveURL(/\/bo-nho\/[a-z0-9-]+$/);
 }
 

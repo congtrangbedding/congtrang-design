@@ -1,4 +1,7 @@
+"use client";
+
 import { ImageOff } from "lucide-react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,7 +25,9 @@ export function ArtworkPreview({
   className?: string;
   size?: "card" | "large";
 }) {
-  if (imageStatus !== "UPLOADED" || !width || !height || !src) {
+  // A signed URL can expire or fail: show an explicit fallback instead of a broken image (V1.1 loading system).
+  const [failed, setFailed] = useState<string | null>(null);
+  if (imageStatus !== "UPLOADED" || !width || !height || !src || failed === src) {
     return (
       <div
         className={cn(
@@ -31,7 +36,9 @@ export function ArtworkPreview({
         )}
       >
         <ImageOff className="size-6" aria-hidden />
-        <span className="text-xs">{imageStatus === "UPLOADED" ? "Không tải được bản xem trước" : "Chờ tải ảnh gốc"}</span>
+        <span className="text-xs" data-testid={imageStatus === "UPLOADED" ? "image-fallback" : undefined}>
+          {imageStatus === "UPLOADED" ? "Không tải được bản xem trước" : "Chờ tải ảnh gốc"}
+        </span>
       </div>
     );
   }
@@ -46,6 +53,11 @@ export function ArtworkPreview({
         height={height}
         loading="lazy"
         referrerPolicy="no-referrer"
+        onError={() => setFailed(src)}
+        // An image that already failed before hydration never fires onError again: detect it once attached.
+        ref={(el) => {
+          if (el && el.complete && el.naturalWidth === 0 && el.currentSrc) setFailed(src);
+        }}
         className={cn("h-full w-full", size === "card" ? "object-contain" : "h-auto")}
       />
     </div>

@@ -12,6 +12,7 @@ import {
   manualDnaPackage,
   runDnaAnalysis,
   runDnaCrossCheck,
+  type AnalysisMode,
   type DnaSource,
 } from "@/modules/dna/analyze";
 import { toDnaView, type DnaView } from "@/modules/dna/view";
@@ -45,7 +46,24 @@ async function source(fd: FormData): Promise<DnaSource> {
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) throw new DomainError("Hãy chọn ảnh artwork trước khi phân tích.", { file: "Chọn một tệp ảnh." });
   if (file.size > getMaxUploadBytes()) throw new DomainError(`Tệp quá lớn. Tối đa ${Math.round(getMaxUploadBytes() / 1048576)} MB.`);
-  return { upload: Buffer.from(await file.arrayBuffer()) };
+  // Product region confirmed in the browser for an unsaved upload (validated again by the engine).
+  const regionText = str(fd, "region");
+  let region: unknown = null;
+  if (regionText) {
+    try {
+      region = JSON.parse(regionText);
+    } catch {
+      throw new DomainError("Vùng sản phẩm không hợp lệ: hãy chọn lại vùng.");
+    }
+  }
+  return { upload: Buffer.from(await file.arrayBuffer()), region: region as never };
+}
+
+/** Explicit analysis mode. A request without one keeps the historical behaviour (DEEP); the UI always sends it. */
+function analysisMode(fd: FormData): AnalysisMode {
+  const m = str(fd, "analysisMode");
+  if (m && m !== "LEAN" && m !== "DEEP") throw new DomainError("Chế độ phân tích không hợp lệ.");
+  return m === "LEAN" ? "LEAN" : "DEEP";
 }
 
 /**
@@ -62,13 +80,46 @@ async function writer() {
   return ctx;
 }
 
-export type DnaEstimateView = { provider: string; model: string | null; isPaid: boolean; ready: boolean; note: string | null; costVnd: number | null; ceilingVnd: number | null; overCeiling: boolean; cachedAt: string | null };
+export type DnaEstimateView = {
+  mode: AnalysisMode;
+  provider: string;
+  model: string | null;
+  isPaid: boolean;
+  ready: boolean;
+  note: string | null;
+  costVnd: number | null;
+  ceilingVnd: number | null;
+  overCeiling: boolean;
+  cachedAt: string | null;
+  requestCount: number;
+  remainingBudgetVnd: number;
+  monthlyBudgetVnd: number;
+  imageSource: string;
+};
 
 export async function dnaEstimateAction(fd: FormData): Promise<DnaActionResult<DnaEstimateView>> {
   try {
     const { supabase } = await writer();
-    const e = await estimateDna(supabase, await source(fd), provider(fd));
-    return { ok: true, data: { provider: e.provider, model: e.model, isPaid: e.isPaid, ready: e.ready, note: e.note, costVnd: e.costVnd, ceilingVnd: e.ceilingVnd, overCeiling: e.overCeiling, cachedAt: e.cached?.createdAt ?? null } };
+    const e = await estimateDna(supabase, await source(fd), provider(fd), {}, analysisMode(fd));
+    return {
+      ok: true,
+      data: {
+        mode: e.mode,
+        provider: e.provider,
+        model: e.model,
+        isPaid: e.isPaid,
+        ready: e.ready,
+        note: e.note,
+        costVnd: e.costVnd,
+        ceilingVnd: e.ceilingVnd,
+        overCeiling: e.overCeiling,
+        cachedAt: e.cached?.createdAt ?? null,
+        requestCount: e.requestCount,
+        remainingBudgetVnd: e.budget.remainingVnd,
+        monthlyBudgetVnd: e.budget.monthlyBudgetVnd,
+        imageSource: e.imageSource,
+      },
+    };
   } catch (e) {
     return fail(e);
   }
@@ -84,12 +135,14 @@ export async function dnaRunAction(fd: FormData): Promise<DnaActionResult<DnaVie
     const confirmPaid = fd.get("confirmPaid") === "on";
     const force = fd.get("force") === "on";
     const second = str(fd, "secondProvider");
+    const mode = analysisMode(fd);
+    if (second && mode === "LEAN") throw new DomainError("Chế độ LEAN không kiểm tra chéo (một yêu cầu AI). Hãy dùng DEEP nếu cần ý kiến thứ hai.");
     if (second) {
       const r = await runDnaCrossCheck(supabase, { source: src, providers: [provider(fd), provider(fd, "secondProvider")], requestKey, confirmPaid, force });
       revalidateFor(fd);
       return { ok: true, data: r.results.map((x) => toDnaView(x.analysis, x.cached)) };
     }
-    const r = await runDnaAnalysis(supabase, { source: src, providerId: provider(fd), requestKey, confirmPaid, force });
+    const r = await runDnaAnalysis(supabase, { source: src, providerId: provider(fd), requestKey, confirmPaid, force, analysisMode: mode });
     revalidateFor(fd);
     return { ok: true, data: [toDnaView(r.analysis, r.cached)], message: r.cached ? "Dùng lại kết quả đã có cho cùng ảnh và cùng cấu hình (không tính phí lại)." : undefined };
   } catch (e) {
@@ -100,7 +153,7 @@ export async function dnaRunAction(fd: FormData): Promise<DnaActionResult<DnaVie
 export async function dnaManualPackageAction(fd: FormData): Promise<DnaActionResult<{ prompt: string; sha256: string }>> {
   try {
     const { supabase } = await writer();
-    const p = await manualDnaPackage(supabase, await source(fd));
+    const p = await manualDnaPackage(supabase, await source(fd), {}, analysisMode(fd));
     return { ok: true, data: { prompt: p.prompt, sha256: p.technical.sha256 } };
   } catch (e) {
     return fail(e);
@@ -117,6 +170,7 @@ export async function dnaImportAction(fd: FormData): Promise<DnaActionResult<Dna
       externalSource: str(fd, "externalSource") || "Không ghi",
       attestImageAttached: fd.get("attest") === "on",
       expectedSha256: str(fd, "expectedSha256") || null,
+      analysisMode: analysisMode(fd),
     });
     revalidateFor(fd);
     return { ok: true, data: [toDnaView(row, false)] };
@@ -141,13 +195,35 @@ export async function dnaApplyAction(args: { referenceId: string; analysisId: st
 }
 
 /** Batch: the browser calls this once per selected reference, sequentially; cancelling stops the remaining calls. */
-export async function dnaBatchItemAction(args: { referenceId: string; provider: string; requestKey: string; confirmPaid: boolean }): Promise<DnaActionResult<{ cached: boolean; analysisId: string; status: string }>> {
+export async function dnaBatchItemAction(args: {
+  referenceId: string;
+  provider: string;
+  requestKey: string;
+  confirmPaid: boolean;
+  analysisMode?: AnalysisMode;
+  batchKey?: string;
+  approvedBatchVnd?: number;
+}): Promise<DnaActionResult<{ cached: boolean; analysisId: string; status: string; total: number | null; coverage: number | null; rank: string | null; costVnd: number | null }>> {
   try {
     const { supabase } = await writer();
     if (!PROVIDERS.includes(args.provider as VisionProviderId)) throw new DomainError("Chọn nhà cung cấp AI hợp lệ.");
-    const r = await runDnaAnalysis(supabase, { source: { referenceId: args.referenceId }, providerId: args.provider as VisionProviderId, requestKey: args.requestKey, confirmPaid: args.confirmPaid });
-    revalidatePath("/bo-nho", "layout");
-    return { ok: true, data: { cached: r.cached, analysisId: r.analysis.id, status: r.analysis.status } };
+    if (args.analysisMode && args.analysisMode !== "LEAN" && args.analysisMode !== "DEEP") throw new DomainError("Chế độ phân tích không hợp lệ.");
+    if (args.batchKey && !args.requestKey.startsWith(`${args.batchKey}#`)) throw new DomainError("Mã yêu cầu không thuộc lô đã duyệt.");
+    const r = await runDnaAnalysis(supabase, {
+      source: { referenceId: args.referenceId },
+      providerId: args.provider as VisionProviderId,
+      requestKey: args.requestKey,
+      confirmPaid: args.confirmPaid,
+      analysisMode: args.analysisMode ?? "DEEP",
+      batch: args.batchKey ? { key: args.batchKey, approvedVnd: Number(args.approvedBatchVnd) || 0 } : null,
+    });
+    // No route revalidation: the batch keeps its own progress list (results are visible on the reference pages).
+    let costVnd: number | null = null;
+    if (!r.cached && r.analysis.usageLogId) {
+      const { data: u } = await supabase.from("AiUsageLog").select("actualCostVnd, estimatedCostVnd").eq("id", r.analysis.usageLogId).maybeSingle();
+      costVnd = u ? Number(u.actualCostVnd ?? u.estimatedCostVnd) : null;
+    }
+    return { ok: true, data: { cached: r.cached, analysisId: r.analysis.id, status: r.analysis.status, total: r.analysis.smartTotal, coverage: r.analysis.smartCoverage, rank: r.analysis.smartRank, costVnd } };
   } catch (e) {
     return fail(e);
   }

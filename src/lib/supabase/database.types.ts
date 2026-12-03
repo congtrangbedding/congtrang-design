@@ -1169,17 +1169,23 @@ isOneToOne: false
                   ]
                 },"ReferenceArtworkAnalysis": {
                   Row: {
-                    "configKey": string,"confirmations": NonNullable<Json>,"createdAt": string,"createdBy": string | null,"crossCheckKey": string | null,"id": string,"incompleteReason": string | null,"mode": string,"model": string | null,"palette": NonNullable<Json>,"promptVersion": string,"provider": Database["public"]['Enums']["AiProvider"],"rawRejected": string | null,"referenceArtworkId": string | null,"result": NonNullable<Json>,"sourceSha256": string,"status": string,"technical": NonNullable<Json>,"usageLogId": string | null
+                    "analysisMode": string,"confidence": string | null,"configKey": string,"confirmations": NonNullable<Json>,"createdAt": string,"createdBy": string | null,"crossCheckKey": string | null,"id": string,"imageSource": string | null,"incompleteReason": string | null,"learningValue": number | null,"mode": string,"model": string | null,"normalizationId": string | null,"palette": NonNullable<Json>,"pricingSnapshot": Json | null,"promptVersion": string,"provider": Database["public"]['Enums']["AiProvider"],"providerRequestId": string | null,"rawRejected": string | null,"reasoningTokens": number | null,"referenceArtworkId": string | null,"result": NonNullable<Json>,"rubricVersion": string | null,"smartAvailable": number | null,"smartCoverage": number | null,"smartRank": string | null,"smartTotal": number | null,"sourceSha256": string,"status": string,"technical": NonNullable<Json>,"usageLogId": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "configKey": string,"confirmations"?: NonNullable<Json>,"createdAt"?: string,"createdBy"?: string | null,"crossCheckKey"?: string | null,"id"?: string,"incompleteReason"?: string | null,"mode": string,"model"?: string | null,"palette"?: NonNullable<Json>,"promptVersion": string,"provider": Database["public"]['Enums']["AiProvider"],"rawRejected"?: string | null,"referenceArtworkId"?: string | null,"result"?: NonNullable<Json>,"sourceSha256": string,"status": string,"technical"?: NonNullable<Json>,"usageLogId"?: string | null
+                    "analysisMode"?: string,"confidence"?: string | null,"configKey": string,"confirmations"?: NonNullable<Json>,"createdAt"?: string,"createdBy"?: string | null,"crossCheckKey"?: string | null,"id"?: string,"imageSource"?: string | null,"incompleteReason"?: string | null,"learningValue"?: number | null,"mode": string,"model"?: string | null,"normalizationId"?: string | null,"palette"?: NonNullable<Json>,"pricingSnapshot"?: Json | null,"promptVersion": string,"provider": Database["public"]['Enums']["AiProvider"],"providerRequestId"?: string | null,"rawRejected"?: string | null,"reasoningTokens"?: number | null,"referenceArtworkId"?: string | null,"result"?: NonNullable<Json>,"rubricVersion"?: string | null,"smartAvailable"?: number | null,"smartCoverage"?: number | null,"smartRank"?: string | null,"smartTotal"?: number | null,"sourceSha256": string,"status": string,"technical"?: NonNullable<Json>,"usageLogId"?: string | null
                   }
                   Update: {
-                    "configKey"?: string,"confirmations"?: NonNullable<Json>,"createdAt"?: string,"createdBy"?: string | null,"crossCheckKey"?: string | null,"id"?: string,"incompleteReason"?: string | null,"mode"?: string,"model"?: string | null,"palette"?: NonNullable<Json>,"promptVersion"?: string,"provider"?: Database["public"]['Enums']["AiProvider"],"rawRejected"?: string | null,"referenceArtworkId"?: string | null,"result"?: NonNullable<Json>,"sourceSha256"?: string,"status"?: string,"technical"?: NonNullable<Json>,"usageLogId"?: string | null
+                    "analysisMode"?: string,"confidence"?: string | null,"configKey"?: string,"confirmations"?: NonNullable<Json>,"createdAt"?: string,"createdBy"?: string | null,"crossCheckKey"?: string | null,"id"?: string,"imageSource"?: string | null,"incompleteReason"?: string | null,"learningValue"?: number | null,"mode"?: string,"model"?: string | null,"normalizationId"?: string | null,"palette"?: NonNullable<Json>,"pricingSnapshot"?: Json | null,"promptVersion"?: string,"provider"?: Database["public"]['Enums']["AiProvider"],"providerRequestId"?: string | null,"rawRejected"?: string | null,"reasoningTokens"?: number | null,"referenceArtworkId"?: string | null,"result"?: NonNullable<Json>,"rubricVersion"?: string | null,"smartAvailable"?: number | null,"smartCoverage"?: number | null,"smartRank"?: string | null,"smartTotal"?: number | null,"sourceSha256"?: string,"status"?: string,"technical"?: NonNullable<Json>,"usageLogId"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "ReferenceArtworkAnalysis_normalizationId_fkey"
+      columns: ["normalizationId"]
+isOneToOne: false
+      referencedRelation: "ReferenceNormalization"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "ReferenceArtworkAnalysis_referenceArtworkId_fkey"
       columns: ["referenceArtworkId"]
 isOneToOne: false

@@ -27,10 +27,11 @@ test("Creative Director: combo 3 project → context → mock concepts → brief
   await expect(ctx.getByText(/Ảnh gốc chưa có/)).toBeVisible();
   await expect(page.getByTestId("context-limitations")).toContainText("chưa được tải lên");
   await page.getByRole("button", { name: "Lưu ngữ cảnh đã chọn" }).click();
-  await expect(page.getByText(/Đã lưu ngữ cảnh/)).toBeVisible();
+  // V1.1 auto advance: saved context → step 3 (nothing is generated automatically).
+  await expect(page).toHaveURL(/buoc=3/);
+  await expect(page.getByTestId("concept-card")).toHaveCount(0);
 
   // Step 3 — mock concepts (clearly labelled)
-  await page.getByRole("link", { name: /So sánh ý tưởng/ }).click();
   await page.getByRole("button", { name: "Tạo 3 ý tưởng" }).click();
   const cards = page.getByTestId("concept-card");
   await expect(cards).toHaveCount(3);
@@ -39,20 +40,22 @@ test("Creative Director: combo 3 project → context → mock concepts → brief
   await expect(cards.first()).toContainText("Ước tính ở mức ý tưởng");
   await cards.nth(1).getByLabel("Lý do chọn").fill("Tối giản, hợp không gian hiện đại");
   await cards.nth(1).getByRole("button", { name: "Chọn ý tưởng này" }).click();
-  await expect(cards.nth(1).getByText("Đã chọn")).toBeVisible();
+  // Auto advance after the user's selection → step 4; the brief is NOT generated until requested.
+  await expect(page).toHaveURL(/buoc=4/);
+  await expect(page.getByTestId("brief-status")).toHaveCount(0);
 
   // Step 4 — brief with 3 independent artwork plans, then approval
-  await page.getByRole("link", { name: /Master Design Brief/ }).click();
   await page.getByRole("button", { name: "Tạo brief" }).click();
   await expect(page.getByTestId("brief-status")).toHaveText("Bản nháp — chờ duyệt");
   const plans = page.getByTestId("artwork-plans").locator("li");
   await expect(plans).toHaveCount(3);
   for (const [i, t] of TEXTS.entries()) await expect(plans.nth(i)).toContainText(`“${t}”`);
   await page.getByTestId("approve-brief").getByRole("button", { name: "Duyệt brief này" }).click();
-  await expect(page.getByTestId("brief-status")).toHaveText("Đã duyệt");
+  // Approval recorded → auto advance to step 5 (prompts only on request).
+  await expect(page).toHaveURL(/buoc=5/);
+  await expect(page.getByTestId("project-status")).toHaveText("Brief đã duyệt");
 
   // Step 5 — prompts per artwork (4 targets each) + export
-  await page.getByRole("link", { name: /Prompt tạo Artwork/ }).click();
   await page.getByRole("button", { name: "Tạo prompt cho từng artwork" }).click();
   const artworkCards = page.getByTestId("artwork-prompts");
   await expect(artworkCards).toHaveCount(3);
