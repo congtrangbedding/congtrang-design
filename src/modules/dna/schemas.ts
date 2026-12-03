@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { toProviderJsonSchema } from "@/modules/creative/schemas";
+import { schemaLimitsBlock, toDocumentedJsonSchema, toProviderJsonSchema } from "@/modules/creative/schemas";
 import { PRODUCT_LINE_CODES } from "@/modules/knowledge/constants";
 
 /** Bump when the prompt or schema changes: part of the cache key, so a new version never reuses old answers. */
-export const DNA_PROMPT_VERSION = "dna-1.1";
+export const DNA_PROMPT_VERSION = "dna-1.2";
 
 const text = (max: number) => z.string().max(max);
 const level = z.enum(["LOW", "MEDIUM", "HIGH"]);
@@ -64,6 +64,9 @@ export const dnaAnalysisSchema = z.object({
 });
 export type DnaAnalysis = z.infer<typeof dnaAnalysisSchema>;
 export const DNA_JSON_SCHEMA = toProviderJsonSchema(dnaAnalysisSchema);
+/** Same source, all limits kept (nested fields included): exported to ChatGPT / Gemini in the manual mode. */
+export const DNA_DOCUMENTED_JSON_SCHEMA = toDocumentedJsonSchema(dnaAnalysisSchema);
+export const DNA_LIMITS = schemaLimitsBlock(dnaAnalysisSchema);
 
 /** Fields a founder can apply to a reference (field-by-field). Never: classification, Golden code, scores, statuses. */
 export const APPLICABLE_FIELDS = [

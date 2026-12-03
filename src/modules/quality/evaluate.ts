@@ -20,7 +20,7 @@ import { retrieveKnowledge } from "@/modules/creative/retrieval";
 import { InvalidAiOutputError, parseJsonOutput } from "@/modules/creative/validate";
 import { createVisionProvider, type VisionImage, type VisionProviderFactory, type VisionProviderId } from "./providers";
 import { rubricForProductLine, validateCriterionScores, type Rubric } from "./rubric";
-import { VISION_JSON_SCHEMA, visionEvaluationSchema, type VisionEvaluation } from "./schemas";
+import { VISION_DOCUMENTED_JSON_SCHEMA, VISION_JSON_SCHEMA, VISION_LIMITS, visionEvaluationSchema, type VisionEvaluation } from "./schemas";
 import { getQualitySettings } from "./settings";
 import { diffText, type TextDiff } from "./text-check";
 
@@ -96,7 +96,7 @@ function buildUser(args: { plan: Tables<"ArtworkPlan">; brief: Tables<"DesignBri
       note: "Reference scores are calibration context only.",
     })),
   };
-  return `${args.adjudication ? `ADJUDICATION: two independent evaluations disagreed. Their summaries are below; form your OWN judgement from the image.\n${args.adjudication}\n\n` : ""}CONTEXT (JSON):\n${JSON.stringify(ctx, null, 2)}\n\nTASK: Evaluate the CANDIDATE IMAGE and return the JSON object.`;
+  return `${args.adjudication ? `ADJUDICATION: two independent evaluations disagreed. Their summaries are below; form your OWN judgement from the image.\n${args.adjudication}\n\n` : ""}CONTEXT (JSON):\n${JSON.stringify(ctx, null, 2)}\n\nTASK: Evaluate the CANDIDATE IMAGE and return the JSON object.\n\n${VISION_LIMITS}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -432,8 +432,8 @@ export async function manualEvaluationPackage(client: HomiesClient, versionId: s
   const prep = await prepareEvaluation(client, versionId, deps);
   const attach = prep.images.map((i) => (i.role === "CANDIDATE" ? `1. Ảnh artwork cần đánh giá: ${i.label} (tải bản gốc ở Artwork Studio)` : `- Ảnh tham chiếu ${i.label}`));
   return {
-    prompt: `${prep.system}\n\n${prep.user}\n\nĐÍNH KÈM ẢNH (bắt buộc ảnh artwork thật):\n${attach.join("\n")}\n\nTrả về DUY NHẤT một đối tượng JSON đúng schema sau:\n${JSON.stringify(VISION_JSON_SCHEMA)}`,
-    jsonSchema: VISION_JSON_SCHEMA,
+    prompt: `${prep.system}\n\n${prep.user}\n\nĐÍNH KÈM ẢNH (bắt buộc ảnh artwork thật):\n${attach.join("\n")}\n\nTrả về DUY NHẤT một đối tượng JSON đúng schema sau (đã gồm mọi giới hạn ký tự / số phần tử):\n${JSON.stringify(VISION_DOCUMENTED_JSON_SCHEMA)}`,
+    jsonSchema: VISION_DOCUMENTED_JSON_SCHEMA,
     missingReferenceImages: prep.knowledge.missingReferenceImages,
   };
 }

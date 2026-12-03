@@ -184,33 +184,82 @@ export const ruleProposalsOutputSchema = z.object({
 });
 export type RuleProposalsOutput = z.infer<typeof ruleProposalsOutputSchema>;
 
+type JsonNode = Record<string, unknown>;
+const walkJson = (node: unknown, visit: (n: JsonNode) => void) => {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) return node.forEach((v) => walkJson(v, visit));
+  visit(node as JsonNode);
+  for (const v of Object.values(node as JsonNode)) walkJson(v, visit);
+};
+
 /**
- * JSON Schema for provider structured output (OpenAI strict mode / Gemini responseJsonSchema).
- * Strict mode requires every object to list all properties as required and forbid extras.
+ * SINGLE SOURCE for every exported JSON Schema: generated from the same Zod schema that validates the answer.
+ * Keeps every limit (minLength / maxLength / minItems / maxItems / enum / pattern), including nested object and
+ * array fields. Every object lists all its properties as required and forbids extras (strict structured output).
+ * Used as-is for MANUAL prompts (ChatGPT / Gemini by hand).
  */
-export function toProviderJsonSchema(schema: z.ZodType): Record<string, unknown> {
-  const json = z.toJSONSchema(schema, { target: "draft-7", io: "output" }) as Record<string, unknown>;
+export function toDocumentedJsonSchema(schema: z.ZodType): Record<string, unknown> {
+  const json = z.toJSONSchema(schema, { target: "draft-7", io: "output" }) as JsonNode;
   delete json.$schema;
-  const walk = (node: unknown) => {
-    if (!node || typeof node !== "object") return;
-    const n = node as Record<string, unknown>;
+  walkJson(json, (n) => {
     if (n.type === "object" && n.properties && typeof n.properties === "object") {
       n.required = Object.keys(n.properties as object);
       n.additionalProperties = false;
     }
-    // String length keywords are not accepted by every provider's strict mode;
-    // Zod re-validates lengths on the response anyway.
+  });
+  // Plain JSON objects only: the schema is passed from Server to Client Components (Manual panel).
+  return JSON.parse(JSON.stringify(json)) as Record<string, unknown>;
+}
+
+/**
+ * JSON Schema for provider structured output (OpenAI strict mode / Gemini responseJsonSchema): the documented schema
+ * minus string length keywords, which not every provider's strict mode accepts. The limits are still given to the
+ * model in the prompt (schemaLimitsBlock) and Zod re-validates them on the response; nothing is truncated.
+ */
+export function toProviderJsonSchema(schema: z.ZodType): Record<string, unknown> {
+  const json = toDocumentedJsonSchema(schema);
+  walkJson(json, (n) => {
     if (n.type === "string") {
       delete n.minLength;
       delete n.maxLength;
     }
-    for (const v of Object.values(n)) {
-      if (Array.isArray(v)) v.forEach(walk);
-      else walk(v);
+  });
+  return json;
+}
+
+export type FieldLimit = { path: string; kind: "string" | "array" | "enum"; min?: number; max?: number; values?: string[] };
+
+/** Every constrained field with its path (objects: a.b, array items: a[].b), read from the documented schema. */
+export function schemaFieldLimits(schema: z.ZodType): FieldLimit[] {
+  const out: FieldLimit[] = [];
+  const visit = (node: unknown, path: string) => {
+    if (!node || typeof node !== "object") return;
+    const n = node as JsonNode;
+    for (const alt of (n.anyOf as unknown[] | undefined) ?? []) visit(alt, path);
+    if (Array.isArray(n.enum)) out.push({ path, kind: "enum", values: (n.enum as unknown[]).filter((v) => v !== null).map(String) });
+    else if (n.type === "string" && (typeof n.maxLength === "number" || typeof n.minLength === "number")) {
+      out.push({ path, kind: "string", min: n.minLength as number | undefined, max: n.maxLength as number | undefined });
     }
+    if (n.type === "array") {
+      if (typeof n.maxItems === "number" || typeof n.minItems === "number") out.push({ path, kind: "array", min: n.minItems as number | undefined, max: n.maxItems as number | undefined });
+      visit(n.items, `${path}[]`);
+    }
+    if (n.type === "object" && n.properties) for (const [k, v] of Object.entries(n.properties as JsonNode)) visit(v, path ? `${path}.${k}` : k);
   };
-  walk(json);
-  // Plain JSON objects only: the schema is passed from Server to Client Components (Manual panel),
-  // which rejects objects with non-plain prototypes.
-  return JSON.parse(JSON.stringify(json)) as Record<string, unknown>;
+  visit(toDocumentedJsonSchema(schema), "");
+  return out;
+}
+
+export const LIMITS_INSTRUCTION =
+  "TUÂN THỦ TUYỆT ĐỐI giới hạn của TỪNG trường trong JSON Schema, kể cả trường nằm trong object hoặc trong phần tử của mảng: số ký tự tối đa (maxLength), số phần tử tối đa (maxItems) và giá trị cho phép (enum). Nếu nội dung dài hơn giới hạn, hãy viết ngắn gọn lại; không được vượt giới hạn. Câu trả lời vượt giới hạn sẽ bị từ chối toàn bộ, hệ thống không tự cắt bớt.";
+
+/** Human-readable limits block appended to prompts (AI providers and manual exports). */
+export function schemaLimitsBlock(schema: z.ZodType): string {
+  const lines = schemaFieldLimits(schema).map((l) => {
+    if (l.kind === "enum") return `- ${l.path}: một trong ${l.values!.join(" | ")}`;
+    const unit = l.kind === "string" ? "ký tự" : "phần tử";
+    const range = l.min !== undefined && l.min > 0 && l.max !== undefined ? `${l.min}–${l.max} ${unit}` : l.max !== undefined ? `tối đa ${l.max} ${unit}` : `tối thiểu ${l.min} ${unit}`;
+    return `- ${l.path}: ${range}`;
+  });
+  return `${LIMITS_INSTRUCTION}\nGIỚI HẠN TỪNG TRƯỜNG:\n${lines.join("\n")}`;
 }

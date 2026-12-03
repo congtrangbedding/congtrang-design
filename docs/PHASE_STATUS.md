@@ -12,6 +12,20 @@
 | 05 | Master Artwork Library & Release | ✅ DEVELOPMENT_COMPLETE + migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39). ⏳ UAT on production; live AI unverified | `v1.0.0-rc.1` (see `git log`: "feat: complete phase 05 …") |
 | 1.0.1 | HOMIES Artwork DNA Analyzer | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39); code pushed with the OpenAI hotfix. ⏳ live OpenAI/Gemini UNVERIFIED | `v1.0.1-rc.1` (see `git log`: "feat: add homies artwork dna analyzer") |
 
+## Hotfix 2026-12-03: JSON schema synchronization (all AI modules)
+
+Real failure: a ChatGPT answer was rejected for `typography.language` (> 40 characters) and
+`typography.unexpectedWatermarks[0]` (> 120 characters). Root cause: `toProviderJsonSchema` removes `minLength` /
+`maxLength` (not every provider's strict mode accepts them), and that stripped schema was also used for the MANUAL
+prompts of the Creative Director, Master Design Brief, rule extraction and Artwork Evaluation; the DNA analyzer had a
+second, separately built schema and no explicit per-field instruction. The model therefore never saw most limits.
+Fix: one source per module (`src/modules/creative/schemas.ts`): `toDocumentedJsonSchema` (all limits, nested fields
+included) for manual exports, `toProviderJsonSchema` derived from it (lengths removed only), and `schemaLimitsBlock`
+(every constrained field path + "TUÂN THỦ TUYỆT ĐỐI" instruction) appended to provider and manual prompts. Validation
+unchanged: nothing is truncated; an answer over a limit is rejected with the exact path and the form keeps its state.
+DNA prompt `dna-1.2`. No database change. Verified: lint, typecheck, Vitest 384 (+38 schema-sync tests covering 6
+schemas), Playwright 23, build.
+
 ## Hotfix 2026-12-02: DNA Analyzer manual JSON import (V1.0.1)
 
 Root cause (reproduced with Playwright): the manual-import panel was a `<form>` nested inside the "Thêm tham chiếu"

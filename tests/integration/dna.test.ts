@@ -55,7 +55,7 @@ describe("DNA analysis of an existing reference (MOCK, no paid call)", () => {
     const r = await runDnaAnalysis(ctx.founder, { source: { referenceId: ref.id }, providerId: "MOCK", requestKey: key(), confirmPaid: false });
     expect(r.cached).toBe(false);
     const a = r.analysis;
-    expect(a).toMatchObject({ referenceArtworkId: ref.id, sourceSha256: sha(img), status: "COMPLETED", provider: "MOCK", mode: "AI_STANDARD", promptVersion: "dna-1.1" });
+    expect(a).toMatchObject({ referenceArtworkId: ref.id, sourceSha256: sha(img), status: "COMPLETED", provider: "MOCK", mode: "AI_STANDARD", promptVersion: "dna-1.2" });
     expect(a.technical).toMatchObject({ width: 900, height: 600, format: "png", fileSizeBytes: img.length, sha256: sha(img), aspectRatio: { nearestStandard: "3:2" } });
     expect((a.palette as unknown[]).length).toBeGreaterThan(0);
     const tags = (a.result as { tags: { tag: string }[] }).tags.map((t) => t.tag);

@@ -117,3 +117,10 @@ Live check result (founder-authorised, 2026-12-01): `gpt-6.2-sol`, `reasoning.ef
 JSON Schema, maxRetries 0 → model access OK, status completed in 5.8 s, 114 input / 48 output tokens (~19 VND), exact
 Vietnamese text "Lộc Xuân Sum Vầy" returned unchanged. Request id `req_54170828b38b4a95b37df4934f69aeb8`. This verifies
 the shared OpenAI text adapter and that GPT-6.2 Sol accepts `low`; a full CB11 concept run is still to be authorised.
+
+## 9. JSON schema limits (2026-12-03)
+
+Every exported JSON Schema is generated from the Zod schema that validates the answer (`toDocumentedJsonSchema`).
+Manual exports keep all limits; provider calls use the same schema without string lengths (strict-mode compatibility)
+and receive the per-field limits in the prompt (`schemaLimitsBlock`). Answers over a limit are rejected, never cut.
+Regression test: `tests/unit/schema-sync.test.ts`.

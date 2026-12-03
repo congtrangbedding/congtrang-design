@@ -23,6 +23,7 @@ import {
   conceptSchema,
   conceptsOutputSchema,
   ruleProposalsOutputSchema,
+  toDocumentedJsonSchema,
   toProviderJsonSchema,
   type BriefOutput,
 } from "./schemas";
@@ -271,7 +272,7 @@ export async function manualConceptsPackage(client: HomiesClient, projectId: str
   const p = conceptsPrompt(payload);
   return {
     ...p,
-    jsonSchema: toProviderJsonSchema(conceptsOutputSchema),
+    jsonSchema: toDocumentedJsonSchema(conceptsOutputSchema),
     attachImages: payload.references.filter((r) => r.imageAvailable && r.role !== "NEGATIVE").map((r) => ({ id: r.id, title: r.title })),
     missingImages: payload.references.filter((r) => !r.imageAvailable).map((r) => ({ id: r.id, title: r.title })),
   };
@@ -372,7 +373,7 @@ export async function manualBriefPackage(client: HomiesClient, projectId: string
   const project = await requireProject(client, projectId);
   const { concept } = await selectedConcept(client, project);
   const { payload } = await buildContext(client, project, { withImages: false });
-  return { ...briefPrompt(payload, concept), jsonSchema: toProviderJsonSchema(briefOutputSchema) };
+  return { ...briefPrompt(payload, concept), jsonSchema: toDocumentedJsonSchema(briefOutputSchema) };
 }
 
 export async function importManualBrief(client: HomiesClient, args: { projectId: string; json: string; requestKey: string }) {
@@ -550,7 +551,7 @@ export async function runRuleExtraction(
 
 export async function manualRulesPackage(client: HomiesClient, evaluationIds: string[]) {
   const evaluations = await evaluationsForRules(client, evaluationIds);
-  return { ...ruleExtractionPrompt(evaluations, await existingRuleList(client)), jsonSchema: toProviderJsonSchema(ruleProposalsOutputSchema) };
+  return { ...ruleExtractionPrompt(evaluations, await existingRuleList(client)), jsonSchema: toDocumentedJsonSchema(ruleProposalsOutputSchema) };
 }
 
 export async function importManualRules(client: HomiesClient, args: { evaluationIds: string[]; json: string; requestKey: string }) {

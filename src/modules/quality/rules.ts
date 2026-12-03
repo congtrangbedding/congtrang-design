@@ -13,7 +13,7 @@ import { createProvider } from "@/modules/creative/providers/registry";
 import type { CreativeProvider } from "@/modules/creative/providers/types";
 import { tokens } from "@/modules/creative/retrieval";
 import { InvalidAiOutputError, parseJsonOutput } from "@/modules/creative/validate";
-import { ARTWORK_RULES_JSON_SCHEMA, artworkRuleProposalsSchema, type ArtworkRuleProposals } from "./schemas";
+import { ARTWORK_RULES_JSON_SCHEMA, ARTWORK_RULES_LIMITS, artworkRuleProposalsSchema, type ArtworkRuleProposals } from "./schemas";
 
 export type ArtworkEvaluationForRules = {
   id: string;
@@ -77,7 +77,7 @@ function prompt(evaluations: ArtworkEvaluationForRules[], existing: ExistingRule
 - supportingComments must be verbatim quotes from the founder text provided.
 - sourceEvaluationIds only from the input. List potential conflicts with existing rules instead of merging them.
 - Never claim sales performance or legal exclusivity as fact. Write in Vietnamese.`,
-    user: `FOUNDER ARTWORK EVALUATIONS (JSON):\n${JSON.stringify(evaluations, null, 2)}\n\nEXISTING RULES:\n${JSON.stringify(existing, null, 2)}\n\nTASK: Propose up to 5 rules.`,
+    user: `FOUNDER ARTWORK EVALUATIONS (JSON):\n${JSON.stringify(evaluations, null, 2)}\n\nEXISTING RULES:\n${JSON.stringify(existing, null, 2)}\n\nTASK: Propose up to 5 rules.\n\n${ARTWORK_RULES_LIMITS}`,
   };
 }
 

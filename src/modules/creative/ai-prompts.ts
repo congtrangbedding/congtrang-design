@@ -1,6 +1,6 @@
 import { BRAND_RULES } from "./constants";
 import type { ContextPayload } from "./context";
-import type { ConceptAi } from "./schemas";
+import { briefOutputSchema, conceptsOutputSchema, ruleProposalsOutputSchema, schemaLimitsBlock, type ConceptAi } from "./schemas";
 
 /**
  * Text sent to the AI. The four logical roles (Commercial Thinker, Creative Director,
@@ -46,7 +46,9 @@ TASK: Develop exactly 3 genuinely different creative concepts for this project.
 - Artwork: ${ctx.project.widthCm} × ${ctx.project.heightCm} cm, ratio ${ctx.project.aspectRatio}, shape ${ctx.project.shape}.
 - relevantReferenceIds may only contain ids from CONTEXT.references.
 - Then critique each concept (critique[i] refers to concepts[i]) and recommend one.
-- Be concise: 1–3 sentences per text field, no repetition of the CONTEXT. Do not write a Master Design Brief or prompts in this step.`,
+- Be concise: 1–3 sentences per text field, no repetition of the CONTEXT. Do not write a Master Design Brief or prompts in this step.
+
+${schemaLimitsBlock(conceptsOutputSchema)}`,
   };
 }
 
@@ -64,7 +66,9 @@ TASK: Write the Master Design Brief for production.
 - ${n > 1 ? "Fill collectionIdentity: shared visual language, palette, character, typography and decorative consistency, with a unique message and variation for each artwork." : "collectionIdentity must be null (single artwork)."}
 - founderRulesApplied may only list ruleCode values from CONTEXT.rules. referenceIds only ids from CONTEXT.references.
 - negativeRequirements must include: no mockup, no watermark, no extra logos or slogans, no text other than the exact text and small "HOMIES".
-- qualityChecklist: concrete, checkable items for the finished artwork (exact text and diacritics, HOMIES bottom-right, ratio, flat artwork, palette, focal point).`,
+- qualityChecklist: concrete, checkable items for the finished artwork (exact text and diacritics, HOMIES bottom-right, ratio, flat artwork, palette, focal point).
+
+${schemaLimitsBlock(briefOutputSchema)}`,
   };
 }
 
@@ -91,6 +95,6 @@ export function ruleExtractionPrompt(evaluations: EvaluationForRules[], existing
 - Do not restate rules that already exist (listed below).
 - Never claim sales performance or legal exclusivity as fact.
 - Write in Vietnamese.`,
-    user: `EVALUATIONS (JSON):\n${JSON.stringify(evaluations, null, 2)}\n\nEXISTING RULES:\n${JSON.stringify(existingRules, null, 2)}\n\nTASK: Propose up to 5 rules.`,
+    user: `EVALUATIONS (JSON):\n${JSON.stringify(evaluations, null, 2)}\n\nEXISTING RULES:\n${JSON.stringify(existingRules, null, 2)}\n\nTASK: Propose up to 5 rules.\n\n${schemaLimitsBlock(ruleProposalsOutputSchema)}`,
   };
 }

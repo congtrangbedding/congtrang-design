@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { toProviderJsonSchema } from "@/modules/creative/schemas";
+import { schemaLimitsBlock, toDocumentedJsonSchema, toProviderJsonSchema } from "@/modules/creative/schemas";
 import { RECOMMENDATION_METHODS, SEVERITIES } from "./constants";
 
 const text = (max: number) => z.string().max(max);
@@ -57,6 +57,9 @@ export const visionEvaluationSchema = z.object({
 });
 export type VisionEvaluation = z.infer<typeof visionEvaluationSchema>;
 export const VISION_JSON_SCHEMA = toProviderJsonSchema(visionEvaluationSchema);
+/** Same source, all limits kept: for the manual (ChatGPT / Gemini by hand) package. */
+export const VISION_DOCUMENTED_JSON_SCHEMA = toDocumentedJsonSchema(visionEvaluationSchema);
+export const VISION_LIMITS = schemaLimitsBlock(visionEvaluationSchema);
 
 // ---------------------------------------------------------------------------
 // Rule proposals from founder ARTWORK evaluations
@@ -84,3 +87,4 @@ export const artworkRuleProposalsSchema = z.object({
 });
 export type ArtworkRuleProposals = z.infer<typeof artworkRuleProposalsSchema>;
 export const ARTWORK_RULES_JSON_SCHEMA = toProviderJsonSchema(artworkRuleProposalsSchema);
+export const ARTWORK_RULES_LIMITS = schemaLimitsBlock(artworkRuleProposalsSchema);

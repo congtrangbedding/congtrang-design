@@ -21,7 +21,7 @@ import { PRODUCT_LINE_CODES } from "@/modules/knowledge/constants";
 import { DomainError, assertOk, toDomainError } from "@/modules/knowledge/errors";
 import { createVisionProvider, type VisionProviderFactory, type VisionProviderId } from "@/modules/quality/providers";
 import { DnaImageError, analysisPreview, extractPalette, measureImage, type PaletteColor, type TechnicalDna } from "./image-dna";
-import { APPLICABLE_FIELDS, DNA_JSON_SCHEMA, DNA_PROMPT_VERSION, dnaAnalysisSchema, dnaValuesSchema, type ApplicableField, type DnaAnalysis } from "./schemas";
+import { APPLICABLE_FIELDS, DNA_JSON_SCHEMA, DNA_LIMITS, DNA_PROMPT_VERSION, dnaAnalysisSchema, dnaValuesSchema, type ApplicableField, type DnaAnalysis } from "./schemas";
 import { getDnaSettings, vocabularyFrom } from "./settings";
 import { DNA_MANUAL_JSON_SCHEMA, describeIssues, validateManualDna } from "./manual-json";
 import { TAG_CATEGORIES, normalizeList, normalizeTag, suggestTags, type SuggestedTag, type Vocabulary } from "./tags";
@@ -79,7 +79,7 @@ export function buildDnaUser(ctx: DnaContext, technical: TechnicalDna): string {
     confirmedFounderRules: ctx.confirmedRules,
     tagVocabulary: ctx.vocabulary,
   };
-  return `CONTEXT (JSON):\n${JSON.stringify(payload, null, 2)}\n\nTASK: Analyse the attached artwork image and return the JSON object.`;
+  return `CONTEXT (JSON):\n${JSON.stringify(payload, null, 2)}\n\nTASK: Analyse the attached image and return the JSON object.\n\n${DNA_LIMITS}`;
 }
 
 /** Existing collection NAMES (references + Master collections). Never identifiers. */
@@ -460,7 +460,7 @@ export async function runDnaCrossCheck(client: HomiesClient, args: { source: Dna
 export async function manualDnaPackage(client: HomiesClient, source: DnaSource, deps: DnaDeps = {}) {
   const prep = await prepareDna(client, source, deps);
   return {
-    prompt: `${prep.system}\n\n${prep.user}\n\nĐÍNH KÈM ẢNH: bắt buộc đính kèm chính ảnh này (${prep.technical.width}×${prep.technical.height}px, SHA-256 ${prep.technical.sha256.slice(0, 12)}…).\n\nTrả về DUY NHẤT một đối tượng JSON đúng schema sau. Mọi trường đều bắt buộc (dùng "" hoặc [] hoặc null khi không chắc). Tôn trọng giới hạn maxLength / maxItems / enum:\n${JSON.stringify(DNA_MANUAL_JSON_SCHEMA)}`,
+    prompt: `${prep.system}\n\n${prep.user}\n\nĐÍNH KÈM ẢNH: bắt buộc đính kèm chính ảnh này (${prep.technical.width}×${prep.technical.height}px, SHA-256 ${prep.technical.sha256.slice(0, 12)}…).\n\nTrả về DUY NHẤT một đối tượng JSON đúng schema sau. Mọi trường đều bắt buộc (dùng "" hoặc [] hoặc null khi không chắc). Tuân thủ tuyệt đối giới hạn đã liệt kê ở trên:\n${JSON.stringify(DNA_MANUAL_JSON_SCHEMA)}`,
     technical: prep.technical,
     palette: prep.palette,
   };

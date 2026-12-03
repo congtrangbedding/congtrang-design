@@ -74,9 +74,5 @@ export function validateManualDna(text: string): DnaAnalysis {
   return parsed.data;
 }
 
-/** JSON Schema WITH the real limits (maxLength / maxItems / enums), for the manual prompt. */
-export const DNA_MANUAL_JSON_SCHEMA: Record<string, unknown> = (() => {
-  const json = z.toJSONSchema(dnaAnalysisSchema, { target: "draft-7", io: "output" }) as Record<string, unknown>;
-  delete json.$schema;
-  return JSON.parse(JSON.stringify(json)) as Record<string, unknown>;
-})();
+/** The manual schema IS the documented schema generated from dnaAnalysisSchema (single source). */
+export { DNA_DOCUMENTED_JSON_SCHEMA as DNA_MANUAL_JSON_SCHEMA } from "./schemas";
