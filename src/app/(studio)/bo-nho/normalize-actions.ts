@@ -5,7 +5,9 @@ import { hasRole, requireMember } from "@/lib/auth";
 import { InvalidAiOutputError } from "@/modules/creative/validate";
 import { DomainError } from "@/modules/knowledge/errors";
 import { estimateDetection, runRegionDetection, type RegionDetection } from "@/modules/normalize/detect";
-import { confirmAndProcess, confirmRegion, processNormalization, setDisplayedNormalization } from "@/modules/normalize/normalize";
+import { confirmAndProcess, confirmRegion, detectReferenceShape, processNormalization, setDisplayedNormalization, setImageProfile, uploadManualVariant, type RegionProfile } from "@/modules/normalize/normalize";
+import type { ImageType, ProductShape, ShapeDetection } from "@/modules/normalize/shape-detect";
+import { getMaxUploadBytes } from "@/lib/config";
 import type { VisionProviderId } from "@/modules/quality/providers";
 
 export type NormalizeResult<T> = { ok: true; data: T; message?: string } | { ok: false; message: string };
@@ -29,20 +31,24 @@ const refresh = (referenceId: string) => {
 };
 
 /** Saves the confirmed region and renders it now (one image, one request, within hosting limits). */
-export async function confirmAndProcessRegionAction(args: { referenceId: string; region: unknown; detectionId: string | null; confirmed: boolean }): Promise<NormalizeResult<{ id: string }>> {
+export async function confirmAndProcessRegionAction(args: { referenceId: string; region: unknown; detectionId: string | null; confirmed: boolean; profile?: RegionProfile }): Promise<NormalizeResult<{ id: string }>> {
   try {
     const { supabase } = await writer();
     if (!args.confirmed) throw new DomainError("Hãy tích xác nhận đã kiểm tra vùng chọn.");
     const row = await confirmAndProcess(supabase, args);
     refresh(args.referenceId);
-    return { ok: true, data: { id: row.id }, message: "Đã lưu vùng chọn và tạo artwork chuẩn hóa. Ảnh gốc được giữ nguyên." };
+    return {
+      ok: true,
+      data: { id: row.id },
+      message: row.reviewStatus === "NEEDS_REVIEW" ? "Đã tạo artwork chuẩn hóa, nhưng kiểm tra chất lượng có cảnh báo: hãy xem lại (Cần xác nhận). Ảnh gốc được giữ nguyên." : "Đã lưu vùng chọn và tạo artwork chuẩn hóa. Ảnh gốc được giữ nguyên.",
+    };
   } catch (e) {
     return fail(e);
   }
 }
 
 /** Saves the confirmed region only (processed later, e.g. in the batch page). */
-export async function confirmRegionAction(args: { referenceId: string; region: unknown; detectionId: string | null; confirmed: boolean }): Promise<NormalizeResult<{ id: string }>> {
+export async function confirmRegionAction(args: { referenceId: string; region: unknown; detectionId: string | null; confirmed: boolean; profile?: RegionProfile }): Promise<NormalizeResult<{ id: string }>> {
   try {
     const { supabase } = await writer();
     if (!args.confirmed) throw new DomainError("Hãy tích xác nhận đã kiểm tra vùng chọn.");
@@ -98,6 +104,45 @@ export async function detectRegionAction(args: { referenceId: string; provider: 
       data: { id: d.id, provider: d.provider, model: d.model, cached: r.cached, result: d.status === "COMPLETED" ? (d.result as unknown as RegionDetection) : null, incompleteReason: d.incompleteReason },
       message: r.cached ? "Dùng lại đề xuất đã có cho cùng ảnh và cấu hình (không tính phí lại)." : undefined,
     };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Local Smart Shape Detection on the stored original (no AI, no cost, nothing written). */
+export async function detectShapeLocalAction(referenceId: string): Promise<NormalizeResult<ShapeDetection>> {
+  try {
+    const { supabase } = await requireMember();
+    return { ok: true, data: await detectReferenceShape(supabase, referenceId) };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** The user's confirmed image type + product shape (manual override of any detection). */
+export async function setImageProfileAction(args: { referenceId: string; imageType: ImageType; productShape: ProductShape; source: "USER" | "LOCAL"; confidence?: number | null }): Promise<NormalizeResult<null>> {
+  try {
+    const { supabase } = await writer();
+    await setImageProfile(supabase, args);
+    refresh(args.referenceId);
+    return { ok: true, data: null, message: "Đã lưu loại ảnh và hình dạng sản phẩm." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** A flat reference image supplied by the user (e.g. occluded product) as a new derived version. */
+export async function uploadManualVariantAction(fd: FormData): Promise<NormalizeResult<{ id: string }>> {
+  try {
+    const { supabase } = await writer();
+    const referenceId = String(fd.get("referenceId") ?? "");
+    const file = fd.get("file");
+    if (!(file instanceof File) || file.size === 0) throw new DomainError("Chọn một tệp ảnh phẳng.");
+    if (file.size > getMaxUploadBytes()) throw new DomainError(`Tệp quá lớn. Tối đa ${Math.round(getMaxUploadBytes() / 1048576)} MB.`);
+    const shape = String(fd.get("productShape") ?? "") as ProductShape;
+    const row = await uploadManualVariant(supabase, { referenceId, data: Buffer.from(await file.arrayBuffer()), productShape: shape || null });
+    refresh(referenceId);
+    return { ok: true, data: { id: row.id }, message: "Đã lưu ảnh phẳng tải thủ công thành một phiên bản mới và hiển thị nó. Ảnh gốc giữ nguyên." };
   } catch (e) {
     return fail(e);
   }

@@ -8,7 +8,7 @@ import { DomainError, type ActionState } from "@/modules/knowledge/errors";
 import { createFounderEvaluation } from "@/modules/knowledge/evaluations";
 import { createReference, updateReferenceMetadata, uploadOriginalImage, type UploadedFile } from "@/modules/knowledge/references";
 import { parseNumberField, splitList, type ReferenceMetadataInput } from "@/modules/knowledge/schemas";
-import { confirmAndProcess } from "@/modules/normalize/normalize";
+import { confirmAndProcess, setImageProfile } from "@/modules/normalize/normalize";
 
 function str(v: FormDataEntryValue | null): string | undefined {
   return typeof v === "string" ? v : undefined;
@@ -73,10 +73,20 @@ export async function createReferenceAction(_prev: ActionState, formData: FormDa
       }
       // V1.1: the product region confirmed during creation becomes a normalized reference (rendered from the stored
       // original, which is never modified). A failure keeps the saved reference; the region can be redone later.
+      // V1.2: the user-confirmed image profile (type + product shape) is stored with the reference.
+      const profileText = str(formData.get("imageProfile"));
+      if (profileText) {
+        try {
+          await setImageProfile(supabase, { referenceId: id, ...JSON.parse(profileText) });
+        } catch {
+          normalizeFailed = true;
+        }
+      }
       const regionText = str(formData.get("region"));
       if (regionText) {
         try {
-          await confirmAndProcess(supabase, { referenceId: id, region: JSON.parse(regionText) });
+          const profile = str(formData.get("regionProfile"));
+          await confirmAndProcess(supabase, { referenceId: id, region: JSON.parse(regionText), profile: profile ? JSON.parse(profile) : undefined });
         } catch {
           normalizeFailed = true;
         }

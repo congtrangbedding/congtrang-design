@@ -115,10 +115,14 @@ export type TagSuggestionResult = { tags: SuggestedTag[]; dropped: { tag: string
 
 /**
  * Post-processes AI tag suggestions: normalize, map known synonyms, de-duplicate, drop combo / dimension / ratio tags
- * the image cannot support, keep at most one product type and three styles, cap at 15 (never padded). The aspect
- * ratio tag comes from the measured pixels only. Unknown tags are kept as suggestions (known=false).
+ * the image cannot support, keep at most one product type and three styles, cap at 15 (never padded). Unknown tags
+ * are kept as suggestions (known=false).
+ *
+ * V1.2: the measured PHOTO ratio is never added as a tag: a photograph's frame (e.g. 800 × 800) says nothing about
+ * the product's shape or production ratio. Ratio tags are only chosen by the user. `_measuredRatio` is kept for
+ * signature compatibility.
  */
-export function suggestTags(aiTags: string[], vocab: Vocabulary, measuredRatio: string | null): TagSuggestionResult {
+export function suggestTags(aiTags: string[], vocab: Vocabulary, _measuredRatio: string | null): TagSuggestionResult {
   const synonyms = new Map(vocab.synonyms.map((s) => [s.from, s.to]));
   const dropped: { tag: string; reason: string }[] = [];
   const out: SuggestedTag[] = [];
@@ -139,7 +143,7 @@ export function suggestTags(aiTags: string[], vocab: Vocabulary, measuredRatio: 
       continue;
     }
     if (category === "RATIO" || /^\d+\s*:\s*\d+$/.test(tag)) {
-      dropped.push({ tag, reason: "Tỉ lệ lấy từ số đo thật của ảnh" });
+      dropped.push({ tag, reason: "Tỉ lệ khung ảnh chụp không phải tỉ lệ sản phẩm: chỉ bạn chọn tỉ lệ" });
       continue;
     }
     if (DIMENSION_PATTERN.test(tag)) {
@@ -156,12 +160,8 @@ export function suggestTags(aiTags: string[], vocab: Vocabulary, measuredRatio: 
     }
     out.push({ tag, category, known: category !== null, source: "AI" });
   }
-  const capped = out.slice(0, measuredRatio ? MAX_SUGGESTED_TAGS - 1 : MAX_SUGGESTED_TAGS);
+  const capped = out.slice(0, MAX_SUGGESTED_TAGS);
   for (const t of out.slice(capped.length)) dropped.push({ tag: t.tag, reason: "Vượt số thẻ tối đa" });
-  if (measuredRatio) {
-    const known = categoryOf(measuredRatio, vocab) === "RATIO";
-    capped.push({ tag: measuredRatio, category: "RATIO", known, source: "MEASURED" });
-  }
   return { tags: capped, dropped };
 }
 

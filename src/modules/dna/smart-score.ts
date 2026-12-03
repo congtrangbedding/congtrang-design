@@ -108,7 +108,7 @@ export const SCORE_FILTERS = [
 ] as const;
 export type ScoreFilter = (typeof SCORE_FILTERS)[number]["value"] | "chua";
 
-export type ScoreSummary = { total: number | null; available: number; coverage: number; rank: SmartRank | null; learningValue: number | null; confidence: string | null; createdAt: string } | null;
+export type ScoreSummary = { total: number | null; available: number; coverage: number; rank: SmartRank | null; learningValue: number | null; confidence: string | null; createdAt: string; imageStale?: boolean } | null;
 
 export function matchesScoreFilter(s: ScoreSummary, f: ScoreFilter | undefined): boolean {
   if (!f) return true;

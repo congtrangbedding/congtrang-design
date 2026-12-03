@@ -19,6 +19,8 @@ import type { VocabularyEntry } from "@/modules/dna/tags";
 import { CLASSIFICATIONS, CLASSIFICATION_LABEL } from "@/modules/knowledge/constants";
 import type { ActionState } from "@/modules/knowledge/errors";
 import type { Region } from "@/modules/normalize/geometry";
+import type { RegionProfile } from "@/modules/normalize/normalize";
+import { IMAGE_TYPE_LABEL, SHAPE_CONFIDENCE_OK, SHAPE_LABEL, detectShape, type ImageType, type ProductShape, type ShapeDetection } from "@/modules/normalize/shape-detect";
 
 type Line = { code: string; nameVi: string };
 type Text = "title" | "productLineCode" | "style" | "collection" | "notes" | "mainSubject";
@@ -86,6 +88,10 @@ export function CreateReferenceWithDna({
   const [image, setImage] = useState<{ status: StepStatus; message?: string; url?: string; width?: number; height?: number; key?: string }>({ status: "PENDING" });
   const [normChoice, setNormChoice] = useState<"FLAT" | "REGION" | null>(null);
   const [region, setRegion] = useState<Region | null>(null);
+  const [regionProfile, setRegionProfile] = useState<RegionProfile | null>(null);
+  const [detected, setDetected] = useState<ShapeDetection | null>(null);
+  /** The confirmed image profile saved with the reference (user's choice; local detection only proposes). */
+  const [profile, setProfile] = useState<{ imageType: ImageType; productShape: ProductShape; source: "USER" | "LOCAL"; confidence: number | null } | null>(null);
   const [analysis, setAnalysis] = useState<{ phase: AnalysisPhase; config: (AnalysisConfig & { costConfirmed: boolean; paid: boolean }) | null; resultConfig: AnalysisConfig | null; resultRegion: string | null }>({
     phase: "IDLE",
     config: null,
@@ -172,7 +178,10 @@ export function CreateReferenceWithDna({
     setViews([]);
     setActiveId(null);
     setRegion(null);
+    setRegionProfile(null);
     setNormChoice(null);
+    setDetected(null);
+    setProfile(null);
     setAnalysis({ phase: "IDLE", config: null, resultConfig: null, resultRegion: null });
     if (!f) return setImage({ status: "PENDING" });
     setImage({ status: "PROCESSING" });
@@ -183,6 +192,30 @@ export function CreateReferenceWithDna({
       const { width, height } = bmp;
       bmp.close();
       if (Math.min(width, height) < 300) return setImage({ status: "ERROR", message: `Ảnh quá nhỏ (${width}×${height}px): cạnh ngắn cần ≥ 300px.` });
+      // Smart Shape Detection in the browser (free): flat artwork vs product photo, product silhouette.
+      let d: ShapeDetection | null = null;
+      try {
+        const small = await createImageBitmap(f);
+        const s = Math.min(1, 256 / Math.max(small.width, small.height));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(small.width * s));
+        c.height = Math.max(1, Math.round(small.height * s));
+        const ctx = c.getContext("2d", { willReadFrequently: true })!;
+        ctx.drawImage(small, 0, 0, c.width, c.height);
+        small.close();
+        const px = ctx.getImageData(0, 0, c.width, c.height);
+        d = detectShape({ data: px.data, width: px.width, height: px.height });
+      } catch {
+        d = null;
+      }
+      setDetected(d);
+      if (d && d.imageType === "FLAT_ARTWORK" && d.confidence >= SHAPE_CONFIDENCE_OK) {
+        setNormChoice("FLAT");
+        setProfile({ imageType: "FLAT_ARTWORK", productShape: "UNKNOWN", source: "LOCAL", confidence: d.confidence });
+      } else if (d && d.imageType === "COMMERCIAL_PHOTO") {
+        // Suggestion only: the editor opens pre-filled and the workflow waits for the user's confirmation.
+        setNormChoice("REGION");
+      }
       setImage({ status: "SUCCESS", url: URL.createObjectURL(f), width, height, key: `${f.name}:${f.size}:${f.lastModified}` });
     } catch {
       setImage({ status: "ERROR", message: "Không đọc được nội dung ảnh trong trình duyệt. Máy chủ sẽ kiểm tra lại khi lưu." });
@@ -281,15 +314,37 @@ export function CreateReferenceWithDna({
         ) : (
           <>
             <div className="flex flex-wrap gap-2">
-              <LoadingButton type="button" pending={false} size="sm" variant={normChoice === "FLAT" ? "default" : "outline"} onClick={() => { setNormChoice("FLAT"); setRegion(null); }} data-testid="norm-flat">
+              <LoadingButton type="button" pending={false} size="sm" variant={normChoice === "FLAT" ? "default" : "outline"} onClick={() => { setNormChoice("FLAT"); setRegion(null); setRegionProfile(null); setProfile({ imageType: "FLAT_ARTWORK", productShape: "UNKNOWN", source: "USER", confidence: null }); }} data-testid="norm-flat">
                 Ảnh đã là artwork phẳng — dùng nguyên ảnh
               </LoadingButton>
               <LoadingButton type="button" pending={false} size="sm" variant={normChoice === "REGION" ? "default" : "outline"} onClick={() => setNormChoice("REGION")} data-testid="norm-region">
                 Ảnh chụp sản phẩm — chọn vùng sản phẩm
               </LoadingButton>
             </div>
+            {detected ? (
+              <p className="text-xs" data-testid="create-detection">
+                Nhận diện cục bộ (miễn phí): {IMAGE_TYPE_LABEL[detected.imageType]}
+                {detected.shape !== "UNKNOWN" ? ` · ${SHAPE_LABEL[detected.shape]}` : ""} · độ tin cậy {Math.round(detected.confidence * 100)}%
+                {detected.confidence < SHAPE_CONFIDENCE_OK ? " — chưa chắc chắn: hãy chọn bên dưới." : normChoice === "FLAT" ? " — dùng nguyên ảnh (bạn có thể đổi)." : " — hãy kiểm tra vùng gợi ý rồi xác nhận."}
+              </p>
+            ) : null}
             {normChoice === "REGION" && image.url && image.width && image.height ? (
-              <RegionEditor imageUrl={image.url} imageWidth={image.width} imageHeight={image.height} providers={[]} canWrite onConfirmLocal={(r) => setRegion(r)} />
+              <RegionEditor
+                imageUrl={image.url}
+                imageWidth={image.width}
+                imageHeight={image.height}
+                providers={[]}
+                canWrite
+                initialRegion={detected && detected.imageType === "COMMERCIAL_PHOTO" ? detected.region : null}
+                initialShape={detected && detected.imageType === "COMMERCIAL_PHOTO" ? detected.shape : null}
+                imageType={detected?.imageType === "FLAT_ARTWORK" ? "COMMERCIAL_PHOTO" : (detected?.imageType ?? "COMMERCIAL_PHOTO")}
+                detection={detected && detected.imageType === "COMMERCIAL_PHOTO" ? { source: "LOCAL", confidence: detected.confidence } : null}
+                onConfirmLocal={(r, p) => {
+                  setRegion(r);
+                  setRegionProfile(p);
+                  setProfile({ imageType: (p.imageType as ImageType) ?? "COMMERCIAL_PHOTO", productShape: (p.productShape as ProductShape) ?? "UNKNOWN", source: "USER", confidence: p.detectionConfidence ?? null });
+                }}
+              />
             ) : null}
             <p className="text-xs text-muted-foreground">
               {region
@@ -358,6 +413,11 @@ export function CreateReferenceWithDna({
                 <label className="flex items-center gap-2 text-xs">
                   <input type="checkbox" checked={usePalette} onChange={(e) => setUsePalette(e.target.checked)} /> Lưu bảng màu đo được vào tham chiếu
                 </label>
+              ) : null}
+              {active.palette.length && !region && (normChoice === "REGION" || detected?.imageType === "COMMERCIAL_PHOTO") ? (
+                <p className="text-xs text-warning" data-testid="palette-uncertain">
+                  Chưa xác nhận vùng sản phẩm: bảng màu này có thể lẫn màu sàn, nội thất hoặc banner. Hãy chọn vùng sản phẩm ở bước 2, hoặc bỏ tích nếu không chắc.
+                </p>
               ) : null}
             </div>
             <div className="flex flex-col gap-4">
@@ -454,6 +514,8 @@ export function CreateReferenceWithDna({
             </>
           ) : null}
           {region ? <input type="hidden" name="region" value={JSON.stringify(region)} /> : null}
+          {region && regionProfile ? <input type="hidden" name="regionProfile" value={JSON.stringify(regionProfile)} /> : null}
+          {profile ? <input type="hidden" name="imageProfile" value={JSON.stringify(profile)} /> : null}
           <input type="hidden" name="autoAdvance" value={autoAdvance ? "on" : "off"} />
           <Field className="md:col-span-2" label="Ghi chú" htmlFor="notes" error={err.notes} hint={suggestion("notes")}>
             <Textarea id="notes" name="notes" value={text.notes} onChange={(e) => setText((c) => ({ ...c, notes: e.target.value }))} />

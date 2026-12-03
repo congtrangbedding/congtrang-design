@@ -31,9 +31,11 @@ export type DnaView = {
   confirmations: { fields: string[]; confirmedAt: string }[];
   outdated?: boolean;
   applied?: boolean;
+  /** V1.2: analysed with a different preferred image than the one displayed now (potentially stale). */
+  imageStale?: boolean;
 };
 
-export function toDnaView(a: Tables<"ReferenceArtworkAnalysis"> & { outdated?: boolean; applied?: boolean }, cached: boolean): DnaView {
+export function toDnaView(a: Tables<"ReferenceArtworkAnalysis"> & { outdated?: boolean; applied?: boolean; imageStale?: boolean }, cached: boolean): DnaView {
   const technical = a.technical && Object.keys(a.technical as object).length ? (a.technical as unknown as TechnicalDna) : null;
   return {
     id: a.id,
@@ -59,6 +61,7 @@ export function toDnaView(a: Tables<"ReferenceArtworkAnalysis"> & { outdated?: b
     confirmations: ((a.confirmations as unknown as { fields: string[]; confirmedAt: string }[]) ?? []).map((c) => ({ fields: c.fields, confirmedAt: c.confirmedAt })),
     outdated: a.outdated,
     applied: a.applied,
+    imageStale: a.imageStale,
   };
 }
 

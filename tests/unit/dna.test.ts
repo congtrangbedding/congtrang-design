@@ -54,12 +54,12 @@ describe("tag normalization", () => {
 });
 
 describe("smart tag suggestions", () => {
-  it("maps synonyms, removes duplicates, drops combo / ratio / dimension tags, adds the measured ratio", () => {
+  it("maps synonyms, removes duplicates, drops combo / ratio / dimension tags; never adds the PHOTO ratio (V1.2)", () => {
     const r = suggestTags(["Con dê", "chú dê", "linh vật dê", "combo 2 thảm", "1:1", "thảm 60x90cm", "hoa mai", "kiểu lạ"], vocab, "3:2");
     const tags = r.tags.map((t) => t.tag);
-    expect(tags).toEqual(["linh vật dê", "hoa mai", "kiểu lạ", "3:2"]);
+    expect(tags).toEqual(["linh vật dê", "hoa mai", "kiểu lạ"]);
     expect(r.tags.find((t) => t.tag === "kiểu lạ")!.known).toBe(false);
-    expect(r.tags.find((t) => t.tag === "3:2")).toMatchObject({ source: "MEASURED", known: true, category: "RATIO" });
+    expect(r.tags.some((t) => t.source === "MEASURED")).toBe(false);
     expect(r.dropped.map((d) => d.tag)).toEqual(expect.arrayContaining(["combo 2 thảm", "1:1", "thảm 60x90cm"]));
   });
   it("keeps at most one product type and three styles; never pads; caps at 15", () => {

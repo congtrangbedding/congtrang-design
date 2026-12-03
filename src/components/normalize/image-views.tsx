@@ -8,7 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/utils";
 import { palettePercents } from "@/modules/dna/palette";
-import { METHOD_LABEL, type RegionMethod } from "@/modules/normalize/geometry";
+import { VARIANT_LABEL, methodLabel } from "@/modules/normalize/geometry";
+import { SHAPE_LABEL, type ProductShape } from "@/modules/normalize/shape-detect";
 
 const CHECKER = { backgroundImage: "repeating-conic-gradient(#e5e5e5 0% 25%, #ffffff 0% 50%)", backgroundSize: "16px 16px" };
 type View = "NORMALIZED" | "ORIGINAL" | "COMPARE";
@@ -57,7 +58,12 @@ export function ImageViews({ title, originalUrl, normalizedUrl }: { title: strin
 
 export type NormalizationItem = {
   id: string;
-  method: RegionMethod;
+  method: string;
+  variant: string | null;
+  productShape: string | null;
+  reviewStatus: "CONFIRMED" | "NEEDS_REVIEW";
+  incomplete: boolean;
+  qc: { key: string; label: string; status: "PASS" | "WARN" | "FAIL"; detail?: string }[] | null;
   status: "REGION_CONFIRMED" | "PROCESSED";
   createdAt: string;
   width: number | null;
@@ -92,11 +98,15 @@ export function NormalizationHistory({ referenceId, items, canWrite }: { referen
             ) : null}
             <div className="flex flex-col gap-1">
               <span>
-                {formatDateTime(n.createdAt)} · {METHOD_LABEL[n.method]}
+                {formatDateTime(n.createdAt)} · {methodLabel(n.method)}
                 {n.width ? ` · ${n.width}×${n.height}px` : ""}
               </span>
               <span className="flex flex-wrap items-center gap-1">
-                {n.status === "PROCESSED" ? <Badge variant="success">Đã xử lý</Badge> : <Badge variant="warning">Vùng đã xác nhận, chưa xử lý</Badge>}
+                {n.status === "PROCESSED" ? <Badge variant="success">Đã chuẩn hóa</Badge> : <Badge variant="warning">Chờ chuẩn hóa</Badge>}
+                {n.variant ? <Badge variant="outline">{VARIANT_LABEL[n.variant] ?? n.variant}</Badge> : null}
+                {n.productShape ? <Badge variant="outline">Hình dạng: {SHAPE_LABEL[n.productShape as ProductShape] ?? n.productShape}</Badge> : null}
+                {n.status === "PROCESSED" && n.reviewStatus === "NEEDS_REVIEW" ? <Badge variant="warning" data-testid="needs-review">Cần xác nhận</Badge> : null}
+                {n.incomplete ? <Badge variant="warning">Bị che một phần, không phục dựng</Badge> : null}
                 {n.displayed ? <Badge variant="gold">Đang hiển thị</Badge> : null}
                 {n.palette.map((c, i) => (
                   <span key={c.hex} className="inline-flex items-center gap-1">
@@ -104,6 +114,15 @@ export function NormalizationHistory({ referenceId, items, canWrite }: { referen
                   </span>
                 ))}
               </span>
+              {n.qc?.some((c) => c.status !== "PASS") ? (
+                <ul className="list-disc pl-4 text-[11px] text-warning" data-testid="qc-warnings">
+                  {n.qc.filter((c) => c.status !== "PASS").map((c) => (
+                    <li key={c.key}>
+                      {c.label}: {c.detail ?? c.status}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
             {canWrite ? (
               <div className="ml-auto flex gap-2">

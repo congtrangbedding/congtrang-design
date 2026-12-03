@@ -104,6 +104,7 @@ export function DnaSection({
                     {a.lean ? <Badge variant="outline">{a.lean.smart.complete ? `${a.lean.smart.total}/100 · hạng ${a.lean.smart.rank}` : `một phần ${a.lean.smart.available} điểm`}</Badge> : null}
                     <Badge variant={a.status === "COMPLETED" ? "success" : "destructive"}>{a.status === "COMPLETED" ? "Hoàn tất" : "Chưa hoàn tất"}</Badge>
                     {a.outdated ? <Badge variant="warning">Lỗi thời: ảnh đã khác</Badge> : null}
+                    {!a.outdated && a.imageStale ? <Badge variant="warning" data-testid="dna-image-stale">Có thể lỗi thời: ảnh đại diện đã đổi (phân tích lại nếu cần)</Badge> : null}
                     {a.applied ? <Badge variant="gold">Đang áp dụng</Badge> : null}
                     {a.confirmations.length ? <span className="text-muted-foreground">đã xác nhận {a.confirmations.length} lần</span> : null}
                   </button>

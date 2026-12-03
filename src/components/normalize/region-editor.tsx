@@ -1,21 +1,27 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from "react";
 import { confirmAndProcessRegionAction, confirmRegionAction, detectRegionAction, estimateRegionDetectionAction } from "@/app/(studio)/bo-nho/normalize-actions";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/form-controls";
+import { LoadingButton } from "@/components/ui/loading";
 import type { ProviderStatus } from "@/modules/dna/view";
 import type { RegionDetection } from "@/modules/normalize/detect";
-import { METHOD_LABEL, applyRegion, defaultRegion, estimateQuadAspect, orderCorners, type Pt, type Region, type RegionMethod } from "@/modules/normalize/geometry";
+import { METHOD_LABEL, applyRegion, defaultRegion, estimateQuadAspect, geometryProblem, orderCorners, type Pt, type Region, type RegionMethod } from "@/modules/normalize/geometry";
+import type { RegionProfile } from "@/modules/normalize/normalize";
+import { PRODUCT_SHAPES, SHAPE_LABEL, type ImageType, type ProductShape } from "@/modules/normalize/shape-detect";
 
 const METHODS: RegionMethod[] = ["PERSPECTIVE_QUAD", "RECT_CROP", "ELLIPSE_MASK", "POLYGON_MASK", "FLAT_COPY"];
 const CHECKER = { backgroundImage: "repeating-conic-gradient(#e5e5e5 0% 25%, #ffffff 0% 50%)", backgroundSize: "16px 16px" };
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 type Handle = { key: string; p: Pt };
 type Product = RegionDetection["products"][number];
+
+/** Default method for a confirmed product shape (the user can still choose another method). */
+export const methodForShape = (s: ProductShape): RegionMethod => (s === "ROUND" || s === "OVAL" ? "ELLIPSE_MASK" : s === "IRREGULAR" ? "POLYGON_MASK" : "PERSPECTIVE_QUAD");
 
 /** Turns an AI suggestion into an editable region (never applied without the user's review and confirmation). */
 export function regionFromSuggestion(p: Product, imageAspect: number): Region {
@@ -26,6 +32,11 @@ export function regionFromSuggestion(p: Product, imageAspect: number): Region {
   return { method: "RECT_CROP", rect };
 }
 
+/**
+ * Product region editor. Coordinates are normalized (0–1) against the DISPLAYED image, whose real size is read from the
+ * loaded image (EXIF-oriented, like the server's sharp().rotate()), so selections never drift with zoom, container
+ * size, browser zoom or device pixel ratio. Geometry is validated before anything can be confirmed.
+ */
 export function RegionEditor({
   referenceId,
   imageUrl,
@@ -34,24 +45,42 @@ export function RegionEditor({
   providers,
   canWrite,
   onConfirmLocal,
+  initialRegion,
+  initialShape,
+  imageType,
+  detection,
 }: {
   /** Saved reference. Omitted for an unsaved upload (local mode). */
   referenceId?: string;
   imageUrl: string | null;
+  /** Fallback size until the image is loaded (the loaded size wins). */
   imageWidth: number;
   imageHeight: number;
   providers: ProviderStatus[];
   canWrite: boolean;
   /**
-   * Local mode (reference creation): the confirmed region is handed back instead of being stored. It is stored with
-   * the reference only when the user saves it; the server re-renders it from the original with the same code.
+   * Local mode (reference creation): the confirmed region and profile are handed back instead of being stored. They are
+   * stored with the reference only when the user saves it; the server re-renders from the original with the same code.
    */
-  onConfirmLocal?: (region: Region) => void;
+  onConfirmLocal?: (region: Region, profile: RegionProfile) => void;
+  initialRegion?: Region | null;
+  initialShape?: ProductShape | null;
+  imageType?: ImageType | null;
+  /** Local detection that produced initialRegion (stored for audit when confirmed). */
+  detection?: { source: "LOCAL" | "AI"; confidence: number } | null;
 }) {
   const router = useRouter();
-  const aspect = imageWidth / imageHeight;
-  const [region, setRegion] = useState<Region>(defaultRegion("PERSPECTIVE_QUAD", aspect));
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const iw = natural?.w ?? imageWidth;
+  const ih = natural?.h ?? imageHeight;
+  const aspect = iw / ih;
+  const [region, setRegion] = useState<Region>(initialRegion ?? defaultRegion(initialShape ? methodForShape(initialShape) : "PERSPECTIVE_QUAD", aspect));
+  const [history, setHistory] = useState<Region[]>([]);
+  const [shape, setShape] = useState<ProductShape>(initialShape ?? "UNKNOWN");
+  const [incomplete, setIncomplete] = useState(false);
+  const [circle, setCircle] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState(false);
   const [addPoints, setAddPoints] = useState(false);
   const [drag, setDrag] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -61,9 +90,35 @@ export function RegionEditor({
   const [provider, setProvider] = useState(providers.find((p) => p.ready)?.id ?? "");
   const [estimate, setEstimate] = useState<string | null>(null);
   const [confirmPaid, setConfirmPaid] = useState(false);
-  const [detection, setDetection] = useState<{ id: string; result: RegionDetection | null; label: string } | null>(null);
+  const [aiDetection, setAiDetection] = useState<{ id: string; result: RegionDetection | null; label: string } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const panFrom = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const paid = providers.find((p) => p.id === provider)?.isPaid ?? false;
+  const problem = geometryProblem(region);
+  const local = Boolean(onConfirmLocal) || !referenceId;
+
+  const undo = () => {
+    setHistory((h) => {
+      if (!h.length) return h;
+      setRegion(h[h.length - 1]!);
+      setPreview(null);
+      setConfirmed(false);
+      return h.slice(0, -1);
+    });
+  };
+
+  // Ctrl/Cmd+Z undoes the last change of the region (not while typing in a field).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+        e.preventDefault();
+        undo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   if (!imageUrl) return <p className="text-sm text-muted-foreground">Chưa có ảnh gốc: hãy tải ảnh gốc thật trước.</p>;
 
@@ -71,10 +126,20 @@ export function RegionEditor({
     const r = stage.current!.getBoundingClientRect();
     return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) };
   };
-  const change = (r: Region) => {
+  const change = (r: Region, record = true) => {
+    if (record) setHistory((h) => [...h.slice(-29), region]);
     setRegion(r);
     setPreview(null);
     setConfirmed(false);
+  };
+  /** Circle mode: equal radius in PIXELS (the stage is not square), centred on the current ellipse. */
+  const toCircle = (r: Region): Region => {
+    if (r.method !== "ELLIPSE_MASK") return r;
+    const cx = r.rect.x + r.rect.w / 2;
+    const cy = r.rect.y + r.rect.h / 2;
+    let d = Math.min(r.rect.w * iw, r.rect.h * ih);
+    d = Math.min(d, 2 * Math.min(cx, 1 - cx) * iw, 2 * Math.min(cy, 1 - cy) * ih);
+    return { ...r, rect: { x: cx - d / iw / 2, y: cy - d / ih / 2, w: d / iw, h: d / ih } };
   };
 
   const handles = (): Handle[] => {
@@ -99,8 +164,8 @@ export function RegionEditor({
   };
 
   const moveHandle = (key: string, p: Pt) => {
-    if (region.method === "PERSPECTIVE_QUAD") change({ ...region, corners: region.corners.map((c, i) => (`c${i}` === key ? p : c)) });
-    else if (region.method === "POLYGON_MASK") change({ ...region, points: region.points.map((c, i) => (`p${i}` === key ? p : c)) });
+    if (region.method === "PERSPECTIVE_QUAD") change({ ...region, corners: region.corners.map((c, i) => (`c${i}` === key ? p : c)) }, false);
+    else if (region.method === "POLYGON_MASK") change({ ...region, points: region.points.map((c, i) => (`p${i}` === key ? p : c)) }, false);
     else if (region.method === "RECT_CROP" || region.method === "ELLIPSE_MASK") {
       const { x, y, w, h } = region.rect;
       let x0 = x, y0 = y, x1 = x + w, y1 = y + h;
@@ -109,14 +174,17 @@ export function RegionEditor({
       if (key.includes("t")) y0 = p.y;
       if (key.includes("b")) y1 = p.y;
       const rect = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.max(0.01, Math.abs(x1 - x0)), h: Math.max(0.01, Math.abs(y1 - y0)) };
-      change({ ...region, rect: { ...rect, w: Math.min(rect.w, 1 - rect.x), h: Math.min(rect.h, 1 - rect.y) } });
+      const next: Region = { ...region, rect: { ...rect, w: Math.min(rect.w, 1 - rect.x), h: Math.min(rect.h, 1 - rect.y) } };
+      change(circle ? toCircle(next) : next, false);
     }
   };
 
-  const estimatedAspect = region.method === "PERSPECTIVE_QUAD" ? estimateQuadAspect(orderCorners(region.corners.map((c) => ({ x: c.x * imageWidth, y: c.y * imageHeight })))) : null;
+  const estimatedAspect = region.method === "PERSPECTIVE_QUAD" ? estimateQuadAspect(orderCorners(region.corners.map((c) => ({ x: c.x * iw, y: c.y * ih })))) : null;
+  const profile = (): RegionProfile => ({ productShape: shape, imageType: imageType ?? null, detectionSource: detection ? detection.source : "USER", detectionConfidence: detection?.confidence ?? null, incomplete });
 
   const makePreview = async () => {
     setMessage(null);
+    if (problem) return setMessage({ ok: false, text: problem });
     try {
       const blob = await (await fetch(imageUrl)).blob();
       const bmp = await createImageBitmap(blob);
@@ -138,11 +206,10 @@ export function RegionEditor({
     }
   };
 
-  const local = Boolean(onConfirmLocal) || !referenceId;
   const submit = (processNow: boolean) =>
     start(async () => {
       if (!referenceId) return;
-      const args = { referenceId, region, detectionId: detection?.id ?? null, confirmed };
+      const args = { referenceId, region, detectionId: aiDetection?.id ?? null, confirmed, profile: profile() };
       const r = processNow ? await confirmAndProcessRegionAction(args) : await confirmRegionAction(args);
       setMessage({ ok: r.ok, text: r.ok ? (r.message ?? "Đã lưu.") : r.message });
       if (r.ok) {
@@ -151,7 +218,7 @@ export function RegionEditor({
       }
     });
 
-  const shape = () => {
+  const shapeSvg = () => {
     switch (region.method) {
       case "PERSPECTIVE_QUAD":
         return <polygon points={orderCorners(region.corners).map((p) => `${p.x},${p.y}`).join(" ")} />;
@@ -168,12 +235,34 @@ export function RegionEditor({
 
   return (
     <div className="flex flex-col gap-4" data-testid="region-editor">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {METHODS.map((m) => (
-          <Button key={m} type="button" size="sm" variant={region.method === m ? "default" : "outline"} onClick={() => change(defaultRegion(m, aspect))} data-testid={`method-${m}`}>
+          <Button key={m} type="button" size="sm" variant={region.method === m && !(m === "ELLIPSE_MASK" && circle) ? "default" : "outline"} onClick={() => { setCircle(false); change(defaultRegion(m, aspect)); }} data-testid={`method-${m}`}>
             {METHOD_LABEL[m]}
           </Button>
         ))}
+        <Button type="button" size="sm" variant={circle ? "default" : "outline"} onClick={() => { setCircle(true); change(toCircle(region.method === "ELLIPSE_MASK" ? region : defaultRegion("ELLIPSE_MASK", aspect))); }} data-testid="method-CIRCLE">
+          Hình tròn
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 text-xs">
+        <label className="flex items-center gap-2">
+          Hình dạng sản phẩm (bạn quyết định)
+          <Select value={shape} onChange={(e) => { setShape(e.target.value as ProductShape); setConfirmed(false); }} className="h-8 w-40" data-testid="shape-override">
+            {PRODUCT_SHAPES.map((s) => (
+              <option key={s} value={s}>
+                {SHAPE_LABEL[s]}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <Button type="button" size="sm" variant="ghost" onClick={() => { setCircle(false); change(defaultRegion(methodForShape(shape), aspect)); }} disabled={shape === "UNKNOWN"}>
+          Dùng phương pháp phù hợp hình dạng
+        </Button>
+        <label className="flex items-center gap-1">
+          <input type="checkbox" checked={incomplete} onChange={(e) => setIncomplete(e.target.checked)} data-testid="region-incomplete" /> Sản phẩm bị che một phần (không phục dựng)
+        </label>
+        <span className="text-muted-foreground">Khung ảnh chụp không quyết định hình dạng: ảnh vuông vẫn có thể chứa thảm chữ nhật.</span>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
@@ -182,7 +271,13 @@ export function RegionEditor({
             <span>Zoom</span>
             <input type="range" min={1} max={4} step={0.25} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom" />
             <span>{Math.round(zoom * 100)}%</span>
-            <Button type="button" size="sm" variant="ghost" onClick={() => change(defaultRegion(region.method, aspect))} data-testid="region-reset">
+            <label className="flex items-center gap-1">
+              <input type="checkbox" checked={pan} onChange={(e) => setPan(e.target.checked)} data-testid="pan-toggle" /> Kéo để di chuyển ảnh
+            </label>
+            <Button type="button" size="sm" variant="ghost" onClick={undo} disabled={!history.length} data-testid="region-undo" title="Ctrl+Z">
+              Hoàn tác
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => { setCircle(false); change(initialRegion ?? defaultRegion(region.method, aspect)); }} data-testid="region-reset">
               Đặt lại vùng chọn
             </Button>
             {region.method === "POLYGON_MASK" ? (
@@ -196,24 +291,48 @@ export function RegionEditor({
               </>
             ) : null}
           </div>
-          <div className="max-h-[70vh] overflow-auto rounded-[var(--radius-control)] border border-border bg-muted">
+          <div ref={scroller} className="max-h-[70vh] overflow-auto rounded-[var(--radius-control)] border border-border bg-muted">
             <div
               ref={stage}
-              className="relative touch-none select-none"
+              className={`relative touch-none select-none ${pan ? "cursor-grab" : ""}`}
               style={{ width: `${zoom * 100}%` }}
-              onPointerMove={(e: ReactPointerEvent) => drag && moveHandle(drag, toNorm(e))}
-              onPointerUp={() => setDrag(null)}
-              onPointerLeave={() => setDrag(null)}
+              onPointerDown={(e) => {
+                if (!pan || !scroller.current) return;
+                panFrom.current = { x: e.clientX, y: e.clientY, left: scroller.current.scrollLeft, top: scroller.current.scrollTop };
+              }}
+              onPointerMove={(e: ReactPointerEvent) => {
+                if (pan && panFrom.current && scroller.current) {
+                  scroller.current.scrollLeft = panFrom.current.left - (e.clientX - panFrom.current.x);
+                  scroller.current.scrollTop = panFrom.current.top - (e.clientY - panFrom.current.y);
+                  return;
+                }
+                if (drag) moveHandle(drag, toNorm(e));
+              }}
+              onPointerUp={() => {
+                panFrom.current = null;
+                setDrag(null);
+              }}
+              onPointerLeave={() => {
+                panFrom.current = null;
+                setDrag(null);
+              }}
               onClick={(e) => {
-                if (region.method === "POLYGON_MASK" && addPoints && !drag && region.points.length < 64) change({ ...region, points: [...region.points, toNorm(e)] });
+                if (!pan && region.method === "POLYGON_MASK" && addPoints && !drag && region.points.length < 64) change({ ...region, points: [...region.points, toNorm(e)] });
               }}
               data-testid="region-stage"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL of a private image */}
-              <img src={imageUrl} alt="Ảnh gốc" className="block w-full" draggable={false} />
+              {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL / local object URL */}
+              <img
+                src={imageUrl}
+                alt="Ảnh gốc"
+                className="block w-full"
+                draggable={false}
+                onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+                data-testid="region-image"
+              />
               <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1 1" preserveAspectRatio="none">
-                <g fill="rgba(42,95,70,0.18)" stroke="#2a5f46" strokeWidth={2} vectorEffect="non-scaling-stroke">
-                  {shape()}
+                <g fill={problem ? "rgba(179,54,44,0.18)" : "rgba(42,95,70,0.18)"} stroke={problem ? "#b3362c" : "#2a5f46"} strokeWidth={2} vectorEffect="non-scaling-stroke">
+                  {shapeSvg()}
                 </g>
               </svg>
               {handles().map((h) => (
@@ -224,8 +343,10 @@ export function RegionEditor({
                   className="absolute size-4 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border-2 border-white bg-[#2a5f46] shadow"
                   style={{ left: `${h.p.x * 100}%`, top: `${h.p.y * 100}%` }}
                   onPointerDown={(e) => {
+                    if (pan) return;
                     e.stopPropagation();
                     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+                    setHistory((hh) => [...hh.slice(-29), region]);
                     setDrag(h.key);
                   }}
                   onClick={(e) => e.stopPropagation()}
@@ -234,6 +355,11 @@ export function RegionEditor({
               ))}
             </div>
           </div>
+          {problem ? (
+            <Alert variant="warning" data-testid="geometry-problem">
+              {problem}
+            </Alert>
+          ) : null}
           {region.method === "PERSPECTIVE_QUAD" ? (
             <div className="flex flex-wrap items-end gap-2 text-xs">
               <label className="flex flex-col gap-1">
@@ -248,21 +374,24 @@ export function RegionEditor({
                   {a === 1.5 ? "3:2" : a === 1 ? "1:1" : a === 3 ? "3:1" : "2:3"}
                 </Button>
               ))}
+              {Math.abs(region.outputAspect - estimatedAspect!) / estimatedAspect! > 0.25 ? (
+                <span className="text-warning">Tỷ lệ chọn khác nhiều so với ước tính: ảnh có thể bị kéo giãn, hãy chắc chắn đây là tỷ lệ thật.</span>
+              ) : null}
               <span className="text-muted-foreground">Ứng dụng không suy ra kích thước cm từ ảnh.</span>
             </div>
           ) : null}
           {region.method === "ELLIPSE_MASK" ? (
             <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" checked={region.fitCircle} onChange={(e) => change({ ...region, fitCircle: e.target.checked })} /> Thảm tròn: hiệu chỉnh về hình tròn (xấp xỉ, chỉ khi bạn chắc chắn sản phẩm là hình tròn)
+              <input type="checkbox" checked={region.fitCircle} onChange={(e) => change({ ...region, fitCircle: e.target.checked })} /> Thảm tròn chụp nghiêng: hiệu chỉnh về hình tròn (xấp xỉ, chỉ khi bạn chắc chắn sản phẩm là hình tròn)
             </label>
           ) : null}
         </div>
 
         <div className="flex flex-col gap-3">
           <div className="rounded-[var(--radius-control)] border border-dashed border-primary/40 p-3 text-xs">
-            <div className="mb-2 font-medium">AI đề xuất vùng sản phẩm (tuỳ chọn)</div>
+            <div className="mb-2 font-medium">AI đề xuất vùng sản phẩm (tuỳ chọn, có phí)</div>
             {local ? (
-              <p className="text-muted-foreground">Ảnh chưa được lưu: hãy chọn vùng thủ công. AI đề xuất vùng có trên trang chi tiết sau khi lưu tham chiếu.</p>
+              <p className="text-muted-foreground">Ảnh chưa được lưu: dùng nhận diện cục bộ (miễn phí) hoặc chọn vùng thủ công. AI đề xuất vùng có trên trang chi tiết sau khi lưu tham chiếu.</p>
             ) : providers.some((p) => p.ready) ? (
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -286,10 +415,12 @@ export function RegionEditor({
                     <input type="checkbox" checked={confirmPaid} onChange={(e) => setConfirmPaid(e.target.checked)} /> Tôi đồng ý chi phí ước tính
                   </label>
                 ) : null}
-                <Button
+                <LoadingButton
                   type="button"
                   size="sm"
-                  disabled={pending || !canWrite || (paid && !confirmPaid)}
+                  pending={pending}
+                  pendingLabel="Đang nhận diện…"
+                  disabled={!canWrite || (paid && !confirmPaid)}
                   data-testid="detect-run"
                   onClick={() =>
                     start(async () => {
@@ -297,25 +428,25 @@ export function RegionEditor({
                       const r = await detectRegionAction({ referenceId, provider, requestKey: `region-${crypto.randomUUID()}`, confirmPaid, force: false });
                       setConfirmPaid(false);
                       if (!r.ok) return setMessage({ ok: false, text: r.message });
-                      setDetection({ id: r.data.id, result: r.data.result, label: `${r.data.provider}${r.data.model ? ` · ${r.data.model}` : ""}${r.data.cached ? " · dùng lại" : ""}` });
+                      setAiDetection({ id: r.data.id, result: r.data.result, label: `${r.data.provider}${r.data.model ? ` · ${r.data.model}` : ""}${r.data.cached ? " · dùng lại" : ""}` });
                       setMessage(r.data.result ? { ok: true, text: "AI đã đề xuất vùng. Hãy kiểm tra và chỉnh lại trước khi lưu." } : { ok: false, text: r.data.incompleteReason ?? "Không có đề xuất." });
                     })
                   }
                 >
                   AI đề xuất vùng sản phẩm
-                </Button>
+                </LoadingButton>
               </div>
             ) : (
-              <p className="text-muted-foreground">Chưa có nhà cung cấp AI sẵn sàng: chọn vùng thủ công.</p>
+              <p className="text-muted-foreground">Chưa có nhà cung cấp AI sẵn sàng: dùng nhận diện cục bộ hoặc chọn vùng thủ công.</p>
             )}
-            {detection?.result ? (
+            {aiDetection?.result ? (
               <div className="mt-2 flex flex-col gap-2" data-testid="detection-result">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={detection.label.startsWith("MOCK") ? "warning" : "outline"}>{detection.label}</Badge>
-                  <span>Loại ảnh: {detection.result.imageType}</span>
-                  {detection.result.multipleProducts ? <Badge variant="warning">Nhiều sản phẩm: chọn đúng một</Badge> : null}
+                  <Badge variant={aiDetection.label.startsWith("MOCK") ? "warning" : "outline"}>{aiDetection.label}</Badge>
+                  <span>Loại ảnh: {aiDetection.result.imageType}</span>
+                  {aiDetection.result.multipleProducts ? <Badge variant="warning">Nhiều sản phẩm: chọn đúng một</Badge> : null}
                 </div>
-                {detection.result.products.map((p, i) => (
+                {aiDetection.result.products.map((p, i) => (
                   <div key={i} className="flex flex-wrap items-center gap-2 rounded border border-border p-2">
                     <span className="font-medium">{p.label || `Sản phẩm ${i + 1}`}</span>
                     <span>{p.shape} · tin cậy {p.confidence}</span>
@@ -326,7 +457,7 @@ export function RegionEditor({
                     {p.notes ? <span className="w-full text-muted-foreground">{p.notes}</span> : null}
                   </div>
                 ))}
-                {detection.result.limitations.map((l, i) => (
+                {aiDetection.result.limitations.map((l, i) => (
                   <span key={i} className="text-muted-foreground">• {l}</span>
                 ))}
               </div>
@@ -334,31 +465,41 @@ export function RegionEditor({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={makePreview} data-testid="region-preview">
-              Xem trước kết quả
+            <Button type="button" variant="outline" size="sm" onClick={makePreview} data-testid="region-preview" disabled={Boolean(problem)}>
+              Xem trước kết quả (trước / sau)
             </Button>
             {preview ? (
-              <div className="rounded-[var(--radius-control)] border border-border p-2" style={CHECKER}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
-                <img src={preview} alt="Xem trước artwork chuẩn hóa" className="mx-auto max-h-80" data-testid="region-preview-image" />
+              <div className="grid grid-cols-2 gap-2" data-testid="region-before-after">
+                <figure>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- signed / object URL */}
+                  <img src={imageUrl} alt="Trước" className="max-h-60 w-full rounded border border-border object-contain" />
+                  <figcaption className="text-center text-[11px] text-muted-foreground">Trước (ảnh gốc)</figcaption>
+                </figure>
+                <figure>
+                  <div className="rounded border border-border p-1" style={CHECKER}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
+                    <img src={preview} alt="Xem trước artwork chuẩn hóa" className="mx-auto max-h-60 object-contain" data-testid="region-preview-image" />
+                  </div>
+                  <figcaption className="text-center text-[11px] text-muted-foreground">Sau (artwork chuẩn hóa)</figcaption>
+                </figure>
               </div>
             ) : null}
             <p className="text-xs text-muted-foreground">
-              Chỉ lấy lại điểm ảnh có sẵn: không vẽ lại nhân vật, không sửa chữ, không đổi màu, không thêm HOMIES, không phục dựng vùng bị che. Ảnh gốc giữ nguyên; kết quả là
-              tham chiếu chuẩn hóa, không phải Master Artwork.
+              Chỉ lấy lại điểm ảnh có sẵn: không vẽ lại nhân vật, không sửa chữ, không đổi màu, không thêm HOMIES, không phục dựng vùng bị che, không xoá viền thuộc thiết kế. Ảnh gốc giữ
+              nguyên; kết quả là tham chiếu chuẩn hóa, không phải Master Artwork.
             </p>
           </div>
 
           {canWrite && local ? (
             <div className="flex flex-col gap-2">
               <label className="flex items-center gap-2 text-xs">
-                <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} data-testid="region-confirm" /> Tôi đã kiểm tra vùng chọn và tỷ lệ
+                <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} data-testid="region-confirm" disabled={Boolean(problem)} /> Tôi đã kiểm tra vùng chọn, hình dạng và tỷ lệ
               </label>
               <Button
                 type="button"
-                disabled={!confirmed}
+                disabled={!confirmed || Boolean(problem)}
                 onClick={() => {
-                  onConfirmLocal?.(region);
+                  onConfirmLocal?.(region, profile());
                   setMessage({ ok: true, text: "Đã xác nhận vùng sản phẩm. Vùng này được dùng để phân tích và được lưu cùng tham chiếu khi bạn bấm “Lưu tham chiếu”." });
                 }}
                 data-testid="region-use-local"
@@ -369,13 +510,13 @@ export function RegionEditor({
           ) : canWrite ? (
             <div className="flex flex-col gap-2">
               <label className="flex items-center gap-2 text-xs">
-                <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} data-testid="region-confirm" /> Tôi đã kiểm tra vùng chọn và tỷ lệ
+                <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} data-testid="region-confirm" disabled={Boolean(problem)} /> Tôi đã kiểm tra vùng chọn, hình dạng và tỷ lệ
               </label>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" disabled={pending || !confirmed} onClick={() => submit(true)} data-testid="region-process">
-                  {pending ? "Đang xử lý…" : "Lưu vùng chọn và tạo ảnh chuẩn hóa"}
-                </Button>
-                <Button type="button" variant="outline" disabled={pending || !confirmed} onClick={() => submit(false)} data-testid="region-save-only">
+                <LoadingButton type="button" pending={pending} pendingLabel="Đang chuẩn hóa ảnh…" disabled={!confirmed || Boolean(problem)} onClick={() => submit(true)} data-testid="region-process">
+                  Lưu vùng chọn và tạo ảnh chuẩn hóa
+                </LoadingButton>
+                <Button type="button" variant="outline" disabled={pending || !confirmed || Boolean(problem)} onClick={() => submit(false)} data-testid="region-save-only">
                   Chỉ lưu vùng chọn (xử lý hàng loạt sau)
                 </Button>
               </div>

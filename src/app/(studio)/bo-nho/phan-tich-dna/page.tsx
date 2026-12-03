@@ -24,7 +24,7 @@ export default async function DnaBatchPage() {
     supabase.from("ReferenceArtwork").select("id, title, goldenCode, analyses:ReferenceArtworkAnalysis!ReferenceArtworkAnalysis_referenceArtworkId_fkey(count)").eq("imageStatus", "UPLOADED").order("createdAt", { ascending: false }).limit(200),
     getAiSettings(supabase),
     getDnaSettings(supabase),
-    supabase.from("ReferenceNormalization").select("id, referenceArtworkId, method, createdAt, reference:ReferenceArtwork!ReferenceNormalization_referenceArtworkId_fkey(title)").eq("status", "REGION_CONFIRMED").order("createdAt").limit(200),
+    supabase.from("ReferenceNormalization").select("id, referenceArtworkId, method, createdAt, reference:ReferenceArtwork!ReferenceNormalization_referenceArtworkId_fkey(title)").eq("status", "REGION_CONFIRMED").neq("method", "MANUAL_UPLOAD").order("createdAt").limit(200),
   ]);
   const pending: PendingRegion[] = assertOk(pendingRows).map((n) => ({ id: n.id, referenceId: n.referenceArtworkId, method: n.method as RegionMethod, createdAt: n.createdAt, title: (n.reference as unknown as { title: string } | null)?.title ?? "—" }));
   const items = assertOk(refs).map((r) => ({ id: r.id, title: r.title, code: r.goldenCode, analyses: (r.analyses as unknown as { count: number }[])[0]?.count ?? 0 }));

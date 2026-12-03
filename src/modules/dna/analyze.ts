@@ -723,10 +723,16 @@ export function storedLean(a: Pick<AnalysisRow, "status" | "result"> & { analysi
 }
 
 export async function listAnalyses(client: HomiesClient, referenceId: string) {
-  const ref = maybe(await client.from("ReferenceArtwork").select("id, sha256, dnaAnalysisId").eq("id", referenceId).maybeSingle());
+  const ref = maybe(await client.from("ReferenceArtwork").select("id, sha256, dnaAnalysisId, normalizationId").eq("id", referenceId).maybeSingle());
   if (!ref) return [];
   const rows = assertOk(await client.from("ReferenceArtworkAnalysis").select("*").eq("referenceArtworkId", referenceId).order("createdAt", { ascending: false }));
-  return rows.map((a) => ({ ...a, outdated: a.sourceSha256 !== ref.sha256, applied: a.id === ref.dnaAnalysisId }));
+  return rows.map((a) => ({
+    ...a,
+    outdated: a.sourceSha256 !== ref.sha256,
+    applied: a.id === ref.dnaAnalysisId,
+    // V1.2: the preferred (displayed) image changed since this analysis → palette / Smart Score may be stale.
+    imageStale: a.status === "COMPLETED" && (a.normalizationId ?? null) !== (ref.normalizationId ?? null) && (a.analysisMode === "LEAN" || ref.normalizationId !== null),
+  }));
 }
 
 export async function getAnalysis(client: HomiesClient, id: string) {

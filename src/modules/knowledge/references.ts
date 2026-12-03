@@ -80,11 +80,19 @@ export async function imageUrlsFor(
  * Phase 05.1: card thumbnails prefer the confirmed (displayed) normalized artwork; references without one keep the
  * original's thumbnail. Keyed by reference id.
  */
-export async function displayThumbUrls(client: HomiesClient, refs: (Pick<Tables<"ReferenceArtwork">, "id" | "thumbKey" | "previewKey"> & { normalizationId?: string | null })[]) {
+export async function displayThumbUrls(
+  client: HomiesClient,
+  refs: (Pick<Tables<"ReferenceArtwork">, "id" | "thumbKey" | "previewKey"> & { normalizationId?: string | null })[],
+  opts: { preferOriginal?: boolean } = {},
+) {
   const base = await imageUrlsFor(client, refs, "thumb");
+  const meta = new Map<string, { variant: string | null; reviewStatus: string; incomplete: boolean }>();
   const ids = refs.map((r) => r.normalizationId).filter((x): x is string => Boolean(x));
-  if (!ids.length) return { urls: base, normalized: new Set<string>() };
-  const { data } = await client.from("ReferenceNormalization").select("id, referenceArtworkId, thumbKey").in("id", ids).eq("status", "PROCESSED");
+  if (!ids.length) return { urls: base, normalized: new Set<string>(), meta };
+  const { data } = await client.from("ReferenceNormalization").select("id, referenceArtworkId, thumbKey, variant, reviewStatus, incomplete").in("id", ids).eq("status", "PROCESSED");
+  for (const r of data ?? []) meta.set(r.referenceArtworkId, { variant: r.variant, reviewStatus: r.reviewStatus, incomplete: r.incomplete });
+  // "Ảnh gốc" view: originals only (the normalized status is still reported for the labels).
+  if (opts.preferOriginal) return { urls: base, normalized: new Set((data ?? []).map((r) => r.referenceArtworkId)), meta };
   const rows = (data ?? []).filter((r): r is typeof r & { thumbKey: string } => Boolean(r.thumbKey));
   const urls = await previewStorage(client).signedUrls(rows.map((r) => r.thumbKey), SIGNED_URL_TTL_SECONDS);
   const normalized = new Set<string>();
@@ -95,7 +103,7 @@ export async function displayThumbUrls(client: HomiesClient, refs: (Pick<Tables<
       normalized.add(r.referenceArtworkId);
     }
   }
-  return { urls: base, normalized };
+  return { urls: base, normalized, meta };
 }
 
 /** Short-lived download link for the untouched original file. */

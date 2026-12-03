@@ -138,10 +138,9 @@ export async function measureImage(data: Buffer): Promise<TechnicalDna> {
     throw e;
   }
   const meta = await sharp(data, { limitInputPixels: IMAGE_LIMITS.maxPixels }).metadata();
-  // EXIF orientations 5–8 swap the visible width and height.
-  const swap = (meta.orientation ?? 1) >= 5;
-  const width = swap ? v.height : v.width;
-  const height = swap ? v.width : v.height;
+  // validateImage already reports the displayed (EXIF-oriented) width and height.
+  const width = v.width;
+  const height = v.height;
   const r = describeRatio(width, height);
   return {
     width,

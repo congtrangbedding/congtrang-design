@@ -5,13 +5,14 @@ import type { ScoreSummary, SmartRank } from "@/modules/dna/smart-score";
  * Latest COMPLETED LEAN Smart Score of each reference, for its CURRENT original (an analysis of an older image never
  * counts). References without one are "Chưa chấm điểm" (never 0/100). Read-only; nothing is recomputed or migrated.
  */
-export async function latestScores(client: HomiesClient, refs: { id: string; sha256: string | null }[]): Promise<Map<string, ScoreSummary>> {
+export async function latestScores(client: HomiesClient, refs: { id: string; sha256: string | null; normalizationId?: string | null }[]): Promise<Map<string, ScoreSummary>> {
   const out = new Map<string, ScoreSummary>();
   if (!refs.length) return out;
   const sha = new Map(refs.map((r) => [r.id, r.sha256]));
+  const norm = new Map(refs.map((r) => [r.id, r.normalizationId ?? null]));
   const { data, error } = await client
     .from("ReferenceArtworkAnalysis")
-    .select("referenceArtworkId, sourceSha256, smartTotal, smartAvailable, smartCoverage, smartRank, learningValue, confidence, createdAt")
+    .select("referenceArtworkId, sourceSha256, smartTotal, smartAvailable, smartCoverage, smartRank, learningValue, confidence, createdAt, normalizationId")
     .eq("analysisMode", "LEAN")
     .eq("status", "COMPLETED")
     .not("referenceArtworkId", "is", null)
@@ -29,6 +30,7 @@ export async function latestScores(client: HomiesClient, refs: { id: string; sha
       learningValue: a.learningValue,
       confidence: a.confidence,
       createdAt: a.createdAt,
+      imageStale: (a.normalizationId ?? null) !== (norm.get(id) ?? null),
     });
   }
   return out;

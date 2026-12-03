@@ -86,9 +86,8 @@ describe("Phase 05.1: confirmed region → normalized reference artwork", () => 
     await expect(confirmRegion(ctx.founder, { referenceId: ref.id, region: { method: "PERSPECTIVE_QUAD", corners: [{ x: 0.1, y: 0.1 }], outputAspect: 1 } })).rejects.toThrow(/chưa hợp lệ/);
     const empty = await createReference(ctx.founder, { title: "Chờ ảnh", productLineCode: "KIDS", classification: "GENERAL_REFERENCE" });
     await expect(confirmRegion(ctx.founder, { referenceId: empty.id, region: ellipse })).rejects.toThrow(/chưa có ảnh gốc/);
-    // A region with no product pixels is refused instead of producing an empty image.
-    const tiny = await confirmRegion(ctx.founder, { referenceId: ref.id, region: { method: "RECT_CROP", rect: { x: 0, y: 0, w: 0.001, h: 0.001 } } });
-    await expect(processNormalization(ctx.founder, tiny.id)).rejects.toThrow(/quá nhỏ/);
+    // A region with no product pixels is refused (V1.2: already at confirmation, before anything is stored).
+    await expect(confirmRegion(ctx.founder, { referenceId: ref.id, region: { method: "RECT_CROP", rect: { x: 0, y: 0, w: 0.001, h: 0.001 } } })).rejects.toThrow(/quá nhỏ/);
   });
 
   it("smart colour: DNA palette is measured inside the product only once a normalization is displayed", async () => {

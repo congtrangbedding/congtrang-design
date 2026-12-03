@@ -6,7 +6,7 @@ import { processNormalizationAction } from "@/app/(studio)/bo-nho/normalize-acti
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BatchProgress, LoadingButton } from "@/components/ui/loading";
-import { METHOD_LABEL, type RegionMethod } from "@/modules/normalize/geometry";
+import { methodLabel, type RegionMethod } from "@/modules/normalize/geometry";
 
 export type PendingRegion = { id: string; referenceId: string; title: string; method: RegionMethod; createdAt: string };
 type State = "PENDING" | "RUNNING" | "DONE" | "ERROR" | "CANCELLED";
@@ -87,7 +87,7 @@ export function NormalizeBatch({ items: initial }: { items: PendingRegion[] }) {
                     {it.title}
                   </Link>
                 </td>
-                <td className="py-1.5 text-xs text-muted-foreground">{METHOD_LABEL[it.method]}</td>
+                <td className="py-1.5 text-xs text-muted-foreground">{methodLabel(it.method)}</td>
                 <td className="py-1.5 text-xs">
                   {st ? (
                     <Badge variant={st.state === "DONE" ? "success" : st.state === "ERROR" ? "destructive" : "outline"}>

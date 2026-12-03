@@ -49,7 +49,11 @@ export async function validateImage(data: Buffer, maxBytes: number, limits: Imag
   }
   if ((meta.pages ?? 1) > 1) throw new ImageValidationError("Không hỗ trợ ảnh động / nhiều trang.");
 
-  const { width, height } = meta;
+  // V1.2: dimensions as DISPLAYED (EXIF orientations 5–8 swap width and height), so stored sizes, previews and the
+  // region editor all use the same orientation (sharp().rotate() applies EXIF everywhere else).
+  const swap = (meta.orientation ?? 1) >= 5;
+  const width = swap ? meta.height : meta.width;
+  const height = swap ? meta.width : meta.height;
   if (!width || !height) throw new ImageValidationError("Không xác định được kích thước ảnh.");
   if (Math.min(width, height) < limits.minSidePx) {
     throw new ImageValidationError(`Ảnh quá nhỏ (${width}×${height}). Cạnh ngắn tối thiểu ${limits.minSidePx}px.`);

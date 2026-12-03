@@ -22,9 +22,8 @@ import { ReferenceForm } from "../reference-form";
 import { UploadOriginalForm } from "../upload-original-form";
 import { DnaSection } from "./dna-section";
 import { ImageViews, NormalizationHistory, type NormalizationItem } from "@/components/normalize/image-views";
-import { RegionEditor } from "@/components/normalize/region-editor";
+import { NormalizeWorkbench, type ImageProfile } from "@/components/normalize/normalize-workbench";
 import { palettePercents } from "@/modules/dna/palette";
-import type { RegionMethod } from "@/modules/normalize/geometry";
 import { listNormalizations, normalizationUrls } from "@/modules/normalize/normalize";
 
 export const dynamic = "force-dynamic";
@@ -72,7 +71,12 @@ export default async function ReferenceDetailPage({ params, searchParams }: { pa
   const displayed = normalizations.find((n) => n.id === ref.normalizationId && n.status === "PROCESSED") ?? null;
   const normalizationItems: NormalizationItem[] = normalizations.map((n) => ({
     id: n.id,
-    method: n.method as RegionMethod,
+    method: n.method,
+    variant: n.variant,
+    productShape: n.productShape,
+    reviewStatus: n.reviewStatus === "NEEDS_REVIEW" ? "NEEDS_REVIEW" : "CONFIRMED",
+    incomplete: n.incomplete,
+    qc: (n.qcReport as { checks?: NormalizationItem["qc"] } | null)?.checks ?? null,
     status: n.status as NormalizationItem["status"],
     createdAt: n.createdAt,
     width: n.width,
@@ -242,13 +246,14 @@ export default async function ReferenceDetailPage({ params, searchParams }: { pa
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-6">
-            <RegionEditor
+            <NormalizeWorkbench
               referenceId={ref.id}
               imageUrl={previews[ref.id] ?? null}
               imageWidth={ref.width ?? 1}
               imageHeight={ref.height ?? 1}
               providers={providerStatuses(aiSettings)}
               canWrite={hasRole(member, ["FOUNDER", "EDITOR"])}
+              profile={{ imageType: (ref.imageType as ImageProfile["imageType"]) ?? null, productShape: (ref.productShape as ImageProfile["productShape"]) ?? null, source: ref.profileSource, confidence: ref.profileConfidence }}
             />
             <div>
               <h3 className="mb-2 text-sm font-semibold">Lịch sử chuẩn hóa</h3>

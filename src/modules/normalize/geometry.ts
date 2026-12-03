@@ -18,15 +18,90 @@ const rect = z
   .refine((r) => r.x + r.w <= 1.0001 && r.y + r.h <= 1.0001, "Vùng chọn vượt ra ngoài ảnh.");
 
 /** Regions use normalized coordinates (0–1 of the image width / height), independent of the preview size. */
-export const regionSchema = z.discriminatedUnion("method", [
-  z.object({ method: z.literal("PERSPECTIVE_QUAD"), corners: z.array(pt).length(4), outputAspect: z.number().min(0.1).max(10) }),
-  z.object({ method: z.literal("RECT_CROP"), rect }),
-  z.object({ method: z.literal("ELLIPSE_MASK"), rect, fitCircle: z.boolean() }),
-  z.object({ method: z.literal("POLYGON_MASK"), points: z.array(pt).min(3).max(64) }),
-  z.object({ method: z.literal("FLAT_COPY") }),
-]);
+export const regionSchema = z
+  .discriminatedUnion("method", [
+    z.object({ method: z.literal("PERSPECTIVE_QUAD"), corners: z.array(pt).length(4), outputAspect: z.number().min(0.1).max(10) }),
+    z.object({ method: z.literal("RECT_CROP"), rect }),
+    z.object({ method: z.literal("ELLIPSE_MASK"), rect, fitCircle: z.boolean() }),
+    z.object({ method: z.literal("POLYGON_MASK"), points: z.array(pt).min(3).max(64) }),
+    z.object({ method: z.literal("FLAT_COPY") }),
+  ])
+  .superRefine((r, ctx) => {
+    const problem = geometryProblem(r as Region);
+    if (problem) ctx.addIssue({ code: "custom", message: problem });
+  });
 export type Region = z.infer<typeof regionSchema>;
 export type RegionMethod = Region["method"];
+
+/** Minimum product area (normalized units, i.e. 0.25 % of the image) and minimum edge (1 % of the side). */
+export const MIN_REGION_AREA = 0.0025;
+const MIN_EDGE = 0.01;
+
+/** Signed area (shoelace) of a polygon in normalized coordinates. */
+export function polygonArea(p: Pt[]): number {
+  let a = 0;
+  for (let i = 0; i < p.length; i++) {
+    const q = p[i]!;
+    const r = p[(i + 1) % p.length]!;
+    a += q.x * r.y - r.x * q.y;
+  }
+  return a / 2;
+}
+
+const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+
+function segmentsCross(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
+  const d1 = cross(c, d, a);
+  const d2 = cross(c, d, b);
+  const d3 = cross(a, b, c);
+  const d4 = cross(a, b, d);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+
+/** True when no two non-adjacent edges of the polygon intersect (in the given point order). */
+export function isSimplePolygon(p: Pt[]): boolean {
+  const n = p.length;
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (j === i + 1 || (i === 0 && j === n - 1)) continue;
+      if (segmentsCross(p[i]!, p[(i + 1) % n]!, p[j]!, p[(j + 1) % n]!)) return false;
+    }
+  }
+  return true;
+}
+
+/** Convex, non-degenerate quadrilateral (after ordering the corners clockwise). */
+export function isConvexQuad(q: [Pt, Pt, Pt, Pt]): boolean {
+  const signs = q.map((_, i) => Math.sign(cross(q[i]!, q[(i + 1) % 4]!, q[(i + 2) % 4]!)));
+  return signs.every((s) => s !== 0 && s === signs[0]);
+}
+
+/**
+ * Geometry validation (Vietnamese message, or null when valid): convex non-degenerate 4-corner quads, simple
+ * (non self-intersecting) polygons, and regions large enough to contain a product. Rejected selections never render.
+ */
+export function geometryProblem(r: Region): string | null {
+  switch (r.method) {
+    case "PERSPECTIVE_QUAD": {
+      if (r.corners.length !== 4) return null; // reported by the base schema
+      const q = orderCorners(r.corners);
+      const edges = q.map((p, i) => dist(p, q[(i + 1) % 4]!));
+      if (Math.min(...edges) < MIN_EDGE) return "Hai góc quá gần nhau: 4 góc phải là 4 điểm khác nhau.";
+      if (Math.abs(polygonArea(q)) < MIN_REGION_AREA) return "Tứ giác quá nhỏ hoặc suy biến (các góc gần thẳng hàng).";
+      if (!isConvexQuad(q)) return "Tứ giác không lồi: một góc nằm bên trong. Hãy đặt 4 góc đúng vào 4 góc thảm.";
+      return null;
+    }
+    case "RECT_CROP":
+    case "ELLIPSE_MASK":
+      return r.rect.w * r.rect.h < MIN_REGION_AREA ? "Vùng chọn quá nhỏ." : null;
+    case "POLYGON_MASK":
+      if (r.points.length < 3) return null;
+      if (!isSimplePolygon(r.points)) return "Đa giác tự cắt nhau: hãy sắp lại các điểm theo đường viền sản phẩm.";
+      return Math.abs(polygonArea(r.points)) < MIN_REGION_AREA ? "Đa giác quá nhỏ hoặc suy biến." : null;
+    case "FLAT_COPY":
+      return null;
+  }
+}
 
 export const METHOD_LABEL: Record<RegionMethod, string> = {
   PERSPECTIVE_QUAD: "Làm phẳng 4 góc (thảm chữ nhật chụp nghiêng)",
@@ -35,6 +110,20 @@ export const METHOD_LABEL: Record<RegionMethod, string> = {
   POLYGON_MASK: "Tách theo đa giác (hình đặc biệt)",
   FLAT_COPY: "Ảnh đã phẳng, giữ nguyên",
 };
+
+/** Reference image variants (V1.2). AI_RECONSTRUCTED is never produced automatically (approximate, optional). */
+export const VARIANT_LABEL: Record<string, string> = {
+  ORIGINAL: "Ảnh gốc",
+  ORIGINAL_FLAT: "Artwork gốc (phẳng)",
+  CROP_ONLY: "Cắt vùng sản phẩm",
+  PERSPECTIVE_CORRECTED: "Làm phẳng phối cảnh",
+  MASK_EXTRACTED: "Tách nền theo hình sản phẩm",
+  MANUAL_UPLOAD: "Ảnh phẳng tải thủ công",
+  AI_RECONSTRUCTED: "Phục dựng AI (xấp xỉ)",
+};
+
+/** Label of a stored method (includes MANUAL_UPLOAD, which is not an editable region method). */
+export const methodLabel = (method: string) => (METHOD_LABEL as Record<string, string>)[method] ?? VARIANT_LABEL[method] ?? method;
 
 export const MAX_OUTPUT_SIDE = 4096;
 

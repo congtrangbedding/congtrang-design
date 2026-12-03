@@ -689,6 +689,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"CreativeAutoBrief": {
+                  Row: {
+                    "configKey": string,"createdAt": string,"createdBy": string | null,"id": string,"incompleteReason": string | null,"input": NonNullable<Json>,"inputHash": string,"model": string | null,"promptVersion": string,"provider": Database["public"]['Enums']["AiProvider"],"rawRejected": string | null,"result": NonNullable<Json>,"status": string,"usageLogId": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "configKey": string,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"incompleteReason"?: string | null,"input": NonNullable<Json>,"inputHash": string,"model"?: string | null,"promptVersion": string,"provider": Database["public"]['Enums']["AiProvider"],"rawRejected"?: string | null,"result"?: NonNullable<Json>,"status": string,"usageLogId"?: string | null
+                  }
+                  Update: {
+                    "configKey"?: string,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"incompleteReason"?: string | null,"input"?: NonNullable<Json>,"inputHash"?: string,"model"?: string | null,"promptVersion"?: string,"provider"?: Database["public"]['Enums']["AiProvider"],"rawRejected"?: string | null,"result"?: NonNullable<Json>,"status"?: string,"usageLogId"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "CreativeAutoBrief_usageLogId_fkey"
+      columns: ["usageLogId"]
+isOneToOne: false
+      referencedRelation: "AiUsageLog"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"CreativeConcept": {
                   Row: {
                     "content": NonNullable<Json>,"createdAt": string,"decidedAt": string | null,"decisionNote": string | null,"id": string,"parentConceptId": string | null,"position": number,"projectId": string,"runId": string | null,"source": string,"status": Database["public"]['Enums']["ConceptStatus"],"title": string
@@ -738,6 +758,26 @@ isOneToOne: false
       columns: ["projectId"]
 isOneToOne: false
       referencedRelation: "DesignProject"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"CreativeOption": {
+                  Row: {
+                    "aliases": (string)[],"attributes": NonNullable<Json>,"category": string,"confidence": number | null,"createdAt": string,"createdBy": string | null,"description": string,"id": string,"key": string,"nameVi": string,"productLines": (string)[],"referenceArtworkId": string | null,"relatedStyles": (string)[],"relatedThemes": (string)[],"sortOrder": number,"source": string,"sourceUrl": string | null,"status": string,"tags": (string)[],"updatedAt": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "aliases"?: (string)[],"attributes"?: NonNullable<Json>,"category": string,"confidence"?: number | null,"createdAt"?: string,"createdBy"?: string | null,"description"?: string,"id"?: string,"key": string,"nameVi": string,"productLines"?: (string)[],"referenceArtworkId"?: string | null,"relatedStyles"?: (string)[],"relatedThemes"?: (string)[],"sortOrder"?: number,"source"?: string,"sourceUrl"?: string | null,"status"?: string,"tags"?: (string)[],"updatedAt"?: string
+                  }
+                  Update: {
+                    "aliases"?: (string)[],"attributes"?: NonNullable<Json>,"category"?: string,"confidence"?: number | null,"createdAt"?: string,"createdBy"?: string | null,"description"?: string,"id"?: string,"key"?: string,"nameVi"?: string,"productLines"?: (string)[],"referenceArtworkId"?: string | null,"relatedStyles"?: (string)[],"relatedThemes"?: (string)[],"sortOrder"?: number,"source"?: string,"sourceUrl"?: string | null,"status"?: string,"tags"?: (string)[],"updatedAt"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "CreativeOption_referenceArtworkId_fkey"
+      columns: ["referenceArtworkId"]
+isOneToOne: false
+      referencedRelation: "ReferenceArtwork"
       referencedColumns: ["id"]
     }
                   ]
@@ -807,14 +847,14 @@ isOneToOne: false
                   ]
                 },"DesignProject": {
                   Row: {
-                    "additionalRequirements": string | null,"artworkCount": number,"aspectRatio": string,"code": string,"collectionName": string | null,"colorPreferences": string | null,"commercialObjectives": string | null,"contextReferenceIds": (string)[] | null,"contextRuleIds": (string)[] | null,"createdAt": string,"createdBy": string | null,"exactTexts": (string)[],"heightCm": number,"id": string,"name": string,"personalization": string | null,"preferredStyle": string | null,"productLineId": string,"productType": Database["public"]['Enums']["ProductType"],"qualityTarget": number,"selectedConceptId": string | null,"selectionReason": string | null,"shape": Database["public"]['Enums']["ArtworkShape"],"status": Database["public"]['Enums']["DesignProjectStatus"],"targetCustomer": string | null,"theme": string,"updatedAt": string,"widthCm": number
+                    "additionalRequirements": string | null,"artworkCount": number,"aspectRatio": string,"briefMode": string,"briefSelections": Json | null,"code": string,"collectionName": string | null,"colorPreferences": string | null,"commercialObjectives": string | null,"contextReferenceIds": (string)[] | null,"contextRuleIds": (string)[] | null,"createdAt": string,"createdBy": string | null,"exactTexts": (string)[],"heightCm": number,"id": string,"name": string,"personalization": string | null,"preferredStyle": string | null,"productLineId": string,"productType": Database["public"]['Enums']["ProductType"],"qualityTarget": number,"selectedConceptId": string | null,"selectionReason": string | null,"shape": Database["public"]['Enums']["ArtworkShape"],"status": Database["public"]['Enums']["DesignProjectStatus"],"targetCustomer": string | null,"theme": string,"updatedAt": string,"widthCm": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "additionalRequirements"?: string | null,"artworkCount": number,"aspectRatio"?: string,"code"?: string,"collectionName"?: string | null,"colorPreferences"?: string | null,"commercialObjectives"?: string | null,"contextReferenceIds"?: (string)[] | null,"contextRuleIds"?: (string)[] | null,"createdAt"?: string,"createdBy"?: string | null,"exactTexts": (string)[],"heightCm"?: number,"id"?: string,"name": string,"personalization"?: string | null,"preferredStyle"?: string | null,"productLineId": string,"productType": Database["public"]['Enums']["ProductType"],"qualityTarget"?: number,"selectedConceptId"?: string | null,"selectionReason"?: string | null,"shape"?: Database["public"]['Enums']["ArtworkShape"],"status"?: Database["public"]['Enums']["DesignProjectStatus"],"targetCustomer"?: string | null,"theme": string,"updatedAt"?: string,"widthCm"?: number
+                    "additionalRequirements"?: string | null,"artworkCount": number,"aspectRatio"?: string,"briefMode"?: string,"briefSelections"?: Json | null,"code"?: string,"collectionName"?: string | null,"colorPreferences"?: string | null,"commercialObjectives"?: string | null,"contextReferenceIds"?: (string)[] | null,"contextRuleIds"?: (string)[] | null,"createdAt"?: string,"createdBy"?: string | null,"exactTexts": (string)[],"heightCm"?: number,"id"?: string,"name": string,"personalization"?: string | null,"preferredStyle"?: string | null,"productLineId": string,"productType": Database["public"]['Enums']["ProductType"],"qualityTarget"?: number,"selectedConceptId"?: string | null,"selectionReason"?: string | null,"shape"?: Database["public"]['Enums']["ArtworkShape"],"status"?: Database["public"]['Enums']["DesignProjectStatus"],"targetCustomer"?: string | null,"theme": string,"updatedAt"?: string,"widthCm"?: number
                   }
                   Update: {
-                    "additionalRequirements"?: string | null,"artworkCount"?: number,"aspectRatio"?: string,"code"?: string,"collectionName"?: string | null,"colorPreferences"?: string | null,"commercialObjectives"?: string | null,"contextReferenceIds"?: (string)[] | null,"contextRuleIds"?: (string)[] | null,"createdAt"?: string,"createdBy"?: string | null,"exactTexts"?: (string)[],"heightCm"?: number,"id"?: string,"name"?: string,"personalization"?: string | null,"preferredStyle"?: string | null,"productLineId"?: string,"productType"?: Database["public"]['Enums']["ProductType"],"qualityTarget"?: number,"selectedConceptId"?: string | null,"selectionReason"?: string | null,"shape"?: Database["public"]['Enums']["ArtworkShape"],"status"?: Database["public"]['Enums']["DesignProjectStatus"],"targetCustomer"?: string | null,"theme"?: string,"updatedAt"?: string,"widthCm"?: number
+                    "additionalRequirements"?: string | null,"artworkCount"?: number,"aspectRatio"?: string,"briefMode"?: string,"briefSelections"?: Json | null,"code"?: string,"collectionName"?: string | null,"colorPreferences"?: string | null,"commercialObjectives"?: string | null,"contextReferenceIds"?: (string)[] | null,"contextRuleIds"?: (string)[] | null,"createdAt"?: string,"createdBy"?: string | null,"exactTexts"?: (string)[],"heightCm"?: number,"id"?: string,"name"?: string,"personalization"?: string | null,"preferredStyle"?: string | null,"productLineId"?: string,"productType"?: Database["public"]['Enums']["ProductType"],"qualityTarget"?: number,"selectedConceptId"?: string | null,"selectionReason"?: string | null,"shape"?: Database["public"]['Enums']["ArtworkShape"],"status"?: Database["public"]['Enums']["DesignProjectStatus"],"targetCustomer"?: string | null,"theme"?: string,"updatedAt"?: string,"widthCm"?: number
                   }
                   Relationships: [
                     {
@@ -1131,14 +1171,14 @@ isOneToOne: false
                   ]
                 },"ReferenceArtwork": {
                   Row: {
-                    "classification": Database["public"]['Enums']["ReferenceClassification"],"collection": string | null,"colorPalette": Json | null,"createdAt": string,"decorativeMotifs": (string)[],"dnaAnalysisId": string | null,"dnaConfirmedAt": string | null,"fileSizeBytes": number | null,"goldenCode": string | null,"height": number | null,"id": string,"imageStatus": Database["public"]['Enums']["ImageStatus"],"legalExclusivity": Database["public"]['Enums']["ValidationStatus"],"mainSubject": string | null,"mimeType": string | null,"normalizationId": string | null,"notes": string | null,"originalFilename": string | null,"previewKey": string | null,"previewSizeBytes": number | null,"productLineId": string,"salesValidation": Database["public"]['Enums']["ValidationStatus"],"secondaryStyles": (string)[],"sha256": string | null,"sourceArtworkVersionId": string | null,"storageKey": string | null,"style": string | null,"tags": (string)[] | null,"technicalPrintStatus": Database["public"]['Enums']["ValidationStatus"],"thumbKey": string | null,"title": string,"updatedAt": string,"uploadedAt": string | null,"width": number | null
+                    "classification": Database["public"]['Enums']["ReferenceClassification"],"collection": string | null,"colorPalette": Json | null,"createdAt": string,"decorativeMotifs": (string)[],"dnaAnalysisId": string | null,"dnaConfirmedAt": string | null,"fileSizeBytes": number | null,"goldenCode": string | null,"height": number | null,"id": string,"imageStatus": Database["public"]['Enums']["ImageStatus"],"imageType": string | null,"legalExclusivity": Database["public"]['Enums']["ValidationStatus"],"mainSubject": string | null,"mimeType": string | null,"normalizationId": string | null,"notes": string | null,"originalFilename": string | null,"previewKey": string | null,"previewSizeBytes": number | null,"productLineId": string,"productShape": string | null,"profileConfidence": number | null,"profileConfirmedAt": string | null,"profileSource": string | null,"salesValidation": Database["public"]['Enums']["ValidationStatus"],"secondaryStyles": (string)[],"sha256": string | null,"sourceArtworkVersionId": string | null,"storageKey": string | null,"style": string | null,"tags": (string)[] | null,"technicalPrintStatus": Database["public"]['Enums']["ValidationStatus"],"thumbKey": string | null,"title": string,"updatedAt": string,"uploadedAt": string | null,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "classification"?: Database["public"]['Enums']["ReferenceClassification"],"collection"?: string | null,"colorPalette"?: Json | null,"createdAt"?: string,"decorativeMotifs"?: (string)[],"dnaAnalysisId"?: string | null,"dnaConfirmedAt"?: string | null,"fileSizeBytes"?: number | null,"goldenCode"?: string | null,"height"?: number | null,"id"?: string,"imageStatus"?: Database["public"]['Enums']["ImageStatus"],"legalExclusivity"?: Database["public"]['Enums']["ValidationStatus"],"mainSubject"?: string | null,"mimeType"?: string | null,"normalizationId"?: string | null,"notes"?: string | null,"originalFilename"?: string | null,"previewKey"?: string | null,"previewSizeBytes"?: number | null,"productLineId": string,"salesValidation"?: Database["public"]['Enums']["ValidationStatus"],"secondaryStyles"?: (string)[],"sha256"?: string | null,"sourceArtworkVersionId"?: string | null,"storageKey"?: string | null,"style"?: string | null,"tags"?: (string)[] | null,"technicalPrintStatus"?: Database["public"]['Enums']["ValidationStatus"],"thumbKey"?: string | null,"title": string,"updatedAt"?: string,"uploadedAt"?: string | null,"width"?: number | null
+                    "classification"?: Database["public"]['Enums']["ReferenceClassification"],"collection"?: string | null,"colorPalette"?: Json | null,"createdAt"?: string,"decorativeMotifs"?: (string)[],"dnaAnalysisId"?: string | null,"dnaConfirmedAt"?: string | null,"fileSizeBytes"?: number | null,"goldenCode"?: string | null,"height"?: number | null,"id"?: string,"imageStatus"?: Database["public"]['Enums']["ImageStatus"],"imageType"?: string | null,"legalExclusivity"?: Database["public"]['Enums']["ValidationStatus"],"mainSubject"?: string | null,"mimeType"?: string | null,"normalizationId"?: string | null,"notes"?: string | null,"originalFilename"?: string | null,"previewKey"?: string | null,"previewSizeBytes"?: number | null,"productLineId": string,"productShape"?: string | null,"profileConfidence"?: number | null,"profileConfirmedAt"?: string | null,"profileSource"?: string | null,"salesValidation"?: Database["public"]['Enums']["ValidationStatus"],"secondaryStyles"?: (string)[],"sha256"?: string | null,"sourceArtworkVersionId"?: string | null,"storageKey"?: string | null,"style"?: string | null,"tags"?: (string)[] | null,"technicalPrintStatus"?: Database["public"]['Enums']["ValidationStatus"],"thumbKey"?: string | null,"title": string,"updatedAt"?: string,"uploadedAt"?: string | null,"width"?: number | null
                   }
                   Update: {
-                    "classification"?: Database["public"]['Enums']["ReferenceClassification"],"collection"?: string | null,"colorPalette"?: Json | null,"createdAt"?: string,"decorativeMotifs"?: (string)[],"dnaAnalysisId"?: string | null,"dnaConfirmedAt"?: string | null,"fileSizeBytes"?: number | null,"goldenCode"?: string | null,"height"?: number | null,"id"?: string,"imageStatus"?: Database["public"]['Enums']["ImageStatus"],"legalExclusivity"?: Database["public"]['Enums']["ValidationStatus"],"mainSubject"?: string | null,"mimeType"?: string | null,"normalizationId"?: string | null,"notes"?: string | null,"originalFilename"?: string | null,"previewKey"?: string | null,"previewSizeBytes"?: number | null,"productLineId"?: string,"salesValidation"?: Database["public"]['Enums']["ValidationStatus"],"secondaryStyles"?: (string)[],"sha256"?: string | null,"sourceArtworkVersionId"?: string | null,"storageKey"?: string | null,"style"?: string | null,"tags"?: (string)[] | null,"technicalPrintStatus"?: Database["public"]['Enums']["ValidationStatus"],"thumbKey"?: string | null,"title"?: string,"updatedAt"?: string,"uploadedAt"?: string | null,"width"?: number | null
+                    "classification"?: Database["public"]['Enums']["ReferenceClassification"],"collection"?: string | null,"colorPalette"?: Json | null,"createdAt"?: string,"decorativeMotifs"?: (string)[],"dnaAnalysisId"?: string | null,"dnaConfirmedAt"?: string | null,"fileSizeBytes"?: number | null,"goldenCode"?: string | null,"height"?: number | null,"id"?: string,"imageStatus"?: Database["public"]['Enums']["ImageStatus"],"imageType"?: string | null,"legalExclusivity"?: Database["public"]['Enums']["ValidationStatus"],"mainSubject"?: string | null,"mimeType"?: string | null,"normalizationId"?: string | null,"notes"?: string | null,"originalFilename"?: string | null,"previewKey"?: string | null,"previewSizeBytes"?: number | null,"productLineId"?: string,"productShape"?: string | null,"profileConfidence"?: number | null,"profileConfirmedAt"?: string | null,"profileSource"?: string | null,"salesValidation"?: Database["public"]['Enums']["ValidationStatus"],"secondaryStyles"?: (string)[],"sha256"?: string | null,"sourceArtworkVersionId"?: string | null,"storageKey"?: string | null,"style"?: string | null,"tags"?: (string)[] | null,"technicalPrintStatus"?: Database["public"]['Enums']["ValidationStatus"],"thumbKey"?: string | null,"title"?: string,"updatedAt"?: string,"uploadedAt"?: string | null,"width"?: number | null
                   }
                   Relationships: [
                     {
@@ -1201,14 +1241,14 @@ isOneToOne: false
                   ]
                 },"ReferenceNormalization": {
                   Row: {
-                    "confirmedBy": string | null,"createdAt": string,"detectionId": string | null,"fileSizeBytes": number | null,"height": number | null,"id": string,"method": string,"options": NonNullable<Json>,"palette": Json | null,"previewKey": string | null,"processedAt": string | null,"referenceArtworkId": string,"region": NonNullable<Json>,"sha256": string | null,"sourceSha256": string,"status": string,"storageKey": string | null,"thumbKey": string | null,"width": number | null
+                    "confirmedBy": string | null,"createdAt": string,"detectionConfidence": number | null,"detectionId": string | null,"detectionSource": string | null,"fileSizeBytes": number | null,"height": number | null,"id": string,"imageType": string | null,"incomplete": boolean,"method": string,"options": NonNullable<Json>,"palette": Json | null,"previewKey": string | null,"processedAt": string | null,"productShape": string | null,"qcReport": Json | null,"referenceArtworkId": string,"region": NonNullable<Json>,"reviewStatus": string,"sha256": string | null,"sourceSha256": string,"status": string,"storageKey": string | null,"thumbKey": string | null,"variant": string | null,"width": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "confirmedBy"?: string | null,"createdAt"?: string,"detectionId"?: string | null,"fileSizeBytes"?: number | null,"height"?: number | null,"id"?: string,"method": string,"options"?: NonNullable<Json>,"palette"?: Json | null,"previewKey"?: string | null,"processedAt"?: string | null,"referenceArtworkId": string,"region": NonNullable<Json>,"sha256"?: string | null,"sourceSha256": string,"status": string,"storageKey"?: string | null,"thumbKey"?: string | null,"width"?: number | null
+                    "confirmedBy"?: string | null,"createdAt"?: string,"detectionConfidence"?: number | null,"detectionId"?: string | null,"detectionSource"?: string | null,"fileSizeBytes"?: number | null,"height"?: number | null,"id"?: string,"imageType"?: string | null,"incomplete"?: boolean,"method": string,"options"?: NonNullable<Json>,"palette"?: Json | null,"previewKey"?: string | null,"processedAt"?: string | null,"productShape"?: string | null,"qcReport"?: Json | null,"referenceArtworkId": string,"region": NonNullable<Json>,"reviewStatus"?: string,"sha256"?: string | null,"sourceSha256": string,"status": string,"storageKey"?: string | null,"thumbKey"?: string | null,"variant"?: never,"width"?: number | null
                   }
                   Update: {
-                    "confirmedBy"?: string | null,"createdAt"?: string,"detectionId"?: string | null,"fileSizeBytes"?: number | null,"height"?: number | null,"id"?: string,"method"?: string,"options"?: NonNullable<Json>,"palette"?: Json | null,"previewKey"?: string | null,"processedAt"?: string | null,"referenceArtworkId"?: string,"region"?: NonNullable<Json>,"sha256"?: string | null,"sourceSha256"?: string,"status"?: string,"storageKey"?: string | null,"thumbKey"?: string | null,"width"?: number | null
+                    "confirmedBy"?: string | null,"createdAt"?: string,"detectionConfidence"?: number | null,"detectionId"?: string | null,"detectionSource"?: string | null,"fileSizeBytes"?: number | null,"height"?: number | null,"id"?: string,"imageType"?: string | null,"incomplete"?: boolean,"method"?: string,"options"?: NonNullable<Json>,"palette"?: Json | null,"previewKey"?: string | null,"processedAt"?: string | null,"productShape"?: string | null,"qcReport"?: Json | null,"referenceArtworkId"?: string,"region"?: NonNullable<Json>,"reviewStatus"?: string,"sha256"?: string | null,"sourceSha256"?: string,"status"?: string,"storageKey"?: string | null,"thumbKey"?: string | null,"variant"?: never,"width"?: number | null
                   }
                   Relationships: [
                     {
@@ -1300,6 +1340,7 @@ isOneToOne: false
 "height": number | null,
 "id": string,
 "imageStatus": Database["public"]['Enums']["ImageStatus"],
+"imageType": string | null,
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
 "mainSubject": string | null,
 "mimeType": string | null,
@@ -1309,6 +1350,10 @@ isOneToOne: false
 "previewKey": string | null,
 "previewSizeBytes": number | null,
 "productLineId": string,
+"productShape": string | null,
+"profileConfidence": number | null,
+"profileConfirmedAt": string | null,
+"profileSource": string | null,
 "salesValidation": Database["public"]['Enums']["ValidationStatus"],
 "secondaryStyles": (string)[],
 "sha256": string | null,
@@ -1470,6 +1515,7 @@ isOneToOne: false
 "height": number | null,
 "id": string,
 "imageStatus": Database["public"]['Enums']["ImageStatus"],
+"imageType": string | null,
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
 "mainSubject": string | null,
 "mimeType": string | null,
@@ -1479,6 +1525,10 @@ isOneToOne: false
 "previewKey": string | null,
 "previewSizeBytes": number | null,
 "productLineId": string,
+"productShape": string | null,
+"profileConfidence": number | null,
+"profileConfirmedAt": string | null,
+"profileSource": string | null,
 "salesValidation": Database["public"]['Enums']["ValidationStatus"],
 "secondaryStyles": (string)[],
 "sha256": string | null,
@@ -1533,22 +1583,30 @@ isOneToOne: false
 { Args: { "p_id": string,"p_output": Json }; Returns: {
               "confirmedBy": string | null,
 "createdAt": string,
+"detectionConfidence": number | null,
 "detectionId": string | null,
+"detectionSource": string | null,
 "fileSizeBytes": number | null,
 "height": number | null,
 "id": string,
+"imageType": string | null,
+"incomplete": boolean,
 "method": string,
 "options": NonNullable<Json>,
 "palette": Json | null,
 "previewKey": string | null,
 "processedAt": string | null,
+"productShape": string | null,
+"qcReport": Json | null,
 "referenceArtworkId": string,
 "region": NonNullable<Json>,
+"reviewStatus": string,
 "sha256": string | null,
 "sourceSha256": string,
 "status": string,
 "storageKey": string | null,
 "thumbKey": string | null,
+"variant": string | null,
 "width": number | null
             }[]
                           SetofOptions: {
@@ -1616,6 +1674,7 @@ isOneToOne: false
 "height": number | null,
 "id": string,
 "imageStatus": Database["public"]['Enums']["ImageStatus"],
+"imageType": string | null,
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
 "mainSubject": string | null,
 "mimeType": string | null,
@@ -1625,6 +1684,10 @@ isOneToOne: false
 "previewKey": string | null,
 "previewSizeBytes": number | null,
 "productLineId": string,
+"productShape": string | null,
+"profileConfidence": number | null,
+"profileConfirmedAt": string | null,
+"profileSource": string | null,
 "salesValidation": Database["public"]['Enums']["ValidationStatus"],
 "secondaryStyles": (string)[],
 "sha256": string | null,
@@ -2119,6 +2182,7 @@ isOneToOne: false
 "height": number | null,
 "id": string,
 "imageStatus": Database["public"]['Enums']["ImageStatus"],
+"imageType": string | null,
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
 "mainSubject": string | null,
 "mimeType": string | null,
@@ -2128,6 +2192,10 @@ isOneToOne: false
 "previewKey": string | null,
 "previewSizeBytes": number | null,
 "productLineId": string,
+"productShape": string | null,
+"profileConfidence": number | null,
+"profileConfirmedAt": string | null,
+"profileSource": string | null,
 "salesValidation": Database["public"]['Enums']["ValidationStatus"],
 "secondaryStyles": (string)[],
 "sha256": string | null,
@@ -2153,6 +2221,8 @@ isOneToOne: false
               "additionalRequirements": string | null,
 "artworkCount": number,
 "aspectRatio": string,
+"briefMode": string,
+"briefSelections": Json | null,
 "code": string,
 "collectionName": string | null,
 "colorPreferences": string | null,
@@ -2210,6 +2280,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"set_reference_image_profile":
+{ Args: { "p_confidence": number,"p_image_type": string,"p_product_shape": string,"p_reference_id": string,"p_source": string }; Returns: undefined
+                           },
 "set_reference_normalization":
 { Args: { "p_normalization_id": string,"p_reference_id": string }; Returns: undefined
                            },
@@ -2356,6 +2429,7 @@ isOneToOne: false
 "height": number | null,
 "id": string,
 "imageStatus": Database["public"]['Enums']["ImageStatus"],
+"imageType": string | null,
 "legalExclusivity": Database["public"]['Enums']["ValidationStatus"],
 "mainSubject": string | null,
 "mimeType": string | null,
@@ -2365,6 +2439,10 @@ isOneToOne: false
 "previewKey": string | null,
 "previewSizeBytes": number | null,
 "productLineId": string,
+"productShape": string | null,
+"profileConfidence": number | null,
+"profileConfirmedAt": string | null,
+"profileSource": string | null,
 "salesValidation": Database["public"]['Enums']["ValidationStatus"],
 "secondaryStyles": (string)[],
 "sha256": string | null,
