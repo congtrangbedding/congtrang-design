@@ -9,11 +9,12 @@ const TEXTS = ["Phúc lộc đầy nhà", "Xuân về an khang"];
 async function approvedCombo(page: Page) {
   page.on("dialog", (d) => d.accept());
   await page.goto("/y-tuong/moi");
+  await page.getByTestId("brief-mode-MANUAL").click();
   await page.getByLabel("Tên dự án").fill("Studio E2E");
   await page.getByLabel("Dòng sản phẩm").selectOption("SEASONAL");
   await page.getByLabel("Chủ đề thiết kế").fill("Dê con chúc Tết");
   await page.getByLabel("Loại sản phẩm").selectOption("COMBO_2");
-  await page.getByLabel(/Chữ tiếng Việt chính xác/).fill(TEXTS.join("\n"));
+  await page.getByLabel(/Nội dung chữ chính xác trên artwork/).fill(TEXTS.join("\n"));
   await page.getByRole("button", { name: "Tạo dự án" }).click();
   await expect(page).toHaveURL(/\/y-tuong\/[0-9a-f-]+\?buoc=2/);
   await page.getByRole("link", { name: /So sánh ý tưởng/ }).click();

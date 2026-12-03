@@ -41,10 +41,25 @@ function toRow(d: ReturnType<typeof parseProject>, lineId: string) {
   };
 }
 
-export async function createProject(client: HomiesClient, input: ProjectInput) {
+export async function createProject(
+  client: HomiesClient,
+  input: ProjectInput,
+  extra: { briefMode?: "GUIDED" | "AI_AUTO" | "MANUAL"; briefSelections?: unknown; contextReferenceIds?: string[] | null } = {},
+) {
   const d = parseProject(input);
   const row = toRow(d, await productLineId(client, d.productLineCode));
-  return assertOk(await client.from("DesignProject").insert(row).select("*").single());
+  return assertOk(
+    await client
+      .from("DesignProject")
+      .insert({
+        ...row,
+        briefMode: extra.briefMode ?? "MANUAL",
+        briefSelections: (extra.briefSelections ?? null) as never,
+        ...(extra.contextReferenceIds?.length ? { contextReferenceIds: Array.from(new Set(extra.contextReferenceIds)).slice(0, 30) } : {}),
+      })
+      .select("*")
+      .single(),
+  );
 }
 
 export async function updateProject(client: HomiesClient, id: string, input: ProjectInput) {

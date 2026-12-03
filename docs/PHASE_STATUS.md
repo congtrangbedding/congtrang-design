@@ -13,6 +13,27 @@
 | 1.0.1 | HOMIES Artwork DNA Analyzer | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39); code pushed with the OpenAI hotfix. ⏳ live OpenAI/Gemini UNVERIFIED | `v1.0.1-rc.1` (see `git log`: "feat: add homies artwork dna analyzer") |
 | 05.1 | Product background removal (reference normalization) | ✅ Implemented + verified locally (synthetic fixtures, Mock / simulated AI). ✅ Migration applied to SUPPER-APP 2026-12-03 (check PASS, smoke 39/39); real-photo quality and live AI region suggestions UNVERIFIED | see `git log` ("feat: phase 05.1 …") |
 | 05.1 (V1.1) | Lean Premium optimization: Smart Score, LEAN analysis, global loading, auto step navigation | ✅ Implemented + verified locally (fake / MOCK providers). ✅ Migration `20261207090000` applied to SUPPER-APP 2026-12-03 (check PASS, smoke 39/39); live LEAN cost UNVERIFIED | see `git log` ("feat: v1.1 lean premium …") |
+| 05.2 (V1.2) | Smart Design Experience: image normalization fixes, Smart Shape Detection, Smart Creative Brief | ✅ Implemented + verified locally (synthetic fixtures, mock / fake providers). ⏳ Migration `20261208090000` NOT applied to SUPPER-APP; real-photo detection accuracy and live AI Auto Brief UNVERIFIED | see `git log` ("feat: v1.2 smart design …") |
+
+## Phase 05.2 — SMART DESIGN EXPERIENCE (HOMIES AI Design Studio LEAN PREMIUM V1.2, 2026-12-03)
+
+Details, reproduced defects and the checklist: docs/SMART_DESIGN_V12.md.
+
+### Delivered (IMPLEMENTED)
+- Fixed (reproduced first): EXIF-oriented dimensions, photo-ratio tags, invalid region geometry.
+- Local Smart Shape Detection (no AI), shape-aware editor (circle, pan, undo, before/after, shape override), QC with
+  "Cần xác nhận", variants incl. manual flat upload, existing reference repair, library labels and toggle, stale marking.
+- Smart Creative Brief: Chọn nhanh / AI đề xuất / Nhập thủ công, 164-option catalog for six lines, dependent options,
+  style and palette cards, per-artwork text (VI / EN / bilingual / no text) and size, memory suggestions, Quick Start,
+  creative direction A / B / C, catalog management in Bộ nhớ HOMIES.
+
+### Verification (local)
+lint, typecheck, Vitest 464 (+28), Playwright 35 (+4), build.
+
+### Known limitations
+- Detection accuracy on real photographs and live AI Auto Brief cost are UNVERIFIED.
+- Migration not yet on SUPPER-APP: apply it before deploying this code (health reports `v120`).
+
 
 ## Phase 05.1 — LEAN PREMIUM OPTIMIZATION (HOMIES AI Design Studio LEAN PREMIUM V1.1, 2026-12-03)
 

@@ -10,12 +10,14 @@ test("Creative Director: combo 3 project → context → mock concepts → brief
   // Step 1 — project
   await page.goto("/y-tuong");
   await page.getByRole("link", { name: "Dự án mới" }).click();
+  // V1.2: "Chọn nhanh" is the default; the original manual form stays available.
+  await page.getByTestId("brief-mode-MANUAL").click();
   await page.getByLabel("Tên dự án").fill("Combo Tết E2E");
   await page.getByLabel("Dòng sản phẩm").selectOption("SEASONAL");
   await page.getByLabel("Bộ sưu tập").fill("Tết Đinh Mùi 2027");
   await page.getByLabel("Chủ đề thiết kế").fill("Tết con dê mang lộc");
   await page.getByLabel("Loại sản phẩm").selectOption("COMBO_3");
-  await page.getByLabel(/Chữ tiếng Việt chính xác/).fill(TEXTS.join("\n"));
+  await page.getByLabel(/Nội dung chữ chính xác trên artwork/).fill(TEXTS.join("\n"));
   await expect(page.getByLabel("Rộng (cm)")).toHaveValue("60");
   await expect(page.getByLabel("Tỉ lệ")).toHaveValue("3:2");
   await page.getByRole("button", { name: "Tạo dự án" }).click();

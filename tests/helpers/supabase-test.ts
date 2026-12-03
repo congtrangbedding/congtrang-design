@@ -24,7 +24,14 @@ const SEED_SQL = [
   path.resolve(import.meta.dirname, "../../supabase/migrations/20261202090100_phase03_seed.sql"),
   path.resolve(import.meta.dirname, "../../supabase/migrations/20261203090100_phase04_seed.sql"),
 ];
-const seedSql = () => SEED_SQL.map((f) => readFileSync(f, "utf8")).join("\n");
+/** V1.2: the initial creative catalog seed (the INSERT block of the V1.2 migration; idempotent ON CONFLICT DO NOTHING). */
+const catalogSeed = () => {
+  const sql = readFileSync(path.resolve(import.meta.dirname, "../../supabase/migrations/20261208090000_v120_smart_design.sql"), "utf8");
+  const start = sql.indexOf('INSERT INTO "CreativeOption"');
+  const end = sql.indexOf("DO NOTHING;", start);
+  return start >= 0 && end > start ? sql.slice(start, end + "DO NOTHING;".length) : "";
+};
+const seedSql = () => [...SEED_SQL.map((f) => readFileSync(f, "utf8")), catalogSeed()].join("\n");
 const BUCKET_IDS = ["homies-references", "homies-previews", "homies-candidates"];
 
 export function localEnv() {
@@ -115,7 +122,7 @@ export async function resetLocalData(): Promise<void> {
   }
   await withPg(async (c) => {
     await c.query(
-      'TRUNCATE "ReferenceNormalization", "ReferenceRegionDetection", "ReferenceArtworkAnalysis", "ArtworkExportEvent", "MasterArtworkEvent", "MasterArtwork", "MasterCollection", private."IdentifierCounter", "GoldenPromotion", "CollectionApproval", "ArtworkApproval", "QualityLoopRun", "ArtworkPairwisePreference", "FounderArtworkEvaluation", "ArtworkAiEvaluation", "ArtworkHumanCheck", "ArtworkQcReport", "ArtworkSelectionEvent", "ArtworkTechnicalCheck", "ArtworkRefinementRequest", "ArtworkVersion", "ArtworkCandidate", "ArtworkGenerationAttempt", "ArtworkGenerationJob", "ArtworkContextConfirmation", "GenerationPrompt", "ArtworkPlan", "DesignBrief", "CreativeConcept", "CreativeRun", "CreativeContextSnapshot", "AiUsageLog", "RuleProposal", "DesignProject", "EvaluationRubric", "_RuleSourceEvaluations", "_ExpertRuleToProductLine", "ExpertRule", "ExpertEvaluation", "ReferenceArtwork", "ProductLine", "ApplicationSetting" CASCADE',
+      'TRUNCATE "CreativeAutoBrief", "CreativeOption", "ReferenceNormalization", "ReferenceRegionDetection", "ReferenceArtworkAnalysis", "ArtworkExportEvent", "MasterArtworkEvent", "MasterArtwork", "MasterCollection", private."IdentifierCounter", "GoldenPromotion", "CollectionApproval", "ArtworkApproval", "QualityLoopRun", "ArtworkPairwisePreference", "FounderArtworkEvaluation", "ArtworkAiEvaluation", "ArtworkHumanCheck", "ArtworkQcReport", "ArtworkSelectionEvent", "ArtworkTechnicalCheck", "ArtworkRefinementRequest", "ArtworkVersion", "ArtworkCandidate", "ArtworkGenerationAttempt", "ArtworkGenerationJob", "ArtworkContextConfirmation", "GenerationPrompt", "ArtworkPlan", "DesignBrief", "CreativeConcept", "CreativeRun", "CreativeContextSnapshot", "AiUsageLog", "RuleProposal", "DesignProject", "EvaluationRubric", "_RuleSourceEvaluations", "_ExpertRuleToProductLine", "ExpertRule", "ExpertEvaluation", "ReferenceArtwork", "ProductLine", "ApplicationSetting" CASCADE',
     );
     await c.query(seedSql());
   });

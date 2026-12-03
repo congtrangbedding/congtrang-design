@@ -29,6 +29,50 @@ Honesty rules (mandatory):
 HOMIES artwork rules:
 ${BRAND_RULES.map((r) => `- ${r}`).join("\n")}`;
 
+/** Exact text of one artwork for prompts: an empty text is the explicit NO_TEXT state (never the words "no text"). */
+export const exactTextLabel = (t: string) => (t === "" ? "NO_TEXT (artwork has no text except the small HOMIES signature)" : `"${t}"`);
+
+type Selections = {
+  creativeDirection?: string;
+  customers?: { ai?: boolean; names?: string[] };
+  style?: { ai?: boolean; primary?: string };
+  palette?: { ai?: boolean; hex?: string[] };
+  characters?: { ai?: boolean; names?: string[] };
+  motifs?: { ai?: boolean; names?: string[] };
+  artworks?: { widthCm: number; heightCm: number; shape: string; aspectRatio: string; textLanguage: string }[];
+};
+
+const DIRECTION_RULE: Record<string, string> = {
+  INHERIT: "All 3 concepts build on approved HOMIES knowledge (CONTEXT.references / rules) while staying distinct.",
+  EXPLORE: "All 3 concepts explore alternative commercial ideas beyond the current HOMIES references (hypotheses only: no market evidence is available).",
+  BREAKTHROUGH: "All 3 concepts are substantially different visual directions within the brand rules.",
+  BALANCED: "Concept 1 = A. inherit HOMIES knowledge; concept 2 = B. explore market alternatives (hypotheses only); concept 3 = C. breakthrough direction.",
+  AI: "Choose the best mix of A. inherit HOMIES / B. explore alternatives / C. breakthrough and state which approach each concept uses.",
+};
+
+/** Structured brief (V1.2): delegated fields are proposed INSIDE this concept request (no separate AI call). */
+function selectionsBlock(ctx: ContextPayload): string {
+  const s = ctx.project.briefSelections as Selections | undefined;
+  if (!s) return "";
+  const delegated = [
+    s.customers?.ai && !s.customers.names?.length ? "target customer" : null,
+    s.style?.ai && !s.style.primary ? "visual style" : null,
+    s.palette?.ai && !s.palette.hex?.length ? "colour palette" : null,
+    s.characters?.ai && !s.characters.names?.length ? "characters / main subject" : null,
+    s.motifs?.ai && !s.motifs.names?.length ? "decorative motifs" : null,
+  ].filter(Boolean);
+  const sizes = (s.artworks ?? []).map((a, i) => `#${i + 1} ${a.widthCm}×${a.heightCm} cm ${a.shape} ${a.aspectRatio}${a.textLanguage === "NO_TEXT" ? " NO_TEXT" : ` (${a.textLanguage})`}`);
+  return [
+    "\nSTRUCTURED BRIEF (CONTEXT.project.briefSelections, chosen by the user from options):",
+    delegated.length ? `- The user asked YOU to propose: ${delegated.join(", ")}. Fill them concretely in every concept.` : "- Respect every selected option; do not replace the user's choices.",
+    `- Creative approach: ${DIRECTION_RULE[s.creativeDirection ?? "AI"] ?? DIRECTION_RULE.AI} Never produce concepts that differ only in colours.`,
+    sizes.length > 1 ? `- Per-artwork format: ${sizes.join("; ")}.` : "",
+    "- Do not claim verified trends or demand: there is no market or sales evidence in this phase.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** Compact JSON (no indentation): same content, roughly a quarter fewer input characters/tokens. */
 function contextBlock(ctx: ContextPayload): string {
   return `CONTEXT (JSON):\n${JSON.stringify(ctx)}`;
@@ -41,12 +85,12 @@ export function conceptsPrompt(ctx: ContextPayload): { system: string; user: str
 
 TASK: Develop exactly 3 genuinely different creative concepts for this project.
 - They must differ in story, main subject, composition and palette — not variations of one idea.
-- Every concept must work with the exact texts: ${ctx.project.exactTexts.map((t) => `"${t}"`).join(", ")}.
+- Every concept must work with the exact texts: ${ctx.project.exactTexts.map(exactTextLabel).join(", ")}.
 - ${ctx.project.artworkCount > 1 ? `This is a ${ctx.project.artworkCount}-artwork collection: each concept must describe a shared collection identity that allows one artwork per exact text.` : "This is a single artwork."}
 - Artwork: ${ctx.project.widthCm} × ${ctx.project.heightCm} cm, ratio ${ctx.project.aspectRatio}, shape ${ctx.project.shape}.
 - relevantReferenceIds may only contain ids from CONTEXT.references.
 - Then critique each concept (critique[i] refers to concepts[i]) and recommend one.
-- Be concise: 1–3 sentences per text field, no repetition of the CONTEXT. Do not write a Master Design Brief or prompts in this step.
+- Be concise: 1–3 sentences per text field, no repetition of the CONTEXT. Do not write a Master Design Brief or prompts in this step.${selectionsBlock(ctx)}
 
 ${schemaLimitsBlock(conceptsOutputSchema)}`,
   };
@@ -62,7 +106,7 @@ SELECTED CONCEPT (approved direction from the founder):
 ${JSON.stringify(concept)}
 
 TASK: Write the Master Design Brief for production.
-- artworks must contain exactly ${n} item(s), positions 1..${n}. Artwork i carries exact text ${ctx.project.exactTexts.map((t, i) => `#${i + 1} "${t}"`).join(", ")} (inserted by the system; do not alter it).
+- artworks must contain exactly ${n} item(s), positions 1..${n}. Artwork i carries exact text ${ctx.project.exactTexts.map((t, i) => `#${i + 1} ${exactTextLabel(t)}`).join(", ")} (inserted by the system; do not alter it).
 - ${n > 1 ? "Fill collectionIdentity: shared visual language, palette, character, typography and decorative consistency, with a unique message and variation for each artwork." : "collectionIdentity must be null (single artwork)."}
 - founderRulesApplied may only list ruleCode values from CONTEXT.rules. referenceIds only ids from CONTEXT.references.
 - negativeRequirements must include: no mockup, no watermark, no extra logos or slogans, no text other than the exact text and small "HOMIES".

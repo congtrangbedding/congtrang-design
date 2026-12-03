@@ -4,20 +4,20 @@ import { requireMember } from "@/lib/auth";
 import { ARTWORK_DEFAULTS } from "@/modules/creative/constants";
 import { listProductLines } from "@/modules/knowledge/references";
 import { getSettings } from "@/modules/settings/settings";
-import { createProjectAction } from "../actions";
+import { SmartBriefForm } from "@/components/creative/smart-brief-form";
+import { getAiSettings } from "@/modules/creative/ai-settings";
+import { listCatalog } from "@/modules/creative/catalog";
+import { existingCollectionNames } from "@/modules/dna/analyze";
+import { providerStatuses } from "@/modules/dna/view";
+import { createGuidedProjectAction, createProjectAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dự án thiết kế mới" };
 
 export default async function NewProjectPage() {
   const { supabase } = await requireMember();
-  const [lines, settings] = await Promise.all([listProductLines(supabase), getSettings(supabase)]);
-  return (
-    <Card className="max-w-4xl">
-      <CardHeader>
-        <CardTitle>Bước 1 · Yêu cầu thiết kế</CardTitle>
-      </CardHeader>
-      <CardContent>
+  const [lines, settings, catalog, collections, ai] = await Promise.all([listProductLines(supabase), getSettings(supabase), listCatalog(supabase), existingCollectionNames(supabase), getAiSettings(supabase)]);
+  const manual = (
         <ProjectForm
           action={createProjectAction}
           productLines={lines}
@@ -43,6 +43,14 @@ export default async function NewProjectPage() {
             qualityTarget: settings.qualityTargetScore,
           }}
         />
+  );
+  return (
+    <Card className="max-w-5xl">
+      <CardHeader>
+        <CardTitle>Bước 1 — Yêu cầu thiết kế</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <SmartBriefForm action={createGuidedProjectAction} catalog={catalog} productLines={lines} collections={collections} providers={providerStatuses(ai)} manualForm={manual} />
       </CardContent>
     </Card>
   );

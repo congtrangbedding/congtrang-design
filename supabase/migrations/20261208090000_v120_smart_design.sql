@@ -224,7 +224,7 @@ BEGIN
     INSERT INTO public."ArtworkPlan" ("projectId", "briefId", "position", "designCode", "exactText", "plan",
                                       "widthCm", "heightCm", "aspectRatio", "shape")
     VALUES (p_project_id, v_brief.id, v_pos, v_project.code || '-A' || lpad(v_pos::text, 2, '0'),
-            v_project."exactTexts"[v_pos], v_item, v_w, v_h, v_ratio, v_shape::"ArtworkShape");
+            v_project."exactTexts"[v_pos], v_item, v_w, v_h, v_ratio, v_shape::public."ArtworkShape");
   END LOOP;
   UPDATE public."DesignProject" SET status = 'BRIEF_DRAFT' WHERE id = p_project_id;
   RETURN NEXT v_brief;

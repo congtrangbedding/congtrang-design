@@ -93,7 +93,7 @@ export function ProjectForm({
       </Field>
       <Field
         className="md:col-span-2"
-        label={`Chữ tiếng Việt chính xác — ${effective} dòng (mỗi dòng cho một artwork)`}
+        label={`Nội dung chữ chính xác trên artwork — ${effective} dòng (mỗi dòng cho một artwork)`}
         htmlFor="exactTexts"
         required
         error={textError ?? err.exactTexts}

@@ -201,6 +201,16 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
   `src/modules/creative/usage.ts#recordProviderFailure` (ambiguous → PENDING `UNKNOWN_OUTCOME`, reconciled by a founder).
 - AI pages export `maxDuration = 300`; provider timeout ≤ 240 s (`providerTimeoutMs`).
 
+## Code map (V1.2 Smart Design Experience)
+
+- `src/modules/normalize/shape-detect.ts` (local detection, pure), `normalize.ts` (profile, QC, manual variant,
+  `detectReferenceShape`), `components/normalize/normalize-workbench.tsx`, `region-editor.tsx` (circle / pan / undo).
+- `src/modules/creative/brief-options.ts` (client-safe catalog helpers + `briefSelectionsSchema` + mapping),
+  `catalog.ts` (catalog CRUD, discovery, memory suggestions), `auto-brief.ts` (optional AI Auto Brief via `execute`),
+  `components/creative/smart-brief-form.tsx`, `y-tuong/brief-actions.ts`, `bo-nho/danh-muc`.
+- Rules: detection only proposes; never infer shape from the photo frame; no automatic ratio tags; catalog options
+  are archived not deleted; project snapshots copy names; NO_TEXT is an explicit empty exact text; no fictional trends.
+
 ## Code map (V1.1 Lean Premium: Smart Score, loading, auto advance)
 
 - `src/modules/dna/smart-score.ts` (pure rubric + computed totals + filters), `dna/lean.ts` (LEAN schema/prompt),

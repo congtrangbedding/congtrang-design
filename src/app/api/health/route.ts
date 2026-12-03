@@ -16,6 +16,7 @@ type Health = {
   dnaAnalyzer?: boolean;
   phase051?: boolean;
   v110?: boolean;
+  v120?: boolean;
   buckets: { id: string; public: boolean }[];
 };
 
@@ -48,6 +49,7 @@ export async function GET() {
     checks.dnaAnalyzer = { ok: h.dnaAnalyzer === true };
     checks.phase051 = { ok: h.phase051 === true };
     checks.v110 = { ok: h.v110 === true };
+    checks.v120 = { ok: h.v120 === true };
     const ids = ["homies-candidates", "homies-previews", "homies-references"];
     const buckets = h.buckets ?? [];
     checks.storage = {

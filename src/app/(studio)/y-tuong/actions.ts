@@ -19,6 +19,8 @@ import {
   type ExecutableProvider,
 } from "@/modules/creative/engine";
 import { createProject, saveContextSelection, updateProject } from "@/modules/creative/projects";
+import { briefSelectionsSchema, selectionsToProjectFields } from "@/modules/creative/brief-options";
+import { getSettings } from "@/modules/settings/settings";
 import type { ProjectInput } from "@/modules/creative/schemas";
 import { DomainError, type ActionState } from "@/modules/knowledge/errors";
 import { parseNumberField } from "@/modules/knowledge/schemas";
@@ -67,6 +69,40 @@ export async function createProjectAction(_p: ActionState, fd: FormData): Promis
   let id: string;
   try {
     id = (await createProject(supabase, readProject(fd))).id;
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath("/y-tuong");
+  redirect(`/y-tuong/${id}?buoc=2`);
+}
+
+/**
+ * V1.2 Smart Creative Brief (Chọn nhanh / AI đề xuất): structured selections → the SAME project fields and validation,
+ * plus the selections snapshot. Saved → step 2 (existing workflow). Nothing is generated here (no AI call).
+ */
+export async function createGuidedProjectAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  let id: string;
+  try {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(s(fd, "selections") ?? "");
+    } catch {
+      return { ok: false, message: "Thiếu dữ liệu lựa chọn. Hãy thử lại." };
+    }
+    const parsed = briefSelectionsSchema.safeParse(raw);
+    if (!parsed.success) {
+      const first = parsed.error.issues[0];
+      return { ok: false, message: first?.message ?? "Yêu cầu thiết kế chưa hợp lệ.", fieldErrors: Object.fromEntries(parsed.error.issues.slice(0, 10).map((i) => [i.path.join("."), i.message])) };
+    }
+    const settings = await getSettings(supabase);
+    const sel = parsed.data;
+    const project = await createProject(supabase, selectionsToProjectFields(sel, settings.qualityTargetScore), {
+      briefMode: sel.mode,
+      briefSelections: sel,
+      contextReferenceIds: sel.memoryReferenceIds.length ? sel.memoryReferenceIds : null,
+    });
+    id = project.id;
   } catch (e) {
     return toState(e);
   }

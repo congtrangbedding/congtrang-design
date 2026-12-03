@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { href: "/bo-nho", label: "Thư viện tham chiếu", match: (p: string) => !p.startsWith("/bo-nho/quy-tac") && !p.startsWith("/bo-nho/danh-gia-artwork") },
+  { href: "/bo-nho", label: "Thư viện tham chiếu", match: (p: string) => !p.startsWith("/bo-nho/quy-tac") && !p.startsWith("/bo-nho/danh-gia-artwork") && !p.startsWith("/bo-nho/danh-muc") },
   { href: "/bo-nho/quy-tac", label: "Quy tắc chuyên gia", match: (p: string) => p.startsWith("/bo-nho/quy-tac") },
   { href: "/bo-nho/danh-gia-artwork", label: "Đánh giá artwork", match: (p: string) => p.startsWith("/bo-nho/danh-gia-artwork") },
+  { href: "/bo-nho/danh-muc", label: "Danh mục sáng tạo", match: (p: string) => p.startsWith("/bo-nho/danh-muc") },
 ];
 
 export function KnowledgeTabs() {

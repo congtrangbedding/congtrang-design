@@ -62,6 +62,8 @@ export type ContextPayload = {
     commercialObjectives: string | null;
     additionalRequirements: string | null;
     qualityTarget: number;
+    /** V1.2 structured brief (only present for guided / AI auto projects; older snapshots are unchanged). */
+    briefSelections?: unknown;
   };
   productLine: {
     code: string;
@@ -239,6 +241,7 @@ export async function buildContext(
       commercialObjectives: p.commercialObjectives,
       additionalRequirements: p.additionalRequirements,
       qualityTarget: p.qualityTarget,
+      ...(p.briefSelections ? { briefSelections: p.briefSelections } : {}),
     },
     productLine: {
       code: p.productLine.code,

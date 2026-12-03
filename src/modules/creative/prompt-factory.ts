@@ -31,7 +31,9 @@ export function requirementBlock(brief: StoredBrief, plan: PlanForPrompt, totalA
   const lines = [
     `ARTWORK ${plan.designCode}${totalArtworks > 1 ? ` — ${plan.position} of ${totalArtworks} in collection "${brief.collection ?? brief.projectCode}"` : ""}`,
     `Format: ${orientation(plan.widthCm, plan.heightCm)} ${plan.aspectRatio} aspect ratio, ${plan.shape.toLowerCase()} artwork for a ${plan.widthCm} × ${plan.heightCm} cm rug. Flat 2D design, full-bleed.`,
-    `EXACT TEXT (render exactly as written, keep every Vietnamese diacritic, no other words): "${plan.exactText}"`,
+    plan.exactText === ""
+      ? "NO TEXT: this artwork carries no words at all (only the small HOMIES signature); do not add any text or lettering."
+      : `EXACT TEXT (render exactly as written, keep every Vietnamese diacritic, no other words): "${plan.exactText}"`,
     `Concept: ${brief.conceptTitle}. Story: ${brief.designStory}`,
     `Main subject: ${brief.mainSubject}`,
     `This artwork: ${plan.plan.title}. Layout: ${plan.plan.layout}. Message: ${plan.plan.uniqueMessage}.`,

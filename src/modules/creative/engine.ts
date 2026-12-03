@@ -41,9 +41,10 @@ import {
 export type ExecutableProvider = "MOCK" | "OPENAI" | "GEMINI";
 export type EngineDeps = { providerFactory?: (id: ExecutableProvider, settings: AiSettings) => CreativeProvider };
 
-type Operation = "CONCEPTS" | "BRIEF" | "RULE_EXTRACTION";
+/** AUTO_BRIEF:<hash> (V1.2 optional AI Auto Brief) shares the same reservation / reconciliation path. */
+type Operation = "CONCEPTS" | "BRIEF" | "RULE_EXTRACTION" | `AUTO_BRIEF:${string}`;
 
-function pricingFor(settings: AiSettings, id: ExecutableProvider) {
+export function pricingFor(settings: AiSettings, id: ExecutableProvider) {
   return id === "OPENAI" ? settings.openai : id === "GEMINI" ? settings.gemini : { inputVndPer1M: 0, outputVndPer1M: 0 };
 }
 
@@ -78,7 +79,7 @@ async function complete(client: HomiesClient, id: string, status: "SUCCEEDED" | 
 
 export type Estimate = { provider: ExecutableProvider; isPaid: boolean; costVnd: number | null; inputTokens: number; outputTokens: number; images: number; ready: boolean; note: string };
 
-type Execution<T> = {
+export type Execution<T> = {
   client: HomiesClient;
   providerId: ExecutableProvider;
   settings: AiSettings;
@@ -101,7 +102,7 @@ export function startDeadline(seconds = APP_DEADLINE_SECONDS, now = Date.now) {
   return { remainingMs: () => end - now() };
 }
 
-async function execute<T>(x: Execution<T>): Promise<{ value: T; usageId: string; model: string; snapshotId: string | null; provider: CreativeProvider }> {
+export async function execute<T>(x: Execution<T>): Promise<{ value: T; usageId: string; model: string; snapshotId: string | null; provider: CreativeProvider }> {
   const deadline = startDeadline();
   const provider = (x.deps.providerFactory ?? createProvider)(x.providerId, x.settings);
   if (provider.notConfiguredReason) throw new DomainError(provider.notConfiguredReason);
