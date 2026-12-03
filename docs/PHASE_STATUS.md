@@ -13,8 +13,8 @@
 | 1.0.1 | HOMIES Artwork DNA Analyzer | ✅ Implemented + verified locally (Mock + Manual, fake paid providers). Migration applied to SUPPER-APP 2026-12-01 (check + smoke 39/39); code pushed with the OpenAI hotfix. ⏳ live OpenAI/Gemini UNVERIFIED | `v1.0.1-rc.1` (see `git log`: "feat: add homies artwork dna analyzer") |
 | 05.1 | Product background removal (reference normalization) | ✅ Implemented + verified locally (synthetic fixtures, Mock / simulated AI). ✅ Migration applied to SUPPER-APP 2026-12-03 (check PASS, smoke 39/39); real-photo quality and live AI region suggestions UNVERIFIED | see `git log` ("feat: phase 05.1 …") |
 | 05.1 (V1.1) | Lean Premium optimization: Smart Score, LEAN analysis, global loading, auto step navigation | ✅ Implemented + verified locally (fake / MOCK providers). ✅ Migration `20261207090000` applied to SUPPER-APP 2026-12-03 (check PASS, smoke 39/39); live LEAN cost UNVERIFIED | see `git log` ("feat: v1.1 lean premium …") |
-| 05.2 (V1.2) | Smart Design Experience: image normalization fixes, Smart Shape Detection, Smart Creative Brief | ✅ Implemented + verified locally (synthetic fixtures, mock / fake providers). ⏳ Migration `20261208090000` NOT applied to SUPPER-APP; real-photo detection accuracy and live AI Auto Brief UNVERIFIED | see `git log` ("feat: v1.2 smart design …") |
-| 05.3 (V1.3) | Ecommerce Lean Core Rules V3.0: 5 rules, Smart Score V3.0 (4 criteria), production scope retired from the UI | ✅ Implemented + verified locally. ⏳ Migration `20261209090000` NOT applied to SUPPER-APP (V1.2 `20261208090000` also pending) | see `git log` ("feat: v1.3 core rules …") |
+| 05.2 (V1.2) | Smart Design Experience: image normalization fixes, Smart Shape Detection, Smart Creative Brief | ✅ Implemented + verified locally (synthetic fixtures, mock / fake providers). ✅ Migration `20261208090000` applied to SUPPER-APP 2026-12-03; real-photo detection accuracy and live AI Auto Brief UNVERIFIED | see `git log` ("feat: v1.2 smart design …") |
+| 05.3 (V1.3) | Ecommerce Lean Core Rules V3.0: 5 rules, Smart Score V3.0 (4 criteria), production scope retired from the UI | ✅ Implemented + verified locally. ✅ Migration `20261209090000` applied to SUPPER-APP 2026-12-03 (check PASS, smoke 39/39) | see `git log` ("feat: v1.3 core rules …") |
 
 ## Phase 05.3 — ECOMMERCE LEAN CORE RULES V3.0 (Lean Premium V1.3, 2026-12-03)
 
@@ -52,7 +52,7 @@ lint, typecheck, Vitest 465 (+29), Playwright 35 (+4), build.
 
 ### Known limitations
 - Detection accuracy on real photographs and live AI Auto Brief cost are UNVERIFIED.
-- Migration not yet on SUPPER-APP: apply it before deploying this code (health reports `v120`).
+- Migration applied to SUPPER-APP on 2026-12-03 (backup `backups/cloud-2026-12-03T07-40-52/`); health reports `v120`.
 
 
 ## Phase 05.1 — LEAN PREMIUM OPTIMIZATION (HOMIES AI Design Studio LEAN PREMIUM V1.1, 2026-12-03)

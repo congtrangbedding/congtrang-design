@@ -30,8 +30,8 @@ project. The display name is not the database name or project ref; the app only 
 | 20261205090000 | v101_artwork_dna | — | applied 2026-12-01 (see §2d) |
 | 20261206090000 | phase051_reference_normalization | — | applied 2026-12-03 (see §2e) |
 | 20261207090000 | v110_lean_smart_score | — | applied 2026-12-03 (see §2f) |
-| 20261208090000 | v120_smart_design | — | **not applied** (awaiting founder approval) |
-| 20261209090000 | v130_core_rules | — | **not applied** (awaiting founder approval) |
+| 20261208090000 | v120_smart_design | — | applied 2026-12-03 (see §2g) |
+| 20261209090000 | v130_core_rules | — | applied 2026-12-03 (see §2g) |
 
 All six were already applied by the founder before Phase 02.1 started (the report from Phase 02 said "not applied";
 that was true at the time). `supabase db push --dry-run` reported **"Remote database is up to date"**, so nothing was
@@ -148,6 +148,14 @@ History of the earlier read-only check:
   V1.1) → cloud smoke 39/39, cloud data identical to before.
 - Additive only: new nullable / defaulted columns and consistency constraints on `ReferenceArtworkAnalysis`, one index,
   `app_health` gains `v110`. Existing analyses read as `analysisMode = 'DEEP'`; no row was rewritten.
+
+### 2g. V1.2 Smart Design + V1.3 Core Rules V3.0 on the cloud (2026-12-03)
+
+- **Applied 2026-12-03** with the founder's approval: sign-up OFF verified → backup `backups/cloud-2026-12-03T07-40-52/`
+  (42 tables, 18 storage files) → dry run listed exactly the two files → push → `pnpm supabase:check` all PASS (incl.
+  V1.2, V1.3) → cloud smoke 39/39, cloud data identical to before.
+- Additive only: CreativeOption (164 initial options), CreativeAutoBrief, CoreRuleVersion (V1.0 history, V3.0 active),
+  new nullable columns / constraints. No existing row rewritten; existing Smart Scores stay smart-1.0.
 
 ### Applying future migrations (official workflow)
 
