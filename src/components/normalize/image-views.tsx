@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/utils";
 import { palettePercents } from "@/modules/dna/palette";
 import { VARIANT_LABEL, methodLabel } from "@/modules/normalize/geometry";
+import { ROUND_MODE_CODE, type RoundMode } from "@/modules/normalize/ellipse";
+import { QC_STATUS_LABEL, type QcStatus } from "@/modules/normalize/qc";
 import { SHAPE_LABEL, type ProductShape } from "@/modules/normalize/shape-detect";
 
 const CHECKER = { backgroundImage: "repeating-conic-gradient(#e5e5e5 0% 25%, #ffffff 0% 50%)", backgroundSize: "16px 16px" };
@@ -71,6 +73,11 @@ export type NormalizationItem = {
   thumbUrl: string | null;
   palette: { hex: string; proportion: number }[];
   displayed: boolean;
+  /** V2.0 report fields (null for older rows). */
+  qcStatus?: QcStatus | null;
+  modeUsed?: string | null;
+  limitations?: string[];
+  userAccepted?: boolean;
 };
 
 export function NormalizationHistory({ referenceId, items, canWrite }: { referenceId: string; items: NormalizationItem[]; canWrite: boolean }) {
@@ -106,6 +113,13 @@ export function NormalizationHistory({ referenceId, items, canWrite }: { referen
                 {n.variant ? <Badge variant="outline">{VARIANT_LABEL[n.variant] ?? n.variant}</Badge> : null}
                 {n.productShape ? <Badge variant="outline">Hình dạng: {SHAPE_LABEL[n.productShape as ProductShape] ?? n.productShape}</Badge> : null}
                 {n.status === "PROCESSED" && n.reviewStatus === "NEEDS_REVIEW" ? <Badge variant="warning" data-testid="needs-review">Cần xác nhận</Badge> : null}
+                {n.qcStatus ? (
+                  <Badge variant={n.qcStatus === "PASS" ? "success" : "warning"} data-testid="history-qc-status">
+                    QC: {QC_STATUS_LABEL[n.qcStatus]}
+                    {n.userAccepted ? " · bạn đã chấp nhận giới hạn" : ""}
+                  </Badge>
+                ) : null}
+                {n.modeUsed ? <Badge variant="outline">{ROUND_MODE_CODE[n.modeUsed as RoundMode] ?? n.modeUsed}</Badge> : null}
                 {n.incomplete ? <Badge variant="warning">Bị che một phần, không phục dựng</Badge> : null}
                 {n.displayed ? <Badge variant="gold">Đang hiển thị</Badge> : null}
                 {n.palette.map((c, i) => (
@@ -115,11 +129,18 @@ export function NormalizationHistory({ referenceId, items, canWrite }: { referen
                 ))}
               </span>
               {n.qc?.some((c) => c.status !== "PASS") ? (
-                <ul className="list-disc pl-4 text-[11px] text-warning" data-testid="qc-warnings">
+                <ul className="list-disc pl-4 text-[11px] text-warning" data-testid="history-qc-warnings">
                   {n.qc.filter((c) => c.status !== "PASS").map((c) => (
                     <li key={c.key}>
                       {c.label}: {c.detail ?? c.status}
                     </li>
+                  ))}
+                </ul>
+              ) : null}
+              {n.limitations?.length ? (
+                <ul className="list-disc pl-4 text-[11px] text-muted-foreground">
+                  {n.limitations.map((l, i) => (
+                    <li key={i}>{l}</li>
                   ))}
                 </ul>
               ) : null}

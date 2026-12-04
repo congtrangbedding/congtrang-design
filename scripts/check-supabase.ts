@@ -8,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../src/lib/supabase/database.types";
 import { describeVar, loadScriptEnv, looksLikeSecretKey, requireVar } from "./lib/env";
 
-type Health = { database: boolean; productLines: number; rlsEnabled: boolean; phase02?: boolean; phase03?: boolean; phase04?: boolean; phase05?: boolean; dnaAnalyzer?: boolean; phase051?: boolean; v110?: boolean; v120?: boolean; v130?: boolean; buckets: { id: string; public: boolean }[] };
+type Health = { database: boolean; productLines: number; rlsEnabled: boolean; phase02?: boolean; phase03?: boolean; phase04?: boolean; phase05?: boolean; dnaAnalyzer?: boolean; phase051?: boolean; v110?: boolean; v120?: boolean; v130?: boolean; v135?: boolean; buckets: { id: string; public: boolean }[] };
 
 const results: { name: string; ok: boolean; detail?: string }[] = [];
 const record = (name: string, ok: boolean, detail?: string) => results.push({ name, ok, detail });
@@ -46,6 +46,7 @@ async function main() {
     record("V1.1 (Lean Smart Score) migration applied", h.v110 === true);
     record("V1.2 (Smart Design Experience) migration applied", h.v120 === true);
     record("V1.3 (Core Rules V3.0) migration applied", h.v130 === true);
+    record("V1.3.5 (Smart Artwork Extractor V2.0) migration applied", h.v135 === true);
     for (const id of ["homies-references", "homies-previews", "homies-candidates"]) {
       const b = h.buckets.find((x) => x.id === id);
       record(`Bucket ${id} exists and is private`, Boolean(b) && b!.public === false, b ? (b.public ? "PUBLIC!" : "private") : "missing");

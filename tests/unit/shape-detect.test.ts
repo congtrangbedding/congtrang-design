@@ -32,7 +32,8 @@ describe("Smart Shape Detection (local, no AI) — synthetic fixtures", () => {
   it("4. round rug with a banner → ROUND, ellipse region, not forced to a rectangle", async () => {
     const d = detectShape(await raster(`${BANNER}<circle cx="600" cy="500" r="300" fill="#B3121B"/>`, 1200, 900));
     expect(d.shape).toBe("ROUND");
-    expect(d.region.method).toBe("ELLIPSE_MASK");
+    // V2.0: a fitted (rotatable) ellipse, frontal → crop only.
+    expect(d.region).toMatchObject({ method: "ELLIPSE_RECTIFY", shape: "ROUND", mode: "CROP_ONLY" });
   });
 
   it("5. oval rug → OVAL", async () => {

@@ -31,7 +31,7 @@ const refresh = (referenceId: string) => {
 };
 
 /** Saves the confirmed region and renders it now (one image, one request, within hosting limits). */
-export async function confirmAndProcessRegionAction(args: { referenceId: string; region: unknown; detectionId: string | null; confirmed: boolean; profile?: RegionProfile }): Promise<NormalizeResult<{ id: string }>> {
+export async function confirmAndProcessRegionAction(args: { referenceId: string; region: unknown; detectionId: string | null; confirmed: boolean; profile?: RegionProfile; acceptLimitations?: boolean }): Promise<NormalizeResult<{ id: string }>> {
   try {
     const { supabase } = await writer();
     if (!args.confirmed) throw new DomainError("Hãy tích xác nhận đã kiểm tra vùng chọn.");
@@ -40,7 +40,7 @@ export async function confirmAndProcessRegionAction(args: { referenceId: string;
     return {
       ok: true,
       data: { id: row.id },
-      message: row.reviewStatus === "NEEDS_REVIEW" ? "Đã tạo artwork chuẩn hóa, nhưng kiểm tra chất lượng có cảnh báo: hãy xem lại (Cần xác nhận). Ảnh gốc được giữ nguyên." : "Đã lưu vùng chọn và tạo artwork chuẩn hóa. Ảnh gốc được giữ nguyên.",
+      message: row.reviewStatus === "NEEDS_REVIEW" ? "Đã lưu artwork chuẩn hóa xấp xỉ (bạn đã chấp nhận giới hạn). Ảnh gốc được giữ nguyên." : "Đã lưu vùng chọn và tạo artwork chuẩn hóa. Ảnh gốc được giữ nguyên.",
     };
   } catch (e) {
     return fail(e);

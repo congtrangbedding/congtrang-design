@@ -51,7 +51,7 @@ describe("Phase 05.2 hotfix: product colours and palette provenance", () => {
     const editor = readFileSync(path.resolve(import.meta.dirname, "../../src/components/normalize/region-editor.tsx"), "utf8");
     expect(editor).not.toMatch(/<g[^>]*vectorEffect/);
     const shapes = editor.match(/<(polygon|rect|ellipse) \{\.\.\.NS\}/g) ?? [];
-    expect(shapes.length).toBe(5);
+    expect(shapes.length).toBeGreaterThanOrEqual(6); // every method's overlay shape (incl. the V2.0 ellipse)
   });
 
   it("palette provenance: whole-image palettes are never labelled as product colours (except confirmed flat artwork)", () => {

@@ -79,12 +79,11 @@ test("V1.2 existing reference repair: free local detection → round product →
   await page.getByTestId("new-reference-card").click();
 
   await page.getByTestId("tab-chuan-hoa").click();
-  await page.getByTestId("detect-local").click();
-  await expect(page.getByTestId("local-detection")).toContainText("Tròn");
-  await page.getByTestId("apply-local-detection").click();
-  await expect(page.getByTestId("shape-override")).toHaveValue("ROUND");
-  await page.getByTestId("region-preview").click();
-  await expect(page.getByTestId("region-before-after")).toBeVisible();
+  // V2.0: local detection runs automatically after the image loads and is applied as a draft.
+  await expect(page.getByTestId("auto-detection")).toContainText("Tròn");
+  await expect(page.getByTestId("shape-ROUND")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("region-preview-image")).toBeVisible();
+  await expect(page.getByTestId("qc-status")).toHaveAttribute("data-status", "PASS");
   await page.getByTestId("region-confirm").check();
   await page.getByTestId("region-process").click();
   await expect(page.getByTestId("panel-dna")).toBeVisible({ timeout: 15_000 });
@@ -105,7 +104,7 @@ test("V1.2 invalid geometry: a concave 4-corner selection cannot be confirmed", 
   await page.goto("/bo-nho");
   await page.getByText("Merry Christmas — Caro đỏ (fixture)").first().click();
   await page.getByTestId("tab-chuan-hoa").click();
-  await page.getByTestId("method-PERSPECTIVE_QUAD").click();
+  await page.getByTestId("shape-RECTANGLE").click();
   // The product ratio is never taken from the photo: it must be confirmed first.
   await expect(page.getByTestId("aspect-needed")).toBeVisible();
   await expect(page.getByTestId("region-confirm")).toBeDisabled();

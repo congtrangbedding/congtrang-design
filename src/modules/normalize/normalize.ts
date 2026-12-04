@@ -15,8 +15,9 @@ import { extractPalette } from "@/modules/dna/image-dna";
 import { DomainError, assertOk, toDomainError } from "@/modules/knowledge/errors";
 import { validateImage, ImageValidationError } from "@/lib/image-validation";
 import { getMaxUploadBytes } from "@/lib/config";
-import { applyRegion, estimateQuadAspect, orderCorners, regionSchema, type Raster, type Region } from "./geometry";
+import { applyRegion, regionSchema, type Raster, type Region } from "./geometry";
 import { IMAGE_TYPES, PRODUCT_SHAPES, detectShape, type ImageType, type ProductShape, type ShapeDetection } from "./shape-detect";
+import { qualityControl, type QcReport } from "./qc";
 
 export type NormalizeDeps = {
   referenceStorage?: (client: HomiesClient) => SignedUrlStorage;
@@ -94,6 +95,8 @@ export type RegionProfile = {
   detectionConfidence?: number | null;
   /** Occluded / partially visible product: the output is marked incomplete (nothing is reconstructed). */
   incomplete?: boolean;
+  /** The user read the QC warnings / limitations and accepts an approximate reference (V2.0 one-confirmation flow). */
+  acceptLimitations?: boolean;
 };
 
 function profileColumns(p: RegionProfile | undefined) {
@@ -128,64 +131,7 @@ export async function confirmRegion(client: HomiesClient, args: { referenceId: s
   return data!;
 }
 
-export type QcCheck = { key: string; label: string; status: "PASS" | "WARN" | "FAIL"; detail?: string };
-export type QcReport = { version: "qc-1.0"; checks: QcCheck[]; warnings: number };
-
-const EDGE = 0.004;
-/** True when the region lies on the image frame (the product may continue beyond the photo). */
-function touchesFrame(r: Region): boolean {
-  const on = (v: number) => v <= EDGE || v >= 1 - EDGE;
-  switch (r.method) {
-    case "PERSPECTIVE_QUAD":
-      return r.corners.some((c) => on(c.x) || on(c.y));
-    case "POLYGON_MASK":
-      return r.points.some((c) => on(c.x) || on(c.y));
-    case "RECT_CROP":
-    case "ELLIPSE_MASK":
-      return on(r.rect.x) || on(r.rect.y) || r.rect.x + r.rect.w >= 1 - EDGE || r.rect.y + r.rect.h >= 1 - EDGE;
-    case "FLAT_COPY":
-      return false;
-  }
-}
-
-/**
- * Quality control of a derived image (deterministic; nothing is altered): decoded size, transparency matching the
- * method, product content present, frame contact, rotation / mirroring safety, stretching against the measured quad,
- * shape vs method consistency, occlusion and resolution. Any WARN → reviewStatus NEEDS_REVIEW.
- */
-export function qualityControl(args: { region: Region | { method: "MANUAL_UPLOAD" }; output: Raster; source: { width: number; height: number }; productShape?: string | null; incomplete?: boolean }): QcReport {
-  const { region, output, source } = args;
-  const checks: QcCheck[] = [];
-  const push = (key: string, label: string, ok: boolean | "warn", detail?: string) => checks.push({ key, label, status: ok === true ? "PASS" : ok === "warn" ? "WARN" : "FAIL", detail });
-  push("decoded", "Giải mã ảnh và kích thước hợp lệ", output.width >= 8 && output.height >= 8, `${output.width}×${output.height}px`);
-  let transparent = 0;
-  for (let i = 3; i < output.data.length; i += 4) if (output.data[i]! < 8) transparent++;
-  const share = transparent / (output.width * output.height);
-  const masked = region.method === "ELLIPSE_MASK" || region.method === "POLYGON_MASK";
-  push("alpha", masked ? "Ngoài sản phẩm trong suốt" : "Không có vùng trong suốt ngoài ý muốn", masked ? share > 0.005 : share < 0.01 || region.method === "MANUAL_UPLOAD" || region.method === "FLAT_COPY" ? true : "warn", `${Math.round(share * 1000) / 10}% điểm ảnh trong suốt`);
-  push("content", "Có nội dung sản phẩm", 1 - share >= 0.01);
-  if (region.method !== "MANUAL_UPLOAD") {
-    push("frame", "Vùng chọn không chạm mép ảnh", touchesFrame(region) ? "warn" : true, touchesFrame(region) ? "Sản phẩm có thể bị cắt mất phần nằm ngoài khung ảnh." : undefined);
-  }
-  if (region.method === "PERSPECTIVE_QUAD") {
-    const q = orderCorners(region.corners.map((c) => ({ x: c.x * source.width, y: c.y * source.height })));
-    const est = estimateQuadAspect(q);
-    const diff = Math.abs(region.outputAspect - est) / est;
-    push("stretch", "Tỉ lệ đầu ra không kéo giãn bất thường", diff <= 0.25 ? true : "warn", `tỉ lệ chọn ${region.outputAspect.toFixed(2)} so với ước tính ${est.toFixed(2)} từ ảnh`);
-    push("orientation", "Không xoay / lật gương (góc trên-trái giữ nguyên, thứ tự theo chiều kim đồng hồ)", true);
-  }
-  const shape = args.productShape;
-  if ((shape === "ROUND" || shape === "OVAL") && region.method !== "ELLIPSE_MASK" && region.method !== "MANUAL_UPLOAD" && region.method !== "FLAT_COPY") {
-    push("shape", "Hình dạng sản phẩm khớp phương pháp", "warn", "Sản phẩm tròn / oval đang được tách bằng khung chữ nhật hoặc đa giác: không ép thảm tròn thành chữ nhật.");
-  } else if ((shape === "RECTANGLE" || shape === "SQUARE") && region.method === "ELLIPSE_MASK") {
-    push("shape", "Hình dạng sản phẩm khớp phương pháp", "warn", "Sản phẩm chữ nhật đang được tách bằng ellipse: góc thảm sẽ bị mất.");
-  } else push("shape", "Hình dạng sản phẩm khớp phương pháp", true);
-  if (args.incomplete) push("occlusion", "Sản phẩm hiển thị đầy đủ", "warn", "Bị che một phần: phần bị che KHÔNG được phục dựng. Có thể dùng ảnh gốc hoặc tải ảnh phẳng thay thế.");
-  const longSide = Math.max(output.width, output.height);
-  // Information only (never a production claim): a low resolution does not require a new review.
-  push("resolution", "Độ phân giải (chỉ để tham khảo)", true, longSide < 800 ? `Cạnh dài ${longSide}px: chỉ dùng tham khảo, không đủ cho sản xuất.` : `Cạnh dài ${longSide}px: tham chiếu, không phải bản sản xuất.`);
-  return { version: "qc-1.0", checks, warnings: checks.filter((c) => c.status !== "PASS").length };
-}
+export { qualityControl, qcStatusOf, QC_THRESHOLDS, type QcCheck, type QcReport, type QcStatus } from "./qc";
 
 async function storeOutput(client: HomiesClient, row: NormalizationRow, png: Buffer, qc: QcReport, deps: NormalizeDeps) {
   const meta = await sharp(png).metadata();
@@ -222,7 +168,7 @@ async function storeOutput(client: HomiesClient, row: NormalizationRow, png: Buf
         sha256: sha(png),
         palette,
         qcReport: qc,
-        reviewStatus: qc.warnings > 0 ? "NEEDS_REVIEW" : "CONFIRMED",
+        reviewStatus: qc.status ? (qc.status === "PASS" ? "CONFIRMED" : "NEEDS_REVIEW") : qc.warnings > 0 ? "NEEDS_REVIEW" : "CONFIRMED",
       } as never,
     })
     .single();
@@ -246,14 +192,45 @@ export async function processNormalization(client: HomiesClient, normalizationId
   const source = await toRaster(original);
   const raster = applyRegion(source, region);
   if (raster.width < 8 || raster.height < 8 || opaqueShare(raster) < 0.01) throw new DomainError("Vùng chọn quá nhỏ hoặc nằm ngoài ảnh: không có điểm ảnh sản phẩm để xuất.");
-  const png = await encodePng(raster);
   const qc = qualityControl({ region, output: raster, source, productShape: row.productShape, incomplete: row.incomplete });
+  if (qc.status === "INVALID") throw new DomainError(`Kết quả chuẩn hóa không hợp lệ: ${invalidReason(qc)}`);
+  const png = await encodePng(raster);
   return storeOutput(client, row, png, qc, deps);
 }
 
-export async function confirmAndProcess(client: HomiesClient, args: { referenceId: string; region: unknown; detectionId?: string | null; profile?: RegionProfile }, deps: NormalizeDeps = {}) {
-  const row = await confirmRegion(client, args);
-  return processNormalization(client, row.id, deps);
+const invalidReason = (qc: QcReport) => qc.checks.filter((c) => c.status === "FAIL").map((c) => c.detail ?? c.label).join("; ") || "kiểm tra thất bại";
+
+/**
+ * ONE confirmation (V2.0): renders from the original and runs QC BEFORE anything is written. INVALID is never saved;
+ * NEEDS_REVIEW / INSUFFICIENT_EVIDENCE are saved only when the user accepted the limitations (recorded in the report).
+ * Then: immutable region row → output + previews + product palette → displayed image → confirmed image type / shape.
+ */
+export async function confirmAndProcess(
+  client: HomiesClient,
+  args: { referenceId: string; region: unknown; detectionId?: string | null; profile?: RegionProfile; acceptLimitations?: boolean },
+  deps: NormalizeDeps = {},
+) {
+  const parsed = regionSchema.safeParse(args.region);
+  if (!parsed.success) throw new DomainError(`Vùng chọn chưa hợp lệ: ${parsed.error.issues.slice(0, 3).map((i) => i.message).join("; ")}`);
+  const ref = await getReferenceWithImage(client, args.referenceId);
+  const original = await loadOriginal(client, ref, deps);
+  const source = await toRaster(original);
+  const raster = applyRegion(source, parsed.data);
+  if (raster.width < 8 || raster.height < 8 || opaqueShare(raster) < 0.01) throw new DomainError("Vùng chọn quá nhỏ hoặc nằm ngoài ảnh: không có điểm ảnh sản phẩm để xuất.");
+  const profile = profileColumns(args.profile);
+  const qc = qualityControl({ region: parsed.data, output: raster, source, productShape: profile.productShape, incomplete: profile.incomplete });
+  if (qc.status === "INVALID") throw new DomainError(`Kết quả chuẩn hóa không hợp lệ, chưa lưu: ${invalidReason(qc)}`);
+  const accepted = Boolean(args.acceptLimitations ?? args.profile?.acceptLimitations);
+  if (qc.status !== "PASS" && !accepted) {
+    throw new DomainError("Kết quả cần xem lại hoặc chưa đủ bằng chứng hình học: hãy đọc cảnh báo và xác nhận chấp nhận giới hạn trước khi lưu.");
+  }
+  const row = await confirmRegion(client, { ...args, region: parsed.data });
+  const stored = await storeOutput(client, row, await encodePng(raster), { ...qc, userAccepted: qc.status === "PASS" ? undefined : true }, deps);
+  // The same confirmation records the user's image type / product shape (never inferred from the photo frame).
+  if (profile.productShape && profile.productShape !== "UNKNOWN" && profile.imageType) {
+    await setImageProfile(client, { referenceId: ref.id, imageType: profile.imageType as ImageType, productShape: profile.productShape as ProductShape, source: "USER" });
+  }
+  return stored;
 }
 
 /**

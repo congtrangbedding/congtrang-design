@@ -7,12 +7,15 @@
  * recoloured, inpainted or reconstructed; occluded parts stay as photographed.
  */
 import { z } from "zod";
+import { ROUND_MODES, apply as applyM, ellipseFromRect, inv as invM, planEllipse, type EllipsePlan } from "./ellipse";
 
 export type Pt = { x: number; y: number };
 export type Raster = { data: Uint8ClampedArray; width: number; height: number };
 
 const unit = z.number().min(0).max(1);
 const pt = z.object({ x: unit, y: unit });
+/** Fitted ellipse (centre 0–1 of width / height; radii in image WIDTHS; angle in radians). */
+const ellipseSchema = z.object({ cx: unit, cy: unit, rx: z.number().gt(0).max(2), ry: z.number().gt(0).max(2), angle: z.number().min(-7).max(7) });
 const rect = z
   .object({ x: unit, y: unit, w: z.number().gt(0).max(1), h: z.number().gt(0).max(1) })
   .refine((r) => r.x + r.w <= 1.0001 && r.y + r.h <= 1.0001, "Vùng chọn vượt ra ngoài ảnh.");
@@ -25,6 +28,16 @@ export const regionSchema = z
     z.object({ method: z.literal("ELLIPSE_MASK"), rect, fitCircle: z.boolean() }),
     z.object({ method: z.literal("POLYGON_MASK"), points: z.array(pt).min(3).max(64) }),
     z.object({ method: z.literal("FLAT_COPY") }),
+    // V2.0 round / oval extractor (rotated ellipse; CROP_ONLY / AFFINE / PERSPECTIVE).
+    z.object({
+      method: z.literal("ELLIPSE_RECTIFY"),
+      shape: z.enum(["ROUND", "OVAL"]),
+      mode: z.enum(ROUND_MODES),
+      outer: ellipseSchema,
+      inner: ellipseSchema.nullable(),
+      rotation: z.number().min(-360).max(360),
+      inset: z.number().min(0).max(0.2),
+    }),
   ])
   .superRefine((r, ctx) => {
     const problem = geometryProblem(r as Region);
@@ -100,6 +113,15 @@ export function geometryProblem(r: Region): string | null {
       return Math.abs(polygonArea(r.points)) < MIN_REGION_AREA ? "Đa giác quá nhỏ hoặc suy biến." : null;
     case "FLAT_COPY":
       return null;
+    case "ELLIPSE_RECTIFY": {
+      if (Math.min(r.outer.rx, r.outer.ry) < 0.02) return "Ellipse quá nhỏ: hãy kéo biên khớp với mép thảm.";
+      if (r.inner) {
+        const d = Math.hypot(r.inner.cx - r.outer.cx, r.inner.cy - r.outer.cy);
+        if (Math.max(r.inner.rx, r.inner.ry) >= Math.max(r.outer.rx, r.outer.ry) * 0.98 || d > Math.min(r.outer.rx, r.outer.ry))
+          return "Vòng họa tiết bên trong phải nằm trong biên thảm.";
+      }
+      return null;
+    }
   }
 }
 
@@ -109,6 +131,7 @@ export const METHOD_LABEL: Record<RegionMethod, string> = {
   ELLIPSE_MASK: "Tách vùng tròn / ellipse",
   POLYGON_MASK: "Tách theo đa giác (hình đặc biệt)",
   FLAT_COPY: "Ảnh đã phẳng, giữ nguyên",
+  ELLIPSE_RECTIFY: "Tách thảm tròn / oval (ellipse xoay)",
 };
 
 /** Reference image variants (V1.2). AI_RECONSTRUCTED is never produced automatically (approximate, optional). */
@@ -275,6 +298,45 @@ export function applyMask(img: Raster, inside: (x: number, y: number) => boolean
   return { data, width: img.width, height: img.height };
 }
 
+/** Single inverse-mapped warp (bilinear) through a 3×3 matrix (source px → output px): no repeated resizing. */
+export function warpMatrix(img: Raster, forward: number[], outW: number, outH: number): Raster {
+  const Inv = invM(forward);
+  const data = new Uint8ClampedArray(outW * outH * 4);
+  for (let v = 0; v < outH; v++) {
+    for (let u = 0; u < outW; u++) {
+      const p = applyM(Inv, { x: u + 0.5, y: v + 0.5 });
+      sample(img, p.x, p.y, data, (v * outW + u) * 4);
+    }
+  }
+  return { data, width: outW, height: outH };
+}
+
+/** Rendered ELLIPSE_RECTIFY output with its plan (used by QC and the overlay). */
+export function renderEllipse(img: Raster, region: Extract<Region, { method: "ELLIPSE_RECTIFY" }>, maxSide = MAX_OUTPUT_SIDE): { raster: Raster; plan: EllipsePlan } {
+  const plan = planEllipse(region, img.width, img.height, maxSide);
+  const warped = warpMatrix(img, plan.forward, plan.outW, plan.outH);
+  const m = plan.maskEllipse;
+  const c = Math.cos(-m.angle);
+  const s = Math.sin(-m.angle);
+  // The mask is the exact image of the fitted boundary (same transform as the pixels).
+  const raster = applyMask(warped, (x, y) => {
+    const dx = x - m.cx;
+    const dy = y - m.cy;
+    const u = dx * c - dy * s;
+    const w = dx * s + dy * c;
+    return (u / m.a) ** 2 + (w / m.b) ** 2 <= 1;
+  });
+  return { raster, plan };
+}
+
+/** Plan of an ELLIPSE_RECTIFY region for a source size (QC and overlays recompute it: deterministic). */
+export const planEllipseFor = (region: Extract<Region, { method: "ELLIPSE_RECTIFY" }>, W: number, H: number, maxSide = MAX_OUTPUT_SIDE) => planEllipse(region, W, H, maxSide);
+
+/** Converts a legacy axis-aligned ellipse region into an editable V2.0 region (the stored row is never changed). */
+export function upgradeEllipseRegion(r: Extract<Region, { method: "ELLIPSE_MASK" }>, imageAspect: number): Region {
+  return { method: "ELLIPSE_RECTIFY", shape: "ROUND", mode: r.fitCircle ? "AFFINE" : "CROP_ONLY", outer: ellipseFromRect(r.rect, imageAspect), inner: null, rotation: 0, inset: 0 };
+}
+
 /** Renders a confirmed region from the ORIGINAL pixels. maxSide caps the output (never upscales the quad source). */
 export function applyRegion(img: Raster, region: Region, maxSide = MAX_OUTPUT_SIDE): Raster {
   const W = img.width;
@@ -311,6 +373,8 @@ export function applyRegion(img: Raster, region: Region, maxSide = MAX_OUTPUT_SI
       const cy = crop.height / 2;
       return applyMask(crop, (x, y) => ((x - cx) / cx) ** 2 + ((y - cy) / cy) ** 2 <= 1);
     }
+    case "ELLIPSE_RECTIFY":
+      return renderEllipse(img, region, maxSide).raster;
     case "POLYGON_MASK": {
       const poly = region.points.map(px);
       const minX = Math.max(0, Math.floor(Math.min(...poly.map((p) => p.x))));
@@ -338,5 +402,7 @@ export function defaultRegion(method: RegionMethod, imageAspect = 1): Region {
       return { method, points: [{ x: 0.5, y: 0.1 }, { x: 0.9, y: 0.5 }, { x: 0.5, y: 0.9 }, { x: 0.1, y: 0.5 }] };
     case "FLAT_COPY":
       return { method };
+    case "ELLIPSE_RECTIFY":
+      return { method, shape: "ROUND", mode: "CROP_ONLY", outer: ellipseFromRect(r, imageAspect), inner: null, rotation: 0, inset: 0 };
   }
 }

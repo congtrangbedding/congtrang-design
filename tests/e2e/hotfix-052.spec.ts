@@ -49,14 +49,6 @@ async function handleNorm(page: Page, key: string) {
   return { x: (h.x + h.width / 2 - stage.x) / stage.width, y: (h.y + h.height / 2 - stage.y) / stage.height };
 }
 
-/** Range inputs cannot be "filled": set the value like a user drag would (React listens to input events). */
-async function setRange(page: Page, label: string, value: number) {
-  await page.getByLabel(label).evaluate((el: HTMLInputElement, v) => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, String(v));
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  }, value);
-}
-
 const usageCount = async () => Number((await rawQuery<{ n: string }>(`SELECT count(*)::text AS n FROM "AiUsageLog"`))[0]!.n);
 
 test("1–8, 12: the photo is visible in the editor, corners / zoom stay exact, the ratio is confirmed, the output and palette come from the product only", async ({ page }) => {
@@ -67,7 +59,7 @@ test("1–8, 12: the photo is visible in the editor, corners / zoom stay exact, 
   // 1. The original photo is displayed (not covered by an opaque overlay) before anything can be edited.
   const img = page.getByTestId("region-image");
   await expect(img).toHaveAttribute("data-state", "LOADED");
-  await page.getByTestId("method-PERSPECTIVE_QUAD").click();
+  await page.getByTestId("shape-RECTANGLE").click();
   const shot = await page.getByTestId("region-stage").screenshot();
   const meta = await sharp(shot).metadata();
   const { data } = await sharp(shot)
@@ -81,7 +73,7 @@ test("1–8, 12: the photo is visible in the editor, corners / zoom stay exact, 
 
   // 6. The photo ratio (1122 × 1402 ≈ 0.80) is NOT used: the product ratio must be confirmed first.
   await expect(page.getByTestId("aspect-needed")).toBeVisible();
-  await expect(page.getByTestId("region-preview")).toBeDisabled();
+  await expect(page.getByTestId("region-preview-image")).toHaveCount(0);
   await expect(page.getByTestId("region-confirm")).toBeDisabled();
   await expect(page.getByTestId("geometry-problem")).toContainText("tỷ lệ ảnh chụp không phải tỷ lệ sản phẩm");
 
@@ -96,22 +88,21 @@ test("1–8, 12: the photo is visible in the editor, corners / zoom stay exact, 
   expect(Math.abs(c2.y - (RUG.y + RUG.h - IN) / 1402)).toBeLessThan(0.01);
 
   // 3. Zoom (and the pan mode) never shift the stored coordinates.
-  await setRange(page, "Zoom", 2);
+  await page.getByTestId("zoom-in").click();
+  await page.getByTestId("zoom-in").click();
   await page.getByTestId("pan-toggle").check();
   const zoomed = await handleNorm(page, "c2");
   expect(Math.abs(zoomed.x - c2.x)).toBeLessThan(0.005);
   expect(Math.abs(zoomed.y - c2.y)).toBeLessThan(0.005);
   await page.getByTestId("pan-toggle").uncheck();
-  await setRange(page, "Zoom", 1);
+  await page.getByTestId("zoom-fit").click();
 
   // Custom ratio 160 × 86.67 cm ≈ 1.85 (the real rug), never the 0.80 of the photo.
   await page.getByTestId("aspect-custom-w").fill("960");
   await page.getByTestId("aspect-custom-h").fill("520");
-  await page.getByTestId("aspect-custom-apply").click();
   await expect(page.getByTestId("aspect-chosen")).toContainText("1.85");
 
   // 4. The flattening preview reflects the actual processing (same geometry code): landscape output of the rug.
-  await page.getByTestId("region-preview").click();
   const preview = page.getByTestId("region-preview-image");
   await expect(preview).toBeVisible();
   const ratio = await preview.evaluate((el: HTMLImageElement) => el.naturalWidth / el.naturalHeight);
@@ -159,7 +150,7 @@ test("1. an image that cannot be loaded shows an error with retry, never an empt
   await expect(page.getByTestId("region-image-error")).toBeVisible();
   await expect(page.getByTestId("region-image-retry")).toBeVisible();
   await expect(page.getByTestId("region-confirm")).toBeDisabled();
-  await expect(page.getByTestId("region-preview")).toBeDisabled();
+  await expect(page.getByTestId("region-preview-image")).toHaveCount(0);
   await expect(page.getByTestId("handle-c0")).toHaveCount(0);
   // Retry fetches a fresh signed URL; once the storage answers again, the photo is shown and editable.
   await page.unroute(/\/storage\/v1\/object\/sign\/homies-previews\/.*/);

@@ -18,6 +18,7 @@ type Health = {
   v110?: boolean;
   v120?: boolean;
   v130?: boolean;
+  v135?: boolean;
   buckets: { id: string; public: boolean }[];
 };
 
@@ -52,6 +53,7 @@ export async function GET() {
     checks.v110 = { ok: h.v110 === true };
     checks.v120 = { ok: h.v120 === true };
     checks.v130 = { ok: h.v130 === true };
+    checks.v135 = { ok: h.v135 === true };
     const ids = ["homies-candidates", "homies-previews", "homies-references"];
     const buckets = h.buckets ?? [];
     checks.storage = {

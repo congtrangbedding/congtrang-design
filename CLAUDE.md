@@ -222,6 +222,17 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
   mounted). Region editor: set `vector-effect` on each SVG shape (not inherited), edit only a LOADED image, four-corner
   ratio must be confirmed by the user. Product colours only from the confirmed region (`dna/palette.ts#appliedPaletteOrigin`).
 
+## Code map (V1.3.5 Smart Artwork Extractor V2.0)
+
+- `src/modules/normalize/ellipse.ts` (pure: conics, rotated-ellipse fits, affine / concentric-ring perspective plans),
+  `qc.ts` (pure QC v2: PASS / NEEDS_REVIEW / INSUFFICIENT_EVIDENCE / INVALID, `QC_THRESHOLDS`), `geometry.ts`
+  (`ELLIPSE_RECTIFY`, `warpMatrix`, `renderEllipse`), `normalize.ts#confirmAndProcess` (render + QC before any write).
+- UI: `components/normalize/region-editor.tsx` (sections A–D, fit / zoom, live preview, overlay, advanced),
+  `components/reference-tabs.tsx` (`advance` navigates with ?tab=). Migration `20261211090000_v135_round_extractor.sql`.
+- Rules: never a homography from one ellipse or a bounding box; inconsistent rings fall back to affine with a warning;
+  INVALID never saved; non-PASS saved only with user acceptance; preview and save run the same code; overlays never
+  written into outputs; no AI for geometry or colour.
+
 ## Code map (V1.1 Lean Premium: Smart Score, loading, auto advance)
 
 - `src/modules/dna/smart-score.ts` (pure rubric + computed totals + filters), `dna/lean.ts` (LEAN schema/prompt),

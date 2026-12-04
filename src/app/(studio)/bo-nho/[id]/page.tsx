@@ -27,6 +27,7 @@ import { PALETTE_ORIGIN_LABEL, appliedPaletteOrigin, palettePercents, type Palet
 import { ReferenceTabs } from "@/components/reference-tabs";
 import { isReferenceTab, type ReferenceTabId } from "@/lib/reference-tabs";
 import { listNormalizations, normalizationUrls } from "@/modules/normalize/normalize";
+import { qcStatusOf, type QcReport } from "@/modules/normalize/qc";
 
 export const dynamic = "force-dynamic";
 // Server actions on this page may wait for one AI provider call (≤ 240 s, see PROVIDER_TIMEOUT_CAP_SECONDS).
@@ -96,6 +97,10 @@ export default async function ReferenceDetailPage({ params, searchParams }: { pa
     reviewStatus: n.reviewStatus === "NEEDS_REVIEW" ? "NEEDS_REVIEW" : "CONFIRMED",
     incomplete: n.incomplete,
     qc: (n.qcReport as { checks?: NormalizationItem["qc"] } | null)?.checks ?? null,
+    qcStatus: qcStatusOf(n.qcReport as QcReport | null),
+    modeUsed: (n.qcReport as QcReport | null)?.processing?.modeUsed ?? null,
+    limitations: (n.qcReport as QcReport | null)?.limitations ?? [],
+    userAccepted: Boolean((n.qcReport as QcReport | null)?.userAccepted),
     status: n.status as NormalizationItem["status"],
     createdAt: n.createdAt,
     width: n.width,

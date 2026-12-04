@@ -86,7 +86,9 @@ test("V1.1 product region during creation: LEAN analyses the confirmed region, s
   await page.goto("/bo-nho/moi");
   await page.getByLabel("Ảnh gốc").setInputFiles({ name: "lean-2.jpg", mimeType: "image/jpeg", buffer: await photo(1102) });
   await page.getByTestId("norm-region").click();
-  await page.getByTestId("method-RECT_CROP").click();
+  await page.getByTestId("shape-RECTANGLE").click();
+  await page.getByTestId("advanced").locator("summary").click();
+  await page.getByTestId("method-RECT_CROP").check();
   await page.getByTestId("region-confirm").check();
   await page.getByTestId("region-use-local").click();
   await expect(status(page, "normalize")).toHaveAttribute("data-status", "SUCCESS");

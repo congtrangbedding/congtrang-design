@@ -17,6 +17,39 @@
 | 05.3 (V1.3) | Ecommerce Lean Core Rules V3.0: 5 rules, Smart Score V3.0 (4 criteria), production scope retired from the UI | ✅ Implemented + verified locally. ✅ Migration `20261209090000` applied to SUPPER-APP 2026-12-03 (check PASS, smoke 39/39) | see `git log` ("feat: v1.3 core rules …") |
 | 05.2 refinement (V1.2.1) | Smart Creative Brief: contextual options, per-field AI control, theme-first memory, sticky action bar | ✅ Implemented + verified locally. ✅ Migration `20261210090000` applied to SUPPER-APP 2026-12-03 (backup `cloud-2026-12-03T09-16-16`, check PASS, smoke 39/39, 255 catalog options) | see `git log` ("feat: v1.2.1 …") |
 | 05.2 hotfix (V1.2.2) | Reference image editor & detail UX: editor overlay fix, confirmed product ratio, product-only colours, 5 tabs, changed-only DNA comparison | ✅ Implemented + verified locally (synthetic 1122×1402 portrait photo). No migration. ✅ Pushed with V1.2.1 2026-12-03; ⏳ real-photo check on production pending | see `git log` ("fix: phase 05.2 hotfix …") |
+| 05.3 (V1.3.5) | Smart Artwork Extractor V2.0: round / oval correction (rotated ellipse, crop / affine / concentric-ring perspective), two-group QC, Lean normalization UX, one confirmation | ✅ Implemented + verified locally (synthetic ground-truth fixtures). ⏳ Migration `20261211090000` NOT applied to SUPPER-APP; real founder photos not tested | see `git log` ("feat: v1.3.5 smart artwork extractor …") |
+
+## Phase 05.3 — SMART ARTWORK EXTRACTOR V2.0 (V1.3.5, 2026-12-04)
+
+- Root cause of distorted round rugs: the round pipeline used an AXIS-ALIGNED bounding box; "circle correction" resized
+  that box to a square. A rug photographed at an angle is a ROTATED ellipse, so the stretch sheared characters and text
+  along the wrong axes, and under perspective the design centre is not the ellipse centre (rings off-centre). The round
+  alpha mask hid this. Local detection also missed rotated ellipses (box-fill test) and proposed a box.
+- New method `ELLIPSE_RECTIFY` (`normalize/ellipse.ts`, pure): rotated-ellipse fit (moments + robust conic LSQ, boundary
+  points), modes ROUND_CROP_ONLY / ROUND_AFFINE_APPROXIMATION (ellipse → circle along its axes, no net rotation) /
+  ROUND_PERSPECTIVE_RECTIFICATION (only from a second ring concentric in the design: imaged centre + vanishing line from
+  the conic pair; inconsistent rings → fallback to affine with a warning). OVAL keeps its proportions. One warp of pixels
+  and mask (exact image of the fitted boundary), output ≤ 4096 px, radius = √(a·b) (no artificial upscaling).
+- QC v2 (`normalize/qc.ts`, shared by preview and save): output geometry (canvas, diameters, centre, clipping outside
+  the photo, mirroring) + internal geometry (frontal boundary, inner ring circularity / centring, concentric
+  consistency). Status PASS / NEEDS_REVIEW / INSUFFICIENT_EVIDENCE / INVALID; thresholds in `QC_THRESHOLDS`. INVALID is
+  never saved; other non-PASS results need the user's explicit acceptance (stored as `userAccepted`). The report stores
+  processing version, mode used, transform matrix, measurements and limitations.
+- Tab "Chuẩn hóa ảnh": A shape (auto local detection as a draft, never overwriting manual edits), B source (fit to
+  viewport, zoom incl. < 100 %, pan, undo, reset) beside the real processed result (debounced live preview, stale runs
+  dropped, review overlay: crosshair, centre, circle guide, diameters, concentric guides, inner ring), C quality review
+  (method, status, ratio, warnings, API cost 0 đ), D sticky bar "Lưu và sang DNA & Smart Score" (one confirmation also
+  records image type + shape). Rectangles: width × height sets the ratio automatically; square = 1:1. Advanced options
+  collapsed (ellipse fine-tune, boundary-point fit, concentric ring, mask inset, output rotation, AI suggestion,
+  save-only, flat replacement upload).
+- Migration `20261211090000_v135_round_extractor.sql` (additive): method check + `v135` health key. No data change.
+- Verification (ground-truth fixtures): affine recovery error < 12/255 vs > 2.5× for the legacy box stretch; perspective
+  with rings: inner ring centre offset 0, circularity > 0.99 (affine leaves 8.7 % offset); off-centre motif and text
+  layout preserved; oval stays oval; flat circle unchanged. lint, typecheck, Vitest 492, Playwright 44, build.
+- Limitations: one ellipse cannot determine a perspective correction; the design rotation about the plane normal is
+  unknown after perspective correction (user rotation in advanced); real founder photos (e.g. "Merry Christmas – Đàn
+  hươu giữa vòng tuyết") were NOT available here and are not claimed tested; auto detection on textured floors /
+  shadows may need manual edits.
 
 ## Phase 05.2 HOTFIX — Reference image editor & detail UX (V1.2.2, 2026-12-03)
 

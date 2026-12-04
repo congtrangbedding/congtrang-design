@@ -12,6 +12,7 @@
  * Results are SUGGESTIONS with a confidence. Textured floors, soft shadows, rugs touching the frame, occlusion and
  * low contrast lower accuracy: anything uncertain is UNKNOWN / low confidence and goes to manual review.
  */
+import { axisRatio, ellipseMaskResidual, fitEllipseMoments, fitEllipsePoints, fromPx, type EllipsePx } from "./ellipse";
 import { estimateQuadAspect, polygonArea, type Pt, type Raster, type Region } from "./geometry";
 
 export const IMAGE_TYPES = ["FLAT_ARTWORK", "COMMERCIAL_PHOTO", "PRODUCT_MOCKUP", "UNKNOWN"] as const;
@@ -47,7 +48,9 @@ export type ShapeDetection = {
   touchesFrame: boolean;
   notes: string[];
   /** Diagnostics (for tests and the QC panel). */
-  metrics: { borderUniformity: number; foregroundShare: number; productShare: number; quadFill: number; boxFill: number; aspectPx: number };
+  metrics: { borderUniformity: number; foregroundShare: number; productShare: number; quadFill: number; boxFill: number; aspectPx: number; ellipseFit?: number; axisRatio?: number };
+  /** V2.0: fitted product ellipse (pixels of the analysed raster) for curved products. */
+  ellipse?: EllipsePx | null;
 };
 
 const DIST_T = 52; // RGB distance from the background colour that counts as foreground
@@ -186,27 +189,63 @@ export function detectShape(r: Raster): ShapeDetection {
   const productShare = filled / (W * H);
   const n = (p: Pt): Pt => ({ x: Math.min(1, Math.max(0, p.x / W)), y: Math.min(1, Math.max(0, p.y / H)) });
   const bbox = { x: product.minX / W, y: product.minY / H, w: bw / W, h: bh / H };
-  const metrics = { ...base, productShare: round(productShare), quadFill: round(quadFill), boxFill: round(boxFill) };
+  const metrics: ShapeDetection["metrics"] = { ...base, productShare: round(productShare), quadFill: round(quadFill), boxFill: round(boxFill) };
   const notes: string[] = [];
   if (product.touch) notes.push("Sản phẩm chạm mép ảnh: có thể bị cắt, hãy kiểm tra vùng chọn.");
   const clean = Math.min(1, borderUniformity) * (product.touch ? 0.75 : 1);
 
+  // V2.0: rotated-ellipse fit of the silhouette (moments, refined on boundary points) — a tilted round rug is a
+  // rotated ellipse, which an axis-aligned box test misses.
+  const cells: Pt[] = [];
+  const edge: Pt[] = [];
+  for (let y = product.minY; y <= product.maxY; y++) {
+    for (let x = product.minX; x <= product.maxX; x++) {
+      if (label[y * W + x] !== product.id) continue;
+      cells.push({ x: x + 0.5, y: y + 0.5 });
+      const out = (xx: number, yy: number) => xx < 0 || yy < 0 || xx >= W || yy >= H || label[yy * W + xx] !== product.id;
+      if (out(x - 1, y) || out(x + 1, y) || out(x, y - 1) || out(x, y + 1)) edge.push({ x: x + 0.5, y: y + 0.5 });
+    }
+  }
+  const inProduct = (x: number, y: number) => label[y * W + x] === product.id;
+  let ell = fitEllipseMoments(cells);
+  const refined = edge.length >= 12 ? fitEllipsePoints(edge.filter((p) => p.x > 1 && p.y > 1 && p.x < W - 1 && p.y < H - 1)) : null;
+  if (ell && refined && ellipseMaskResidual(refined.ellipse, W, H, inProduct) < ellipseMaskResidual(ell, W, H, inProduct)) ell = refined.ellipse;
+  const ellResidual = ell ? ellipseMaskResidual(ell, W, H, inProduct) : 1;
+  metrics.ellipseFit = round(1 - ellResidual);
+  if (ell) metrics.axisRatio = round(axisRatio(ell));
+
   let shape: ProductShape;
   let region: Region;
   let fit: number;
-  if (quadFill >= 0.88 && quadFill <= 1.12) {
+  let ellipse: EllipsePx | null = null;
+  if (quadFill >= 0.88 && quadFill <= 1.12 && !(ell && 1 - ellResidual >= 0.95 && quadFill > 1.06)) {
     const aspect = estimateQuadAspect(quad);
     shape = aspect >= 0.92 && aspect <= 1.08 ? "SQUARE" : "RECTANGLE";
     region = { method: "PERSPECTIVE_QUAD", corners: quad.map(n), outputAspect: Math.round(Math.min(10, Math.max(0.1, aspect)) * 100) / 100 };
     fit = 1 - Math.abs(1 - quadFill) * 4;
     notes.push("Tỉ lệ đầu ra là ước tính từ 4 cạnh trong ảnh; hãy xác nhận tỉ lệ thật của sản phẩm.");
     if (shape === "SQUARE") notes.push("Có thể là thảm vuông; góc chụp nghiêng có thể làm sai lệch, hãy xác nhận.");
-  } else if (quadFill > 1.25 && boxFill >= 0.7 && boxFill <= 0.86) {
-    const a = (bw / bh);
-    shape = a >= 0.9 && a <= 1.11 ? "ROUND" : "OVAL";
-    region = { method: "ELLIPSE_MASK", rect: { x: bbox.x, y: bbox.y, w: Math.min(bbox.w, 1 - bbox.x), h: Math.min(bbox.h, 1 - bbox.y) }, fitCircle: false };
-    fit = 1 - Math.abs(Math.PI / 4 - boxFill) * 6;
-    notes.push(shape === "OVAL" ? "Dạng ellipse: có thể là thảm oval, hoặc thảm tròn chụp nghiêng. Hãy chọn hình dạng thật." : "Thảm tròn: nền ngoài sản phẩm sẽ trong suốt, giữ nguyên hình tròn.");
+  } else if (ell && 1 - ellResidual >= 0.9) {
+    const ratio = axisRatio(ell);
+    shape = ratio >= 0.93 ? "ROUND" : "OVAL";
+    ellipse = ell;
+    region = {
+      method: "ELLIPSE_RECTIFY",
+      shape: shape === "ROUND" ? "ROUND" : "OVAL",
+      mode: shape === "ROUND" && ratio < 0.97 ? "AFFINE" : "CROP_ONLY",
+      outer: fromPx(ell, W, H),
+      inner: null,
+      rotation: 0,
+      inset: 0,
+    };
+    fit = 1 - ellResidual * 4;
+    notes.push(
+      shape === "OVAL"
+        ? `Dạng ellipse (tỉ lệ trục ${ratio.toFixed(2)}): có thể là thảm oval, hoặc thảm tròn chụp nghiêng. Hãy chọn hình dạng thật.`
+        : ratio < 0.97
+          ? `Thảm tròn chụp hơi nghiêng (tỉ lệ trục ${ratio.toFixed(2)}): gợi ý hiệu chỉnh affine xấp xỉ.`
+          : "Thảm tròn gần chính diện: chỉ cần tách nền, giữ nguyên pixel.",
+    );
   } else {
     shape = "IRREGULAR";
     const poly: Pt[] = [];
@@ -227,7 +266,7 @@ export function detectShape(r: Raster): ShapeDetection {
     notes.push("Hình đặc biệt: đa giác gợi ý theo đường viền, hãy chỉnh các điểm cho khớp.");
   }
   const confidence = round(Math.max(0.05, Math.min(0.95, clean * Math.max(0, fit) * (productShare > 0.08 ? 1 : 0.7))), 2);
-  return { imageType: "COMMERCIAL_PHOTO", shape, confidence, region, bbox, touchesFrame: product.touch, notes, metrics };
+  return { imageType: "COMMERCIAL_PHOTO", shape, confidence, region, bbox, touchesFrame: product.touch, notes, metrics, ellipse };
 }
 
 /** Below this, the workflow stops for the user's review (auto advance pauses). */

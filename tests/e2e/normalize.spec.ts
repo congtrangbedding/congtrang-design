@@ -25,22 +25,24 @@ test("Phase 05.1: select a product region, preview in the browser, process, swit
   await page.getByTestId("tab-chuan-hoa").click();
   const section = page.getByTestId("normalize-section");
   await expect(section).toBeVisible();
-  await page.getByTestId("method-ELLIPSE_MASK").click();
-  // Drag the top-left handle a little (the region is the user's, AI is optional).
-  const stage = await page.getByTestId("region-stage").boundingBox();
-  const tl = page.getByTestId("handle-tl");
-  const box = (await tl.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // V2.0: the user confirms the product is ROUND (photographed at an angle) and chooses the affine approximation.
+  await page.getByTestId("shape-ROUND").click();
+  await page.getByTestId("round-mode-AFFINE").click();
+  // Drag the axis handle a little (the region is the user's, AI is optional).
+  const stage = (await page.getByTestId("region-stage").boundingBox())!;
+  const ha = (await page.getByTestId("handle-e-a").boundingBox())!;
+  await page.mouse.move(ha.x + ha.width / 2, ha.y + ha.height / 2);
   await page.mouse.down();
-  await page.mouse.move(stage!.x + stage!.width * (200 / 1200), stage!.y + stage!.height * (290 / 900), { steps: 5 });
+  await page.mouse.move(stage.x + stage.width * (995 / 1200), stage.y + stage.height * (540 / 900), { steps: 5 });
   await page.mouse.up();
 
-  await page.getByTestId("region-preview").click();
+  // Live preview (real pixels, no button) and QC: an affine approximation without inner evidence needs acceptance.
   await expect(page.getByTestId("region-preview-image")).toBeVisible();
+  await expect(page.getByTestId("qc-status")).toHaveAttribute("data-status", "INSUFFICIENT_EVIDENCE");
   await expect(page.getByTestId("region-process")).toBeDisabled();
   await page.getByTestId("region-confirm").check();
   await page.getByTestId("region-process").click();
-  await expect(page.getByText("Đã lưu vùng chọn và tạo artwork chuẩn hóa. Ảnh gốc được giữ nguyên.")).toBeAttached();
+  await expect(page.getByText("Đã lưu artwork chuẩn hóa xấp xỉ (bạn đã chấp nhận giới hạn). Ảnh gốc được giữ nguyên.")).toBeAttached();
   // Auto advance: a saved normalization moves to the DNA tab (nothing is run there).
   await expect(page.getByTestId("panel-dna")).toBeVisible();
   await expect(page).toHaveURL(/tab=dna/);
@@ -52,7 +54,8 @@ test("Phase 05.1: select a product region, preview in the browser, process, swit
   await expect(page.getByText("Ảnh gốc (giữ nguyên)")).toBeVisible();
   await page.getByTestId("tab-lich-su").click();
   await expect(page.getByTestId("normalization-history")).toContainText("Đang hiển thị");
-  await expect(page.getByTestId("normalization-history")).toContainText("Tách vùng tròn / ellipse");
+  await expect(page.getByTestId("normalization-history")).toContainText("Tách thảm tròn / oval (ellipse xoay)");
+  await expect(page.getByTestId("normalization-history")).toContainText("ROUND_AFFINE_APPROXIMATION");
 
   await page.goto("/bo-nho");
   await expect(page.getByTestId("card-normalized").first()).toBeVisible();
@@ -61,7 +64,9 @@ test("Phase 05.1: select a product region, preview in the browser, process, swit
 test("Phase 05.1: save a region only, then process it from the batch page", async ({ page }) => {
   await createPhotoReference(page, "Thảm xử lý hàng loạt E2E", 502);
   await page.getByTestId("tab-chuan-hoa").click();
-  await page.getByTestId("method-RECT_CROP").click();
+  await page.getByTestId("shape-RECTANGLE").click();
+  await page.getByTestId("advanced").locator("summary").click();
+  await page.getByTestId("method-RECT_CROP").check();
   await page.getByTestId("region-confirm").check();
   await page.getByTestId("region-save-only").click();
   await expect(page.getByText("Đã lưu vùng chọn (chưa xử lý).")).toBeVisible();

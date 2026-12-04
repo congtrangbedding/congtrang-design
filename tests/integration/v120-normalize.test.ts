@@ -44,7 +44,8 @@ describe("V1.2 existing reference repair (no AI, no paid call)", () => {
 
     const after = (await ctx.founder.from("ReferenceArtwork").select("*").eq("id", ref.id).single()).data!;
     for (const k of ["id", "title", "collection", "tags", "goldenCode", "classification", "storageKey", "sha256", "thumbKey", "previewKey"] as const) expect(after[k]).toEqual(before[k]);
-    expect(after).toMatchObject({ imageType: "COMMERCIAL_PHOTO", productShape: "RECTANGLE", profileSource: "LOCAL", normalizationId: n.id });
+    // V2.0 one confirmation: saving records the user-confirmed type / shape (the local detection stays on the row).
+    expect(after).toMatchObject({ imageType: "COMMERCIAL_PHOTO", productShape: "RECTANGLE", profileSource: "USER", normalizationId: n.id });
     const stored = await referenceStorage(ctx.founder).get(ref.storageKey!);
     expect(sha(stored)).toBe(sha(img));
     expect((await ctx.founder.from("ExpertEvaluation").select("aestheticScore, comment").eq("id", ev.id).single()).data).toEqual({ aestheticScore: 93, comment: "Giữ nguyên" });
@@ -76,12 +77,12 @@ describe("V1.2 existing reference repair (no AI, no paid call)", () => {
 
   it("QC flags a round product forced into a rectangle and a stretched ratio (NEEDS_REVIEW), occlusion is marked incomplete", async () => {
     const { ref } = await reference(ROUND_RUG);
-    const forced = await confirmAndProcess(ctx.founder, { referenceId: ref.id, region: { method: "RECT_CROP", rect: { x: 0.25, y: 0.24, w: 0.5, h: 0.67 } }, profile: { productShape: "ROUND" } });
+    const forced = await confirmAndProcess(ctx.founder, { referenceId: ref.id, region: { method: "RECT_CROP", rect: { x: 0.25, y: 0.24, w: 0.5, h: 0.67 } }, profile: { productShape: "ROUND", acceptLimitations: true } });
     expect(forced.reviewStatus).toBe("NEEDS_REVIEW");
     expect((forced.qcReport as { checks: { key: string; status: string }[] }).checks.find((c) => c.key === "shape")!.status).toBe("WARN");
     const { ref: r2 } = await reference(RECT_RUG);
     const quad = { method: "PERSPECTIVE_QUAD" as const, corners: [{ x: 260 / 1200, y: 260 / 900 }, { x: 960 / 1200, y: 230 / 900 }, { x: 1040 / 1200, y: 780 / 900 }, { x: 190 / 1200, y: 820 / 900 }], outputAspect: 3 };
-    const stretched = await confirmAndProcess(ctx.founder, { referenceId: r2.id, region: quad, profile: { productShape: "RECTANGLE", incomplete: true } });
+    const stretched = await confirmAndProcess(ctx.founder, { referenceId: r2.id, region: quad, profile: { productShape: "RECTANGLE", incomplete: true, acceptLimitations: true } });
     expect(stretched).toMatchObject({ reviewStatus: "NEEDS_REVIEW", incomplete: true });
     const keys = (stretched.qcReport as { checks: { key: string; status: string }[] }).checks.filter((c) => c.status === "WARN").map((c) => c.key);
     expect(keys).toEqual(expect.arrayContaining(["stretch", "occlusion"]));
