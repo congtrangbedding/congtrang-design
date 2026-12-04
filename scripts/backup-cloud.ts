@@ -2,7 +2,7 @@
  * Read-only backup of the SUPPER-APP cloud project to the owner's computer (outside Supabase):
  *   pnpm backup:cloud [--out backups/<name>] [--skip-storage]
  * - Database: schema, data, migration history (`supabase db dump --remote`, read-only).
- * - Storage: every object of the three private HOMIES buckets (`supabase storage cp --remote`).
+ * - Storage: every object of the four private HOMIES buckets (`supabase storage cp --remote`).
  * - backup-manifest.json: SHA-256 + size of every file, created timestamp, project host (no keys, no tokens).
  * Requires the Supabase CLI to be logged in and linked to the project in .env.local (checked). Never writes to the cloud.
  * The output contains founder data: keep it private (git-ignored `backups/`).
@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import path from "node:path";
 import { loadScriptEnv, requireVar } from "./lib/env";
 
-const BUCKETS = ["homies-references", "homies-previews", "homies-candidates"];
+const BUCKETS = ["homies-references", "homies-previews", "homies-candidates", "homies-commercial"];
 
 function run(cmd: string) {
   const r = spawnSync(cmd, { shell: true, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });

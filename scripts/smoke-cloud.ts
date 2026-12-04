@@ -66,7 +66,7 @@ const TABLES = [
   // Phase 05.1
   "ReferenceRegionDetection", "ReferenceNormalization", "CreativeOption", "CreativeAutoBrief", "CoreRuleVersion",
 ] as const;
-const BUCKETS = ["homies-references", "homies-previews", "homies-candidates"] as const;
+const BUCKETS = ["homies-references", "homies-previews", "homies-candidates", "homies-commercial"] as const;
 const PROBE_DIR = "smoke-test";
 const APP_PORT = 3200;
 const sha = (s: string | Buffer) => createHash("sha256").update(s).digest("hex");

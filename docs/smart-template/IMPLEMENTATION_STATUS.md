@@ -7,8 +7,8 @@ commercial image production in this app, start with **ST-A only**.
 |---|---|---|
 | U00 | Audit & compatibility | ✅ COMPLETE (`ddade0d`) |
 | **ST-A** | Foundation & data model (U01 + U03 data) | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · code pushed after the migration |
-| **ST-A.1** | Lean Premium UX refinement (two columns, mode at the top, grouping A / B, asset library, several sizes) + Material Library JSON import | ✅ COMPLETE locally · ⏳ migrations `20261213090000` + `20261214090000` awaiting approval · not pushed |
-| **ST-A.2 FINAL** | Material Library V2.0: 24 content groups, two independent approvals, V1.0 / V2.0 import (3 modes), specifications | ✅ COMPLETE locally · ⏳ migration `20261215090000` awaiting approval · not pushed |
+| **ST-A.1** | Lean Premium UX refinement (two columns, mode at the top, grouping A / B, asset library, several sizes) + Material Library JSON import | ✅ COMPLETE · migrations applied to SUPPER-APP 2026-12-04 · pushed |
+| **ST-A.2 FINAL** | Material Library V2.0: 24 content groups, two independent approvals, V1.0 / V2.0 import (3 modes), specifications | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · pushed |
 | ST-B | Visual Theme DNA & Theme Sync (U02) | NOT_STARTED |
 | ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | NOT_STARTED |
 | ST-D | Production workspace, editor, autosave (U07 + U09) | NOT_STARTED |
@@ -266,3 +266,17 @@ drop the 3 new tables / functions and re-create the previous `app_health()`; oth
 3. "Kiểm tra & xem trước": expect "24 nhóm thay đổi · 24 ghi nhận duyệt câu chữ · … 42 chưa có dữ liệu (giữ nguyên)".
 4. "Xác nhận nhập 24 mục". Each material card then shows "Câu chữ đã duyệt 8/8 · Thông số đã xác minh 0/8".
 5. Later, per group: upload / choose the required photo and approve it; verify technical claims with a written reason.
+
+### Cloud application — 2026-12-04 (founder approval: "đồng ý đẩy 3 migration ST-A.1 / ST-A.2 lên SUPPER-APP và push")
+
+- The backup script did not include the new private bucket `homies-commercial` (founder data already present: 3 projects,
+  9 source images, 2 material images). Fixed first: `scripts/backup-cloud.ts` and `scripts/smoke-cloud.ts` now cover all
+  four buckets. Backup `backups/cloud-2026-12-04T11-10-16`: 52 tables + 57 files (33 in homies-commercial).
+- `migration list` → exactly `20261213090000`, `20261214090000`, `20261215090000` pending → dry-run → applied.
+- `pnpm supabase:check`: all PASS (ST-A, ST-A.1, ST-A.2, four private buckets).
+- Read-only SQL: 24 groups (names only, none with content / approval / verification), 0 specifications, 0 events, RLS on;
+  `CommercialProject.sizes` = `[]` for 3 / 3; existing counts identical to the backup (CommercialProject 3, SourceAsset 9,
+  MaterialImage 2, MaterialProfileEvent 6, ReferenceArtwork 6, ExpertEvaluation 5, ReferenceArtworkAnalysis 5,
+  ReferenceNormalization 1, DesignProject 5, homies-commercial objects 33); BALI / CUU profiles still APPROVED.
+- Cloud smoke 39 / 39 with cleanup verified (now including homies-commercial).
+- The V2.0 FINAL content is NOT imported automatically: the founder imports it on production (guide in §6 above).
