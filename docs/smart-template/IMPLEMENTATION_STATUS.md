@@ -7,6 +7,7 @@ commercial image production in this app, start with **ST-A only**.
 |---|---|---|
 | U00 | Audit & compatibility | ✅ COMPLETE (`ddade0d`) |
 | **ST-A** | Foundation & data model (U01 + U03 data) | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · code pushed after the migration |
+| **ST-A.1** | Lean Premium UX refinement (two columns, mode at the top, grouping A / B, asset library, several sizes) | ✅ COMPLETE locally · ⏳ migration `20261213090000` awaiting approval · not pushed |
 | ST-B | Visual Theme DNA & Theme Sync (U02) | NOT_STARTED |
 | ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | NOT_STARTED |
 | ST-D | Production workspace, editor, autosave (U07 + U09) | NOT_STARTED |
@@ -118,3 +119,34 @@ bucket, re-create the V1.3.5 `app_health()`). Never drop them once founder data 
 - No autosave yet (explicit "Lưu" buttons; stale revision refused with a reload message).
 - Upload is sequential (one file per request) to stay under the 32 MB server-action limit and report real progress.
 - The founder still needs to load real material photographs and verified content; nothing is pre-filled.
+
+## ST-A.1 — Lean Premium UX refinement (2026-12-04)
+
+| Requirement | Status |
+|---|---|
+| Two columns on desktop (≈ 65 / 35), one column on small screens | COMPLETE (E2E measures 0.6–0.7 and stacking at 800 px) |
+| Image-source mode at the top; Commercial default for new projects; saved projects keep their mode; Master Artwork collapsed in Commercial Mode, full block in Artwork Mode | COMPLETE |
+| Drag & drop, thumbnails, upload, **pick from existing library** (same stored file, no copy), rename, representative, reorder, unlink without deleting the original | COMPLETE |
+| Grouping A (each image = one design) and B (several images = one design); no automatic same-design detection | COMPLETE |
+| Product info in the right column (name, theme, custom theme, Bali / Cừu / Silicon checkboxes, shape, sizes, note) | COMPLETE |
+| Several sizes; approved Material Library sizes first; custom rectangle / square / round (diameter); remove; nothing generated without approved data | COMPLETE (needs migration below) |
+| Theme Sync, 9 + 6 templates, Pattern Sync, QC, ZIP | shown as "Chưa triển khai" (unchanged) |
+
+Files: `src/components/commercial/{source-workspace,project-info-form,size-picker}.tsx`, `src/app/(studio)/smart-template/du-an/[id]/page.tsx`,
+`src/app/(studio)/smart-template/{page,actions}.ts(x)`, `src/modules/commercial/{constants,projects}.ts`, health route + check script,
+tests (unit / integration / E2E `smart-template-a`), `database.types.ts` (regenerated: `sizes` only).
+
+### Migration `20261213090000_v141_project_sizes.sql` — approval package (NOT applied to SUPPER-APP)
+
+- New column: `CommercialProject.sizes JSONB NOT NULL DEFAULT '[]'`, CHECK array with ≤ 40 items. Item:
+  `{ label, shape: RECTANGLE | SQUARE | ROUND, widthCm, heightCm, diameterCm, source: MATERIAL_LIBRARY | CUSTOM, materialCode }`
+  (validated by Zod in the app). No new table, relation, RLS policy or storage policy (existing `CommercialProject`
+  policies apply). `app_health()` re-created with one extra key `smartTemplateA1`.
+- Impact: existing rows get `[]`; `widthCm` / `heightCm` values are not modified (the UI shows an old single size as
+  one custom size; on the next save they mirror the first selected size).
+- Backup: `pnpm backup:cloud`. Apply: `migration list --remote` (only `20261213090000` pending) → `db push --remote --dry-run`
+  → `db push --remote`. Verify: `pnpm supabase:check` (line "Phase 06 ST-A.1 …"), `/api/health` `smartTemplateA1: ok`,
+  read-only `SELECT count(*), count(*) FILTER (WHERE sizes = '[]') FROM "CommercialProject";` (all `[]`), smoke 39/39.
+- Order: migration first, then push the code (the page reads `sizes`; `/api/health` checks `smartTemplateA1`).
+- Rollback: `ALTER TABLE "CommercialProject" DROP COLUMN "sizes"` + re-create the ST-A `app_health()` — only if no size
+  was saved yet; otherwise restore from the backup.

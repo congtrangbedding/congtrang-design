@@ -2,13 +2,12 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProjectInfoForm } from "@/components/commercial/project-info-form";
-import { DesignBoard, MasterArtworkPicker, SourceUploader, type AssetItem } from "@/components/commercial/source-workspace";
+import { DesignBoard, InputModeSwitch, LibraryPicker, MasterArtworkPicker, SourceUploader, type AssetItem } from "@/components/commercial/source-workspace";
 import { PlannedStep } from "@/components/commercial/smart-template-tabs";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireMember } from "@/lib/auth";
-import { INPUT_MODE_LABEL, SOURCE_TYPE_LABEL, type InputMode, type SourceType } from "@/modules/commercial/constants";
-import { getCommercialWorkspace, listLinkableMasterArtworks, type AssetView } from "@/modules/commercial/projects";
+import { SOURCE_TYPE_LABEL, projectSizeSchema, type ProjectSize, type SourceType } from "@/modules/commercial/constants";
+import { approvedMaterialSizes, getCommercialWorkspace, listLibraryAssets, listLinkableMasterArtworks, type AssetView } from "@/modules/commercial/projects";
 import { DomainError } from "@/modules/knowledge/errors";
 import { updateCommercialProjectAction } from "../../actions";
 
@@ -26,6 +25,17 @@ const item = (a: AssetView): AssetItem => ({
   masterArtworkId: a.masterArtworkId,
 });
 
+/** Stored sizes (ST-A.1); a project saved before ST-A.1 shows its single width × height as one custom size. */
+function initialSizes(p: { sizes: unknown; widthCm: number | null; heightCm: number | null; productShape: string | null }): ProjectSize[] {
+  const stored = Array.isArray(p.sizes) ? p.sizes.map((s) => projectSizeSchema.safeParse(s)).filter((r) => r.success).map((r) => r.data!) : [];
+  if (stored.length || !p.widthCm || !p.heightCm) return stored;
+  const legacy =
+    p.productShape === "ROUND"
+      ? projectSizeSchema.safeParse({ shape: "ROUND", diameterCm: p.widthCm, source: "CUSTOM" })
+      : projectSizeSchema.safeParse({ shape: p.widthCm === p.heightCm ? "SQUARE" : "RECTANGLE", widthCm: p.widthCm, heightCm: p.heightCm, source: "CUSTOM" });
+  return legacy.success ? [legacy.data] : [];
+}
+
 export default async function CommercialProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, role } = await requireMember();
@@ -38,7 +48,11 @@ export default async function CommercialProjectPage({ params }: { params: Promis
   }
   const readOnly = role === "VIEWER";
   const { project, grouping, history } = ws;
-  const masters = project.inputMode === "ARTWORK" || ws.assets.some((a) => a.masterArtworkId) ? await listLinkableMasterArtworks(supabase) : [];
+  const [masters, library, sizeLibrary] = await Promise.all([
+    listLinkableMasterArtworks(supabase),
+    readOnly ? Promise.resolve([]) : listLibraryAssets(supabase, project.id),
+    approvedMaterialSizes(supabase, project.materialCodes),
+  ]);
   const designs = grouping.groups.map((g) => ({
     id: g.design.id,
     sampleName: g.design.sampleName,
@@ -48,90 +62,105 @@ export default async function CommercialProjectPage({ params }: { params: Promis
   }));
   const options = designs.map((d) => ({ id: d.id, label: `${d.sampleCode ? `${d.sampleCode} · ` : ""}${d.sampleName}` }));
   const s = grouping.stats;
+  const artworkMode = project.inputMode === "ARTWORK";
+  const masterPicker = <MasterArtworkPicker projectId={project.id} masters={masters.map((m) => ({ id: m.id, code: m.code, title: m.title }))} designs={options} />;
 
   return (
-    <div className="grid gap-6" data-testid="commercial-workspace">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="grid gap-5" data-testid="commercial-workspace">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link href="/smart-template" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" aria-hidden /> Danh sách dự án
         </Link>
         <h2 className="text-xl font-semibold" data-testid="project-title">
           {project.collectionName}
         </h2>
-        <Badge variant="outline">{INPUT_MODE_LABEL[project.inputMode as InputMode]}</Badge>
+        <div className="ml-auto">
+          <InputModeSwitch projectId={project.id} mode={project.inputMode} readOnly={readOnly} />
+        </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>01 · Nguồn hình ảnh</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <dl className="flex flex-wrap gap-6 text-sm" data-testid="source-stats">
-            <div>
-              <dt className="text-muted-foreground">Mẫu sản phẩm</dt>
-              <dd className="text-2xl font-semibold" data-testid="stat-designs">{s.designCount}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Ảnh đang dùng</dt>
-              <dd className="text-2xl font-semibold" data-testid="stat-images">{s.imageCount}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Chưa phân mẫu</dt>
-              <dd className="text-2xl font-semibold" data-testid="stat-ungrouped">{s.ungroupedCount}</dd>
-            </div>
-          </dl>
-          <SourceUploader projectId={project.id} designs={options} readOnly={readOnly} />
-          {!readOnly && (project.inputMode === "ARTWORK" || masters.length > 0) ? (
-            <div className="rounded-md border p-3">
-              <p className="mb-2 text-sm font-medium">Master Artwork (tùy chọn)</p>
-              <MasterArtworkPicker projectId={project.id} masters={masters.map((m) => ({ id: m.id, code: m.code, title: m.title }))} designs={options} />
-            </div>
-          ) : null}
-          <DesignBoard projectId={project.id} designs={designs} ungrouped={grouping.ungrouped.map(item)} readOnly={readOnly} />
-          {history.length ? (
-            <details className="rounded-md border p-3 text-sm" data-testid="source-history">
-              <summary className="cursor-pointer font-medium">Lịch sử ảnh ({history.length}) — ảnh đã thay hoặc đã gỡ, vẫn được lưu</summary>
-              <ul className="mt-2 grid gap-1 text-muted-foreground">
-                {history.map((h) => (
-                  <li key={h.id}>
-                    {h.originalFilename ?? "Ảnh"} · {SOURCE_TYPE_LABEL[h.sourceType as SourceType]} · {h.supersededAt ? "đã được thay" : "đã gỡ khỏi dự án"}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-        </CardContent>
-      </Card>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]" data-testid="workspace-columns">
+        <Card data-testid="column-sources">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+            <CardTitle>01 · Nguồn hình ảnh &amp; mẫu sản phẩm</CardTitle>
+            <dl className="flex gap-5 text-sm" data-testid="source-stats">
+              <div className="flex items-baseline gap-1.5">
+                <dd className="text-lg font-semibold" data-testid="stat-designs">{s.designCount}</dd>
+                <dt className="text-muted-foreground">mẫu</dt>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <dd className="text-lg font-semibold" data-testid="stat-images">{s.imageCount}</dd>
+                <dt className="text-muted-foreground">ảnh</dt>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <dd className="text-lg font-semibold" data-testid="stat-ungrouped">{s.ungroupedCount}</dd>
+                <dt className="text-muted-foreground">chưa phân mẫu</dt>
+              </div>
+            </dl>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            <SourceUploader projectId={project.id} designs={options} readOnly={readOnly} />
+            {!readOnly ? <LibraryPicker projectId={project.id} items={library} /> : null}
+            {!readOnly ? (
+              artworkMode ? (
+                <div className="rounded-md border p-3" data-testid="master-block">
+                  <p className="mb-2 text-sm font-medium">Master Artwork</p>
+                  {masterPicker}
+                </div>
+              ) : (
+                <details className="rounded-md border px-3 py-2 text-sm" data-testid="master-optional">
+                  <summary className="cursor-pointer text-muted-foreground">Chọn Master Artwork (tùy chọn — Commercial Mode không cần)</summary>
+                  <div className="mt-2">{masterPicker}</div>
+                </details>
+              )
+            ) : null}
+            <DesignBoard projectId={project.id} designs={designs} ungrouped={grouping.ungrouped.map(item)} readOnly={readOnly} />
+            {history.length ? (
+              <details className="rounded-md border p-3 text-sm" data-testid="source-history">
+                <summary className="cursor-pointer font-medium">Lịch sử ảnh ({history.length}) — đã thay hoặc đã gỡ liên kết, ảnh gốc vẫn được lưu</summary>
+                <ul className="mt-2 grid gap-1 text-muted-foreground">
+                  {history.map((h) => (
+                    <li key={h.id}>
+                      {h.originalFilename ?? "Ảnh"} · {SOURCE_TYPE_LABEL[h.sourceType as SourceType]} · {h.supersededAt ? "đã được thay" : "đã gỡ khỏi dự án"}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>02 · Thông tin sản phẩm</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {readOnly ? (
-            <p className="text-sm text-muted-foreground">Bạn có quyền chỉ xem.</p>
-          ) : (
-            <ProjectInfoForm
-              action={updateCommercialProjectAction}
-              submitLabel="Lưu thông tin"
-              values={{
-                id: project.id,
-                revision: project.revision,
-                collectionName: project.collectionName,
-                inputMode: project.inputMode,
-                theme: project.theme,
-                materialCodes: project.materialCodes,
-                productShape: project.productShape,
-                widthCm: project.widthCm,
-                heightCm: project.heightCm,
-                sizeNote: project.sizeNote,
-                status: project.status,
-              }}
-            />
-          )}
-          <p className="mt-3 text-xs text-muted-foreground">Phong cách thương mại đã duyệt sẽ chọn được khi có Thư viện phong cách (bước ST-F).</p>
-        </CardContent>
-      </Card>
+        <Card className="lg:sticky lg:top-4" data-testid="column-info">
+          <CardHeader>
+            <CardTitle>02 · Thông tin sản phẩm</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {readOnly ? (
+              <p className="text-sm text-muted-foreground">Bạn có quyền chỉ xem.</p>
+            ) : (
+              <ProjectInfoForm
+                action={updateCommercialProjectAction}
+                variant="sidebar"
+                submitLabel="Lưu thông tin"
+                sizeLibrary={sizeLibrary}
+                values={{
+                  id: project.id,
+                  revision: project.revision,
+                  collectionName: project.collectionName,
+                  inputMode: project.inputMode,
+                  theme: project.theme,
+                  materialCodes: project.materialCodes,
+                  productShape: project.productShape,
+                  sizes: initialSizes(project),
+                  sizeNote: project.sizeNote,
+                  status: project.status,
+                }}
+              />
+            )}
+            <p className="mt-3 text-xs text-muted-foreground">Phong cách thương mại đã duyệt sẽ chọn được ở bước ST-F.</p>
+          </CardContent>
+        </Card>
+      </div>
 
       <PlannedStep
         step="ST-B → ST-E"

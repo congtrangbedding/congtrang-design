@@ -31,7 +31,16 @@ test("Commercial Mode without any Master Artwork: 4 photos → 2 designs (not 4)
   await page.getByTestId("project-save").click();
   await expect(page).toHaveURL(/\/smart-template\/du-an\/[0-9a-f-]+$/);
   await expect(page.getByTestId("project-title")).toHaveText(`Giáng Sinh E2E ${seed}`);
-  await expect(page.getByTestId("no-master")).toHaveCount(0); // Commercial Mode: no Master Artwork step required
+  // ST-A.1: mode at the top; Commercial Mode = Master Artwork only as a collapsed option.
+  await expect(page.getByTestId("mode-COMMERCIAL")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("master-block")).toHaveCount(0);
+  await expect(page.getByTestId("master-optional")).not.toHaveAttribute("open", "");
+  // ST-A.1: desktop two columns ≈ 65 / 35.
+  const left = (await page.getByTestId("column-sources").boundingBox())!;
+  const right = (await page.getByTestId("column-info").boundingBox())!;
+  expect(right.x).toBeGreaterThan(left.x + left.width - 1);
+  expect(left.width / (left.width + right.width)).toBeGreaterThan(0.6);
+  expect(left.width / (left.width + right.width)).toBeLessThan(0.7);
 
   // Upload four commercial photographs at once (one request per file, real progress).
   await page.getByTestId("source-files").setInputFiles(
@@ -46,7 +55,7 @@ test("Commercial Mode without any Master Artwork: 4 photos → 2 designs (not 4)
   for (const i of [0, 1, 2]) await pick.nth(i).check();
   await expect(page.getByTestId("selected-count")).toHaveText("3");
   await page.getByTestId("new-design-name").fill("Tuần lộc");
-  await page.getByTestId("create-design").click();
+  await page.getByTestId("create-design").click(); // method B: several photos, one design
   await expect(page.getByTestId("stat-designs")).toHaveText("1");
   await expect(page.getByTestId("stat-ungrouped")).toHaveText("1");
   await page.getByTestId("select-asset").first().check();
@@ -65,13 +74,26 @@ test("Commercial Mode without any Master Artwork: 4 photos → 2 designs (not 4)
   await page.getByTestId("design-card").nth(1).getByTestId("design-up").click();
   await expect(page.getByTestId("design-card").first().getByTestId("design-name")).toHaveValue("Cây thông");
 
-  // Product information: theme, materials, confirmed size.
+  // Product information (right column): theme, materials, several sizes (round = diameter).
   await page.getByLabel("Chủ đề", { exact: true }).selectOption("Giáng Sinh");
   await page.getByTestId("material-BALI").check();
   await page.getByTestId("material-SILICON").check();
   await page.getByLabel("Hình dạng sản phẩm").selectOption("ROUND");
-  await page.getByLabel("Rộng (cm)").fill("100");
-  await page.getByLabel("Dài (cm)").fill("100");
+  await expect(page.getByTestId("no-approved-sizes")).toBeVisible(); // no approved Material Library size → nothing invented
+  await page.getByTestId("size-shape").selectOption("ROUND");
+  await expect(page.getByTestId("size-b")).toHaveCount(0); // diameter only
+  await page.getByLabel("Đường kính (cm)").fill("100");
+  await page.getByTestId("size-add").click();
+  await page.getByTestId("size-shape").selectOption("RECTANGLE");
+  await page.getByLabel("Rộng (cm)").fill("60");
+  await page.getByLabel("Dài (cm)").fill("90");
+  await page.getByTestId("size-add").click();
+  await page.getByTestId("size-shape").selectOption("SQUARE");
+  await page.getByLabel("Cạnh (cm)").fill("80");
+  await page.getByTestId("size-add").click();
+  await expect(page.getByTestId("selected-size")).toHaveText([/Ø100 cm/, /60 × 90 cm/, /80 × 80 cm/]);
+  await page.getByTestId("selected-size").nth(2).getByTestId("size-remove").click();
+  await expect(page.getByTestId("selected-size")).toHaveCount(2);
   await page.getByRole("button", { name: "Lưu thông tin" }).click();
   await expect(page.getByText("Đã lưu thông tin sản phẩm.")).toBeVisible();
 
@@ -84,7 +106,7 @@ test("Commercial Mode without any Master Artwork: 4 photos → 2 designs (not 4)
   await expect(page.getByLabel("Chủ đề", { exact: true })).toHaveValue("Giáng Sinh");
   await expect(page.getByTestId("material-BALI")).toBeChecked();
   await expect(page.getByTestId("material-CUU")).not.toBeChecked();
-  await expect(page.getByLabel("Rộng (cm)")).toHaveValue("100");
+  await expect(page.getByTestId("selected-size")).toHaveText([/Ø100 cm/, /60 × 90 cm/]);
   await page.goto("/smart-template");
   await expect(page.getByTestId("commercial-project-card").filter({ hasText: `Giáng Sinh E2E ${seed}` }).getByTestId("project-counts")).toContainText("2 mẫu sản phẩm · 4 ảnh");
 
@@ -107,6 +129,40 @@ test("Commercial Mode without any Master Artwork: 4 photos → 2 designs (not 4)
   await page.goto("/smart-template/chat-lieu/SILICON");
   await expect(page.getByLabel("Bề mặt", { exact: true })).toHaveValue("");
   await expect(page.getByTestId("material-image")).toHaveCount(0);
+
+  // ST-A.1: a second project — pick images from the existing library (same files), method A (one design per image).
+  await page.goto("/smart-template");
+  await page.getByLabel("Tên bộ sưu tập").fill(`Kho dùng lại ${seed}`);
+  await page.getByTestId("project-save").click();
+  await expect(page).toHaveURL(/\/smart-template\/du-an\/[0-9a-f-]+$/);
+  const objects = async () => count(`SELECT count(*)::text AS n FROM storage.objects WHERE bucket_id = 'homies-commercial'`);
+  const objectsBefore = await objects();
+  await page.getByTestId("library-open").click();
+  await page.getByTestId("library-item").nth(0).check();
+  await page.getByTestId("library-item").nth(1).check();
+  await page.getByTestId("library-add").click();
+  await expect(page.getByTestId("stat-images")).toHaveText("2");
+  expect(await objects()).toBe(objectsBefore); // nothing uploaded or copied
+  await page.getByTestId("select-all").click();
+  await page.getByTestId("design-per-image").click(); // method A
+  await expect(page.getByTestId("stat-designs")).toHaveText("2");
+  await expect(page.getByTestId("stat-ungrouped")).toHaveText("0");
+  // Unlink one image: the original stays (history), the first project is unchanged.
+  page.once("dialog", (d) => void d.accept());
+  await page.getByTestId("design-card").first().getByTestId("asset-menu").locator("summary").click();
+  await page.getByTestId("design-card").first().getByTestId("unlink-asset").click();
+  await expect(page.getByTestId("stat-images")).toHaveText("1");
+  await expect(page.getByTestId("source-history")).toContainText("đã gỡ khỏi dự án");
+  expect(await objects()).toBe(objectsBefore);
+  // Artwork mode is a user choice at the top; the Master Artwork block then appears.
+  await page.getByTestId("mode-ARTWORK").click();
+  await expect(page.getByTestId("master-block")).toBeVisible();
+  // Small screens: one column.
+  await page.setViewportSize({ width: 800, height: 900 });
+  const l2 = (await page.getByTestId("column-sources").boundingBox())!;
+  const r2 = (await page.getByTestId("column-info").boundingBox())!;
+  expect(r2.y).toBeGreaterThan(l2.y + l2.height - 1);
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   // Planned tabs say so honestly.
   await page.goto("/smart-template/bo-suu-tap");

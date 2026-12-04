@@ -690,14 +690,14 @@ isOneToOne: false
                   ]
                 },"CommercialProject": {
                   Row: {
-                    "collectionName": string,"createdAt": string,"createdBy": string | null,"heightCm": number | null,"id": string,"inputMode": string,"materialCodes": (string)[],"productShape": string | null,"revision": number,"sizeNote": string | null,"status": string,"theme": string | null,"updatedAt": string,"widthCm": number | null
+                    "collectionName": string,"createdAt": string,"createdBy": string | null,"heightCm": number | null,"id": string,"inputMode": string,"materialCodes": (string)[],"productShape": string | null,"revision": number,"sizeNote": string | null,"sizes": NonNullable<Json>,"status": string,"theme": string | null,"updatedAt": string,"widthCm": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "collectionName": string,"createdAt"?: string,"createdBy"?: string | null,"heightCm"?: number | null,"id"?: string,"inputMode"?: string,"materialCodes"?: (string)[],"productShape"?: string | null,"revision"?: number,"sizeNote"?: string | null,"status"?: string,"theme"?: string | null,"updatedAt"?: string,"widthCm"?: number | null
+                    "collectionName": string,"createdAt"?: string,"createdBy"?: string | null,"heightCm"?: number | null,"id"?: string,"inputMode"?: string,"materialCodes"?: (string)[],"productShape"?: string | null,"revision"?: number,"sizeNote"?: string | null,"sizes"?: NonNullable<Json>,"status"?: string,"theme"?: string | null,"updatedAt"?: string,"widthCm"?: number | null
                   }
                   Update: {
-                    "collectionName"?: string,"createdAt"?: string,"createdBy"?: string | null,"heightCm"?: number | null,"id"?: string,"inputMode"?: string,"materialCodes"?: (string)[],"productShape"?: string | null,"revision"?: number,"sizeNote"?: string | null,"status"?: string,"theme"?: string | null,"updatedAt"?: string,"widthCm"?: number | null
+                    "collectionName"?: string,"createdAt"?: string,"createdBy"?: string | null,"heightCm"?: number | null,"id"?: string,"inputMode"?: string,"materialCodes"?: (string)[],"productShape"?: string | null,"revision"?: number,"sizeNote"?: string | null,"sizes"?: NonNullable<Json>,"status"?: string,"theme"?: string | null,"updatedAt"?: string,"widthCm"?: number | null
                   }
                   Relationships: [
                     

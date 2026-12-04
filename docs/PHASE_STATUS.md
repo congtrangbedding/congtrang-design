@@ -19,7 +19,21 @@
 | 05.2 hotfix (V1.2.2) | Reference image editor & detail UX: editor overlay fix, confirmed product ratio, product-only colours, 5 tabs, changed-only DNA comparison | ✅ Implemented + verified locally (synthetic 1122×1402 portrait photo). No migration. ✅ Pushed with V1.2.1 2026-12-03; ⏳ real-photo check on production pending | see `git log` ("fix: phase 05.2 hotfix …") |
 | 05.3 (V1.3.5) | Smart Artwork Extractor V2.0: round / oval correction (rotated ellipse, crop / affine / concentric-ring perspective), two-group QC, Lean normalization UX, one confirmation | ✅ Implemented + verified locally (synthetic ground-truth fixtures). ✅ Migration `20261211090000` applied to SUPPER-APP 2026-12-04 (backup `cloud-2026-12-04T04-06-16`, check PASS, smoke 39/39); ⏳ real founder photos not tested | see `git log` ("feat: v1.3.5 smart artwork extractor …") |
 | 05.3 Final Lean UX | Unified Creative Mode for Bước 1 (one interface, "Sáng tạo thông minh", AUTO by default) | ✅ Implemented + verified locally. No migration. ✅ Pushed `9c37b96` 2026-12-04 (Vercel deployment completed) | see `git log` ("feat: phase 05.3 unified creative mode …") |
+| 06 (ST-A.1) | Smart Template Lean Premium UX refinement: two columns, mode at the top, grouping A / B, asset library re-use, several sizes per product | ✅ Implemented + verified locally. ⏳ Migration `20261213090000` (one additive column) NOT applied to SUPPER-APP (awaiting approval); not pushed | see `git log` ("feat: phase 06 smart template st-a.1 …") |
 | 06 (ST-A) | Smart Template V1.3 FINAL — foundation & data model: commercial projects without Master Artwork, designs vs images, material library foundation | ✅ Implemented + verified locally. ✅ Migration `20261212090000` applied to SUPPER-APP 2026-12-04 (backup `cloud-2026-12-04T08-47-09`, check PASS, smoke 39/39, existing row counts unchanged); code pushed after the migration. ST-B…ST-G not started | see `git log` ("feat: phase 06 smart template st-a …") |
+
+## Phase 06 — SMART TEMPLATE · ST-A.1 Lean Premium UX refinement (2026-12-04)
+
+- Project screen: desktop two columns (≈ 65 % "Nguồn hình ảnh & mẫu sản phẩm", ≈ 35 % "Thông tin sản phẩm", sticky);
+  one column below the `lg` breakpoint. Image-source mode switch at the top (Commercial default for new projects;
+  saved projects keep their mode). Commercial Mode shows Master Artwork only as a collapsed option.
+- Sources: larger thumbnails, image options in a compact "Tùy chỉnh ảnh" menu, "Chọn từ kho hiện có" (re-uses stored
+  files of other projects, no copy), unlink without deleting the original; grouping A (each image = one design) and B
+  (several images = one design); no automatic same-design detection.
+- Product info: name, theme, custom theme, Bali / Cừu / Silicon checkboxes, shape, sizes (several; approved Material
+  Library sizes first; custom rectangle / square / round with diameter; remove), note, status.
+- Data: additive migration `20261213090000_v141_project_sizes.sql` (`CommercialProject.sizes` JSONB array; existing
+  rows `[]`, `widthCm` / `heightCm` untouched and mirrored from the first size on save). Applied locally only.
 
 ## Phase 06 — SMART TEMPLATE V1.3 FINAL · ST-A Foundation & Data Model (2026-12-04)
 

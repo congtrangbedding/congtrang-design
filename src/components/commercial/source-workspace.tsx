@@ -15,11 +15,14 @@ import { moveId, suggestSampleCode } from "@/modules/commercial/grouping";
 import type { ActionState } from "@/modules/knowledge/errors";
 import {
   archiveDesignAction,
+  addFromLibraryAction,
   archiveSourceAssetAction,
   createDesignAction,
+  createDesignPerImageAction,
   linkMasterArtworkAction,
   reorderDesignsAction,
   replaceSourceImageAction,
+  setInputModeAction,
   setRepresentativeAction,
   updateDesignAction,
   updateSourceAssetAction,
@@ -227,6 +230,14 @@ function AssetControls({ projectId, a, designs, isRep, readOnly }: { projectId: 
   if (readOnly) return null;
   return (
     <div className="mt-1 grid gap-1 text-xs" data-testid="asset-controls">
+      {a.designId && !isRep ? (
+        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => run(() => setRepresentativeAction(projectId, a.designId!, a.id))} data-testid="set-representative">
+          <Star className="size-3" aria-hidden /> Chọn làm đại diện
+        </Button>
+      ) : null}
+      <details className="rounded border bg-card px-1.5 py-1" data-testid="asset-menu">
+      <summary className="cursor-pointer select-none text-muted-foreground">Tùy chỉnh ảnh</summary>
+      <div className="mt-1 grid gap-1">
       <Select
         className="h-8 text-xs"
         aria-label="Chuyển sang mẫu"
@@ -258,11 +269,6 @@ function AssetControls({ projectId, a, designs, isRep, readOnly }: { projectId: 
         </Select>
       )}
       <div className="flex flex-wrap gap-1">
-        {a.designId && !isRep ? (
-          <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => run(() => setRepresentativeAction(projectId, a.designId!, a.id))} data-testid="set-representative">
-            <Star className="size-3" aria-hidden /> Đại diện
-          </Button>
-        ) : null}
         {a.masterArtworkId ? null : (
           <>
             <input
@@ -293,13 +299,15 @@ function AssetControls({ projectId, a, designs, isRep, readOnly }: { projectId: 
           variant="ghost"
           disabled={pending}
           onClick={() => {
-            if (window.confirm("Gỡ ảnh này khỏi dự án? Tệp gốc vẫn được giữ trong lịch sử.")) run(() => archiveSourceAssetAction(projectId, a.id));
+            if (window.confirm("Gỡ liên kết ảnh này khỏi dự án? Ảnh gốc không bị xóa và vẫn nằm trong lịch sử.")) run(() => archiveSourceAssetAction(projectId, a.id));
           }}
-          aria-label="Gỡ ảnh khỏi dự án"
+          data-testid="unlink-asset"
         >
-          <Trash2 className="size-3" aria-hidden />
+          <Trash2 className="size-3" aria-hidden /> Gỡ khỏi dự án
         </Button>
       </div>
+      </div>
+      </details>
       {pending ? <InlineLoader label="Đang lưu…" /> : null}
       {msg?.message ? <p className={msg.ok ? "text-success" : "text-destructive"} role="status">{msg.message}</p> : null}
     </div>
@@ -359,7 +367,7 @@ function DesignCard({ projectId, d, index, total, order, designs, readOnly }: { 
         {d.images.length} ảnh{rep ? " · ảnh đại diện có dấu ★" : " · chưa có ảnh"}
       </p>
       {msg?.message ? <p className={cn("mt-1 text-xs", msg.ok ? "text-success" : "text-destructive")} role="status">{msg.message}</p> : null}
-      <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+      <ul className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {d.images.map((a) => (
           <li key={a.id} className="relative">
             {rep?.id === a.id ? (
@@ -396,7 +404,7 @@ export function DesignBoard({ projectId, designs, ungrouped, readOnly }: { proje
           <p className="text-sm text-muted-foreground">Không có ảnh nào chưa phân mẫu.</p>
         ) : (
           <>
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
               {ungrouped.map((a) => (
                 <li key={a.id}>
                   <Thumb a={a} selected={selected.includes(a.id)} onToggle={readOnly ? undefined : () => toggle(a.id)} testId="ungrouped-image" />
@@ -405,10 +413,31 @@ export function DesignBoard({ projectId, designs, ungrouped, readOnly }: { proje
               ))}
             </ul>
             {!readOnly ? (
-              <div className="mt-3 flex flex-wrap items-end gap-2 rounded-md bg-muted/60 p-3" data-testid="group-form">
-                <span className="text-sm">
-                  Đã chọn <strong data-testid="selected-count">{selected.length}</strong> ảnh →
-                </span>
+              <div className="mt-3 grid gap-2 rounded-md bg-muted/60 p-3" data-testid="group-form">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span>
+                    Đã chọn <strong data-testid="selected-count">{selected.length}</strong> / {ungrouped.length} ảnh
+                  </span>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setSelected(selected.length === ungrouped.length ? [] : ungrouped.map((a) => a.id))} data-testid="select-all">
+                    {selected.length === ungrouped.length ? "Bỏ chọn tất cả" : "Chọn tất cả"}
+                  </Button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="w-full text-xs font-medium text-muted-foreground sm:w-auto">A · Mỗi ảnh là một mẫu riêng</span>
+                  <LoadingButton
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    pending={pending}
+                    disabled={selected.length === 0}
+                    onClick={() => run(() => createDesignPerImageAction(projectId, selected), () => setSelected([]))}
+                    data-testid="design-per-image"
+                  >
+                    Tạo {selected.length || ""} mẫu riêng
+                  </LoadingButton>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                <span className="w-full text-xs font-medium text-muted-foreground sm:w-auto">B · Gộp nhiều ảnh vào cùng một mẫu</span>
                 <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder={suggested || "Mã mẫu"} aria-label="Mã mẫu mới" className="h-9 w-28" maxLength={40} data-testid="new-design-code" />
                 <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên mẫu, ví dụ: Tuần lộc" aria-label="Tên mẫu mới" className="h-9 w-60" maxLength={120} data-testid="new-design-name" />
                 <LoadingButton
@@ -428,9 +457,10 @@ export function DesignBoard({ projectId, designs, ungrouped, readOnly }: { proje
                   }
                   data-testid="create-design"
                 >
-                  Tạo mẫu từ ảnh đã chọn
+                  Gộp thành một mẫu
                 </LoadingButton>
-                <span className="text-xs text-muted-foreground">Nhiều ảnh của cùng một sản phẩm = một mẫu.</span>
+                </div>
+                <p className="text-xs text-muted-foreground">Ứng dụng không tự đoán hai ảnh có cùng thiết kế; bạn quyết định cách phân nhóm.</p>
               </div>
             ) : null}
           </>
@@ -442,7 +472,7 @@ export function DesignBoard({ projectId, designs, ungrouped, readOnly }: { proje
           Mẫu sản phẩm ({designs.length})
         </h3>
         {designs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Chưa có mẫu. Chọn các ảnh của cùng một sản phẩm ở trên rồi bấm “Tạo mẫu từ ảnh đã chọn”.</p>
+          <p className="text-sm text-muted-foreground">Chưa có mẫu. Chọn ảnh ở trên rồi dùng cách A (mỗi ảnh một mẫu) hoặc B (gộp nhiều ảnh vào một mẫu).</p>
         ) : (
           <ol className="grid gap-3" data-testid="designs">
             {designs.map((d, i) => (
@@ -451,6 +481,88 @@ export function DesignBoard({ projectId, designs, ungrouped, readOnly }: { proje
           </ol>
         )}
       </section>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// ST-A.1: image-source mode at the top of the project
+// ---------------------------------------------------------------------------
+export function InputModeSwitch({ projectId, mode, readOnly }: { projectId: string; mode: string; readOnly: boolean }) {
+  const { pending, msg, run } = useRunner();
+  const options = [
+    { id: "COMMERCIAL", label: "Ảnh thương mại / Lifestyle" },
+    { id: "ARTWORK", label: "Master Artwork" },
+  ] as const;
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="input-mode-switch">
+      <span className="text-sm text-muted-foreground">Nguồn hình ảnh:</span>
+      <div role="radiogroup" aria-label="Nguồn hình ảnh" className="inline-flex rounded-[var(--radius-control)] border bg-card p-0.5">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={mode === o.id}
+            disabled={readOnly || pending || mode === o.id}
+            onClick={() => run(() => setInputModeAction(projectId, o.id))}
+            className={cn("rounded-[calc(var(--radius-control)-2px)] px-3 py-1.5 text-sm", mode === o.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted disabled:hover:bg-transparent")}
+            data-testid={`mode-${o.id}`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {pending ? <InlineLoader label="Đang lưu…" /> : null}
+      {msg?.message ? <span className={cn("text-xs", msg.ok ? "text-success" : "text-destructive")}>{msg.message}</span> : null}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// ST-A.1: pick images from the existing commercial asset library (same files, no copy)
+// ---------------------------------------------------------------------------
+export type LibraryItem = { id: string; projectName: string; originalFilename: string | null; thumbUrl: string | null; width: number; height: number };
+
+export function LibraryPicker({ projectId, items }: { projectId: string; items: LibraryItem[] }) {
+  const { pending, msg, run } = useRunner();
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  return (
+    <div data-testid="library-picker">
+      <Button type="button" variant="outline" onClick={() => setOpen((o) => !o)} aria-expanded={open} data-testid="library-open">
+        Chọn từ kho hiện có ({items.length})
+      </Button>
+      {open ? (
+        <div className="mt-3 rounded-md border bg-card p-3">
+          {items.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Kho chưa có ảnh nào ngoài dự án này.</p>
+          ) : (
+            <>
+              <ul className="grid max-h-80 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4 xl:grid-cols-6">
+                {items.map((i) => (
+                  <li key={i.id}>
+                    <label className={cn("block cursor-pointer overflow-hidden rounded-md border bg-muted", picked.includes(i.id) && "ring-2 ring-primary")}>
+                      {i.thumbUrl ? <img src={i.thumbUrl} alt={i.originalFilename ?? "Ảnh trong kho"} className="aspect-square w-full object-contain" loading="lazy" /> : <div className="aspect-square" />}
+                      <span className="flex items-center gap-1 truncate px-1.5 py-1 text-[11px] text-muted-foreground" title={i.projectName}>
+                        <input type="checkbox" checked={picked.includes(i.id)} onChange={() => setPicked((p) => (p.includes(i.id) ? p.filter((x) => x !== i.id) : [...p, i.id]))} data-testid="library-item" />
+                        {i.projectName}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-2 flex items-center gap-2">
+                <LoadingButton type="button" size="sm" pending={pending} disabled={picked.length === 0} onClick={() => run(() => addFromLibraryAction(projectId, picked), () => setPicked([]))} data-testid="library-add">
+                  Thêm {picked.length || ""} ảnh vào dự án
+                </LoadingButton>
+                <span className="text-xs text-muted-foreground">Dùng lại tệp gốc trong kho, không sao chép, không thay đổi dự án khác.</span>
+              </div>
+            </>
+          )}
+          {msg?.message ? <Alert variant={msg.ok ? "success" : "destructive"} className="mt-2">{msg.message}</Alert> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

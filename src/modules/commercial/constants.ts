@@ -118,6 +118,51 @@ const optionalCm = z
     return Math.round(n * 10) / 10;
   });
 
+/** One selectable product size (ST-A.1). Round products use a diameter instead of width × length. */
+export const SIZE_SHAPES = ["RECTANGLE", "SQUARE", "ROUND"] as const;
+export type SizeShape = (typeof SIZE_SHAPES)[number];
+export const projectSizeSchema = z
+  .object({
+    shape: z.enum(SIZE_SHAPES),
+    widthCm: z.number().positive().max(100000).nullable().default(null),
+    heightCm: z.number().positive().max(100000).nullable().default(null),
+    diameterCm: z.number().positive().max(100000).nullable().default(null),
+    source: z.enum(["MATERIAL_LIBRARY", "CUSTOM"]),
+    materialCode: z.enum(MATERIAL_CODES).nullable().default(null),
+  })
+  .superRefine((s, ctx) => {
+    if (s.shape === "ROUND" ? !s.diameterCm : !s.widthCm || !s.heightCm) ctx.addIssue({ code: "custom", message: "Kích thước chưa đủ." });
+    if (s.shape === "SQUARE" && s.widthCm !== s.heightCm) ctx.addIssue({ code: "custom", message: "Hình vuông cần hai cạnh bằng nhau." });
+  })
+  .transform((s) => {
+    const r = (n: number | null) => (n === null ? null : Math.round(n * 10) / 10);
+    const base = s.shape === "ROUND" ? { widthCm: null, heightCm: null, diameterCm: r(s.diameterCm) } : { widthCm: r(s.widthCm), heightCm: r(s.heightCm), diameterCm: null };
+    return { ...s, ...base, label: sizeLabel({ shape: s.shape, ...base }) };
+  });
+export type ProjectSize = z.output<typeof projectSizeSchema>;
+export type ProjectSizeInput = z.input<typeof projectSizeSchema>;
+
+export function sizeLabel(s: { shape: string; widthCm: number | null; heightCm: number | null; diameterCm: number | null }): string {
+  return s.shape === "ROUND" ? `Ø${s.diameterCm} cm` : `${s.widthCm} × ${s.heightCm} cm`;
+}
+/** Identity of a size (same dimensions = same size, whatever its source). */
+export const sizeKey = (s: { shape: string; widthCm: number | null; heightCm: number | null; diameterCm: number | null }) =>
+  s.shape === "ROUND" ? `R:${s.diameterCm}` : `${s.shape === "SQUARE" ? "S" : "X"}:${s.widthCm}x${s.heightCm}`;
+
+/** Material Library sizes (verified rows) → selectable project sizes. */
+export function sizesFromMaterial(code: MaterialCode, sizes: { widthCm: number | null; heightCm: number | null; shape: string | null }[]): ProjectSize[] {
+  const out: ProjectSize[] = [];
+  for (const m of sizes) {
+    const shape: SizeShape = m.shape === "ROUND" || m.shape === "OVAL" ? "ROUND" : m.widthCm !== null && m.widthCm === m.heightCm ? "SQUARE" : "RECTANGLE";
+    if (m.shape === "OVAL" || m.shape === "CUSTOM") continue; // not representable as a simple size; never guessed
+    const parsed = projectSizeSchema.safeParse(
+      shape === "ROUND" ? { shape, diameterCm: m.widthCm, source: "MATERIAL_LIBRARY", materialCode: code } : { shape, widthCm: m.widthCm, heightCm: m.heightCm, source: "MATERIAL_LIBRARY", materialCode: code },
+    );
+    if (parsed.success) out.push(parsed.data);
+  }
+  return out;
+}
+
 export const projectInputSchema = z.object({
   collectionName: z.string().trim().min(1, "Nhập tên bộ sưu tập.").max(160, "Tối đa 160 ký tự."),
   inputMode: z.enum(INPUT_MODES).default("COMMERCIAL"),
@@ -128,6 +173,20 @@ export const projectInputSchema = z.object({
   heightCm: optionalCm,
   sizeNote: optionalText(300),
   status: z.enum(PROJECT_STATUSES).default("DRAFT"),
+  /** ST-A.1: several sizes; duplicates removed. When given, widthCm / heightCm mirror the first size (compatibility). */
+  sizes: z
+    .array(projectSizeSchema)
+    .max(40)
+    .optional()
+    .transform((a) => (a === undefined ? undefined : a.filter((s, i) => a.findIndex((x) => sizeKey(x) === sizeKey(s)) === i))),
+}).transform((v) => {
+  if (v.sizes === undefined) return v;
+  const first = v.sizes[0];
+  return {
+    ...v,
+    widthCm: first ? (first.shape === "ROUND" ? first.diameterCm : first.widthCm) : null,
+    heightCm: first ? (first.shape === "ROUND" ? first.diameterCm : first.heightCm) : null,
+  };
 });
 export type ProjectInput = z.input<typeof projectInputSchema>;
 

@@ -93,3 +93,48 @@ describe("Smart Template ST-A — validation (pure)", () => {
     expect(missingMaterialData(empty, pending, [])).toContain("Ảnh bề mặt đã duyệt");
   });
 });
+
+describe("Smart Template ST-A.1 — sizes (pure)", () => {
+  it("rectangle / square / round; round uses a diameter; labels; invalid sizes refused", async () => {
+    const { projectSizeSchema, sizeKey } = await import("@/modules/commercial/constants");
+    expect(projectSizeSchema.parse({ shape: "RECTANGLE", widthCm: 60, heightCm: 90, source: "CUSTOM" })).toMatchObject({ label: "60 × 90 cm", diameterCm: null });
+    expect(projectSizeSchema.parse({ shape: "ROUND", diameterCm: 100, widthCm: 5, source: "CUSTOM" })).toMatchObject({ label: "Ø100 cm", widthCm: null, heightCm: null, diameterCm: 100 });
+    expect(projectSizeSchema.safeParse({ shape: "SQUARE", widthCm: 60, heightCm: 80, source: "CUSTOM" }).success).toBe(false);
+    expect(projectSizeSchema.safeParse({ shape: "ROUND", source: "CUSTOM" }).success).toBe(false);
+    expect(projectSizeSchema.safeParse({ shape: "RECTANGLE", widthCm: -1, heightCm: 2, source: "CUSTOM" }).success).toBe(false);
+    expect(sizeKey({ shape: "ROUND", widthCm: null, heightCm: null, diameterCm: 100 })).toBe("R:100");
+  });
+
+  it("project sizes: duplicates removed; width / height mirror the first size; no sizes field = columns untouched", () => {
+    const v = projectInputSchema.parse({
+      collectionName: "x",
+      sizes: [
+        { shape: "ROUND", diameterCm: 120, source: "CUSTOM" },
+        { shape: "RECTANGLE", widthCm: 60, heightCm: 90, source: "MATERIAL_LIBRARY", materialCode: "BALI" },
+        { shape: "ROUND", diameterCm: 120, source: "MATERIAL_LIBRARY", materialCode: "CUU" },
+      ],
+    });
+    expect(v.sizes!.map((s) => s.label)).toEqual(["Ø120 cm", "60 × 90 cm"]);
+    expect([v.widthCm, v.heightCm]).toEqual([120, 120]);
+    expect(projectInputSchema.parse({ collectionName: "x", sizes: [] })).toMatchObject({ widthCm: null, heightCm: null, sizes: [] });
+    expect(projectInputSchema.parse({ collectionName: "x", widthCm: 50, heightCm: 70 })).toMatchObject({ widthCm: 50, heightCm: 70 });
+    expect(projectInputSchema.parse({ collectionName: "x", widthCm: 50 }).sizes).toBeUndefined();
+    expect(projectInputSchema.safeParse({ collectionName: "x", sizes: [{}] }).success).toBe(false);
+  });
+
+  it("Material Library sizes become selectable sizes; oval / custom shapes are never guessed", async () => {
+    const { sizesFromMaterial } = await import("@/modules/commercial/constants");
+    expect(
+      sizesFromMaterial("BALI", [
+        { widthCm: 60, heightCm: 90, shape: "RECTANGLE" },
+        { widthCm: 100, heightCm: 100, shape: "ROUND" },
+        { widthCm: 80, heightCm: 80, shape: "SQUARE" },
+        { widthCm: 60, heightCm: 100, shape: "OVAL" },
+      ]).map((s) => [s.label, s.source, s.materialCode]),
+    ).toEqual([
+      ["60 × 90 cm", "MATERIAL_LIBRARY", "BALI"],
+      ["Ø100 cm", "MATERIAL_LIBRARY", "BALI"],
+      ["80 × 80 cm", "MATERIAL_LIBRARY", "BALI"],
+    ]);
+  });
+});

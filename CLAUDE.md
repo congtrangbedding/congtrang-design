@@ -241,6 +241,11 @@ Plan / status: `docs/smart-template/V1.3_UPGRADE_PLAN.md`, `V1.3_FEATURE_MATRIX.
   a linked Master Artwork re-uses its approved file (no copy); source files immutable, replace = new row + superseded
   history, nothing deleted (archive); unknown material specs stay NULL; approvals of material profile / images /
   claims are founder-only (DB triggers); a material never falls back to another material's content; no AI call in ST-A.
+- ST-A.1 (UX): project page = two columns (65 % sources / 35 % product info), image-source mode at the top
+  (`setInputMode`, user action only), grouping method A (`createDesignPerImage`) / B, asset library re-use
+  (`addFromLibrary`: same stored file, no copy), several sizes per project (`CommercialProject.sizes`, migration
+  `20261213090000_v141_project_sizes.sql`; suggestions only from APPROVED material profiles; round = diameter;
+  `widthCm` / `heightCm` mirror the first size for compatibility).
 
 ## Code map (V1.3.5 Smart Artwork Extractor V2.0)
 

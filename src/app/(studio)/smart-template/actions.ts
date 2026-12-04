@@ -13,8 +13,11 @@ import {
   updateMaterialProfile,
 } from "@/modules/commercial/materials";
 import {
+  addFromLibrary,
   addSourceImage,
   archiveProductDesign,
+  createDesignPerImage,
+  setInputMode,
   archiveSourceAsset,
   createCommercialProject,
   createProductDesign,
@@ -55,7 +58,18 @@ function readProject(formData: FormData): ProjectInput {
     heightCm: str(formData.get("heightCm")) ?? null,
     sizeNote: str(formData.get("sizeNote")) ?? null,
     status: (str(formData.get("status")) as ProjectInput["status"]) ?? "DRAFT",
+    ...(formData.has("sizes") ? { sizes: parseSizesField(str(formData.get("sizes"))) } : {}),
   };
+}
+
+/** ST-A.1: the size picker posts its selection as JSON; anything unreadable is rejected by Zod, never repaired. */
+function parseSizesField(v: string | undefined): ProjectInput["sizes"] {
+  try {
+    const parsed: unknown = JSON.parse(v || "[]");
+    return Array.isArray(parsed) ? (parsed as ProjectInput["sizes"]) : ([{}] as never);
+  } catch {
+    return [{}] as never;
+  }
 }
 
 const projectPath = (id: string) => `/smart-template/du-an/${id}`;
@@ -203,6 +217,41 @@ export async function reorderDesignsAction(projectId: string, ids: string[]): Pr
   }
   revalidatePath(projectPath(projectId));
   return { ok: true };
+}
+
+export async function setInputModeAction(projectId: string, mode: "COMMERCIAL" | "ARTWORK"): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await setInputMode(supabase, projectId, mode);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(projectPath(projectId));
+  return { ok: true };
+}
+
+export async function addFromLibraryAction(projectId: string, assetIds: string[], designId?: string | null): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  let n = 0;
+  try {
+    n = (await addFromLibrary(supabase, projectId, assetIds, designId)).length;
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(projectPath(projectId));
+  return { ok: true, message: `Đã thêm ${n} ảnh từ kho (dùng lại tệp gốc, không sao chép).` };
+}
+
+export async function createDesignPerImageAction(projectId: string, assetIds: string[]): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  let n = 0;
+  try {
+    n = (await createDesignPerImage(supabase, projectId, assetIds)).length;
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(projectPath(projectId));
+  return { ok: true, message: `Đã tạo ${n} mẫu (mỗi ảnh một mẫu).` };
 }
 
 // ---------------------------------------------------------------------------

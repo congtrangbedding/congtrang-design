@@ -20,8 +20,13 @@ import {
   updateMaterialProfile,
 } from "@/modules/commercial/materials";
 import {
+  addFromLibrary,
   addSourceImage,
+  approvedMaterialSizes,
   archiveProductDesign,
+  createDesignPerImage,
+  listLibraryAssets,
+  setInputMode,
   archiveSourceAsset,
   createCommercialProject,
   createProductDesign,
@@ -295,5 +300,76 @@ describe("Smart Template ST-A — security", () => {
       const g = await rawQuery<{ ok: boolean }>(`SELECT has_function_privilege('anon', p.oid, 'EXECUTE') AS ok FROM pg_proc p WHERE proname = $1`, [fn]);
       expect(g[0]!.ok, fn).toBe(false);
     }
+  });
+});
+
+describe("Smart Template ST-A.1 — sizes, grouping method A, asset library, input mode", () => {
+  it("several sizes saved and reloaded (round = diameter); first size mirrored to width / height; existing projects untouched", async () => {
+    expect(((await anonClient().rpc("app_health")).data as { smartTemplateA1?: boolean }).smartTemplateA1).toBe(true);
+    const p = await createCommercialProject(ctx.editor, { collectionName: "Nhiều size", widthCm: 50, heightCm: 70 });
+    expect(p).toMatchObject({ sizes: [], widthCm: 50, heightCm: 70 }); // old-style values kept as they are
+    const up = await updateCommercialProject(ctx.editor, p.id, {
+      collectionName: "Nhiều size",
+      sizes: [
+        { shape: "ROUND", diameterCm: 100, source: "CUSTOM" },
+        { shape: "RECTANGLE", widthCm: 60, heightCm: 90, source: "CUSTOM" },
+      ],
+    });
+    expect((up.sizes as { label: string }[]).map((s) => s.label)).toEqual(["Ø100 cm", "60 × 90 cm"]);
+    expect(up).toMatchObject({ widthCm: 100, heightCm: 100 });
+    const cleared = await updateCommercialProject(ctx.editor, p.id, { collectionName: "Nhiều size", sizes: [] });
+    expect(cleared).toMatchObject({ sizes: [], widthCm: null, heightCm: null });
+    expect((await ctx.founder.from("CommercialProject").update({ sizes: { a: 1 } }).eq("id", p.id)).error).not.toBeNull(); // must be an array
+  });
+
+  it("approved Material Library sizes only: a DRAFT profile offers nothing (no invented specification)", async () => {
+    await updateMaterialProfile(ctx.editor, "BALI", { displayName: "Nỉ", availableSizes: [{ label: "60 × 90 cm", widthCm: 60, heightCm: 90, shape: "RECTANGLE" }] });
+    let offer = await approvedMaterialSizes(ctx.founder, ["BALI", "CUU"]);
+    expect(offer.every((m) => m.sizes.length === 0)).toBe(true);
+    await approveMaterialProfile(ctx.founder, "BALI");
+    offer = await approvedMaterialSizes(ctx.founder, ["BALI", "CUU"]);
+    expect(offer.find((m) => m.code === "BALI")!.sizes.map((s) => s.label)).toEqual(["60 × 90 cm"]);
+    expect(offer.find((m) => m.code === "CUU")!.sizes).toEqual([]);
+  });
+
+  it("method A: each selected image becomes its own design; nothing is grouped automatically", async () => {
+    const p = await createCommercialProject(ctx.editor, { collectionName: "Mỗi ảnh một mẫu" });
+    const a = await addSourceImage(ctx.editor, { projectId: p.id, sourceType: "COMMERCIAL_IMAGE" }, await file("tuan-loc.jpg"));
+    const b = await addSourceImage(ctx.editor, { projectId: p.id, sourceType: "LIFESTYLE_IMAGE" }, await file("cay_thong.jpg"));
+    const c = await addSourceImage(ctx.editor, { projectId: p.id, sourceType: "COMMERCIAL_IMAGE" }, await file("x.jpg"));
+    const ds = await createDesignPerImage(ctx.editor, p.id, [a.id, b.id]);
+    expect(ds.map((d) => [d.sampleCode, d.sampleName])).toEqual([["M01", "Tuan loc"], ["M02", "Cay thong"]]);
+    const ws = await getCommercialWorkspace(ctx.founder, p.id);
+    expect(ws.grouping.stats).toMatchObject({ designCount: 2, imageCount: 3, ungroupedCount: 1 });
+    expect(ws.grouping.ungrouped.map((u) => u.id)).toEqual([c.id]);
+  });
+
+  it("asset library: re-uses the stored file of another project (no copy, no change to the other project); duplicates skipped", async () => {
+    const p1 = await createCommercialProject(ctx.editor, { collectionName: "Nguồn" });
+    const img = await addSourceImage(ctx.editor, { projectId: p1.id, sourceType: "PRODUCT_PHOTO" }, await file("goc.jpg"));
+    const p2 = await createCommercialProject(ctx.editor, { collectionName: "Đích" });
+    const lib = await listLibraryAssets(ctx.editor, p2.id);
+    expect(lib.map((l) => l.id)).toEqual([img.id]);
+    expect(lib[0]).toMatchObject({ projectName: "Nguồn" });
+    const objectsBefore = (await rawQuery<{ n: string }>(`SELECT count(*)::text AS n FROM storage.objects WHERE bucket_id = 'homies-commercial'`))[0]!.n;
+    const [linked] = await addFromLibrary(ctx.editor, p2.id, [img.id]);
+    expect(linked).toMatchObject({ projectId: p2.id, storageKey: img.storageKey, sha256: img.sha256, sourceType: "PRODUCT_PHOTO" });
+    expect((await rawQuery<{ n: string }>(`SELECT count(*)::text AS n FROM storage.objects WHERE bucket_id = 'homies-commercial'`))[0]!.n).toBe(objectsBefore);
+    expect(await addFromLibrary(ctx.editor, p2.id, [img.id])).toHaveLength(0); // already in the project
+    expect(await listLibraryAssets(ctx.editor, p2.id)).toHaveLength(0);
+    // Unlinking from p2 keeps p1 and the file intact.
+    await archiveSourceAsset(ctx.editor, linked!.id);
+    expect((await getCommercialWorkspace(ctx.founder, p1.id)).grouping.stats.imageCount).toBe(1);
+    expect(await commercialStorage(ctx.founder).exists(img.storageKey)).toBe(true);
+    await expect(addFromLibrary(ctx.editor, p2.id, [randomUUID()])).rejects.toThrow(/không còn trong kho/);
+  });
+
+  it("input mode changes only by an explicit action; other fields untouched", async () => {
+    const p = await createCommercialProject(ctx.editor, { collectionName: "Chế độ", theme: "Tết Nguyên Đán" });
+    const m = await setInputMode(ctx.editor, p.id, "ARTWORK");
+    expect(m).toMatchObject({ inputMode: "ARTWORK", revision: 2 });
+    const row = (await ctx.founder.from("CommercialProject").select("*").eq("id", p.id).single()).data!;
+    expect(row).toMatchObject({ theme: "Tết Nguyên Đán", collectionName: "Chế độ" });
+    await expect(setInputMode(ctx.editor, p.id, "X" as never)).rejects.toThrow(/không hợp lệ/);
   });
 });

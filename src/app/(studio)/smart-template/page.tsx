@@ -52,9 +52,9 @@ export default async function SmartTemplatePage() {
           <CardContent>
             <ProjectInfoForm
               action={createCommercialProjectAction}
-              compact
+              variant="create"
               submitLabel="Tạo dự án"
-              values={{ collectionName: "", inputMode: "COMMERCIAL", theme: null, materialCodes: [], productShape: null, widthCm: null, heightCm: null, sizeNote: null, status: "DRAFT" }}
+              values={{ collectionName: "", inputMode: "COMMERCIAL", theme: null, materialCodes: [], productShape: null, sizeNote: null, status: "DRAFT" }}
             />
           </CardContent>
         </Card>

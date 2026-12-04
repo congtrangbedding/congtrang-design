@@ -12,8 +12,8 @@ import type { Tables } from "@/lib/supabase/database.types";
 import type { HomiesClient } from "@/lib/supabase/types";
 import { DomainError, assertOk, toDomainError } from "@/modules/knowledge/errors";
 import { fieldErrors } from "@/modules/knowledge/schemas";
-import { UPLOAD_SOURCE_TYPES, designInputSchema, projectInputSchema, type DesignInput, type ProjectInput, type SourceType } from "./constants";
-import { groupByDesign } from "./grouping";
+import { UPLOAD_SOURCE_TYPES, designInputSchema, projectInputSchema, sizesFromMaterial, type DesignInput, type MaterialCode, type ProjectInput, type SourceType } from "./constants";
+import { groupByDesign, suggestSampleCode } from "./grouping";
 
 export type CommercialProject = Tables<"CommercialProject">;
 export type ProductDesign = Tables<"ProductDesign">;
@@ -321,4 +321,117 @@ export async function archiveProductDesign(client: HomiesClient, id: string) {
 export async function reorderProductDesigns(client: HomiesClient, projectId: string, ids: string[]) {
   const { error } = await client.rpc("reorder_product_designs", { p_project_id: projectId, p_ids: ids });
   if (error) throw toDomainError(error);
+}
+
+// ---------------------------------------------------------------------------
+// ST-A.1: asset library, one design per image, input mode, approved sizes
+// ---------------------------------------------------------------------------
+export type LibraryAsset = { id: string; projectName: string; sourceType: string; originalFilename: string | null; width: number; height: number; sha256: string; thumbUrl: string | null };
+
+/**
+ * Existing uploaded images of other commercial projects that are not yet in this project (one entry per file).
+ * Re-using one never copies the file: the new link points to the same private object.
+ */
+export async function listLibraryAssets(client: HomiesClient, projectId: string, limit = 120): Promise<LibraryAsset[]> {
+  const [rows, own, projects] = await Promise.all([
+    client.from("SourceAsset").select("*").eq("storageBucket", BUCKETS.commercial).neq("projectId", projectId).is("archivedAt", null).is("supersededAt", null).order("createdAt", { ascending: false }).limit(1000),
+    client.from("SourceAsset").select("sha256").eq("projectId", projectId),
+    client.from("CommercialProject").select("id, collectionName"),
+  ]);
+  const taken = new Set((own.data ?? []).map((r) => r.sha256));
+  const seen = new Set<string>();
+  const picked = assertOk(rows).filter((a) => !taken.has(a.sha256) && !seen.has(a.sha256) && seen.add(a.sha256)).slice(0, limit);
+  const urls = await commercialStorage(client).signedUrls(picked.map((a) => a.thumbKey).filter((k): k is string => Boolean(k)), SIGNED_URL_SECONDS);
+  const names = new Map((projects.data ?? []).map((p) => [p.id, p.collectionName]));
+  return picked.map((a) => ({
+    id: a.id,
+    projectName: names.get(a.projectId) ?? "",
+    sourceType: a.sourceType,
+    originalFilename: a.originalFilename,
+    width: a.width,
+    height: a.height,
+    sha256: a.sha256,
+    thumbUrl: (a.thumbKey && urls[a.thumbKey]) || null,
+  }));
+}
+
+/** Links existing library images to the project (same stored file; nothing uploaded, copied or deleted). */
+export async function addFromLibrary(client: HomiesClient, projectId: string, assetIds: string[], designId?: string | null) {
+  if (assetIds.length === 0) throw new DomainError("Chưa chọn ảnh nào trong kho.");
+  const sources = assertOk(await client.from("SourceAsset").select("*").in("id", assetIds).eq("storageBucket", BUCKETS.commercial));
+  if (sources.length !== new Set(assetIds).size) throw new DomainError("Một số ảnh không còn trong kho.");
+  const { data: own } = await client.from("SourceAsset").select("sha256").eq("projectId", projectId);
+  const taken = new Set((own ?? []).map((r) => r.sha256));
+  let order = await nextAssetOrder(client, projectId);
+  const added: SourceAsset[] = [];
+  for (const s of sources) {
+    if (taken.has(s.sha256)) continue;
+    taken.add(s.sha256);
+    added.push(
+      assertOk(
+        await client
+          .from("SourceAsset")
+          .insert({
+            projectId,
+            designId: designId || null,
+            sourceType: s.sourceType === "ORIGINAL_ARTWORK" || s.sourceType === "APPROVED_MATERIAL_TRANSFER" ? "COMMERCIAL_IMAGE" : s.sourceType,
+            storageBucket: BUCKETS.commercial,
+            storageKey: s.storageKey,
+            previewKey: s.previewKey,
+            thumbKey: s.thumbKey,
+            originalFilename: s.originalFilename,
+            mimeType: s.mimeType,
+            width: s.width,
+            height: s.height,
+            fileSizeBytes: s.fileSizeBytes,
+            sha256: s.sha256,
+            materialCode: s.materialCode,
+            displayOrder: order++,
+          })
+          .select("*")
+          .single(),
+      ),
+    );
+  }
+  return added;
+}
+
+const nameFromFile = (f: string | null, n: number) => {
+  const base = (f ?? "").replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").trim();
+  const name = base || `Mẫu ${n}`;
+  return (name.charAt(0).toLocaleUpperCase("vi") + name.slice(1)).slice(0, 120);
+};
+
+/** Grouping method A: each selected image becomes its own design (explicit user choice; never inferred). */
+export async function createDesignPerImage(client: HomiesClient, projectId: string, assetIds: string[]) {
+  if (assetIds.length === 0) throw new DomainError("Chưa chọn ảnh nào.");
+  const assets = assertOk(await client.from("SourceAsset").select("id, originalFilename, designId, projectId").in("id", assetIds));
+  const { data: existing } = await client.from("ProductDesign").select("sampleCode").eq("projectId", projectId).is("archivedAt", null);
+  const codes = (existing ?? []).map((d) => d.sampleCode);
+  const created: ProductDesign[] = [];
+  for (const id of assetIds) {
+    const a = assets.find((x) => x.id === id);
+    if (!a || a.projectId !== projectId) throw new DomainError("Ảnh không thuộc dự án này.");
+    const code = suggestSampleCode(codes);
+    codes.push(code);
+    created.push(await createProductDesign(client, projectId, { sampleName: nameFromFile(a.originalFilename, codes.length), sampleCode: code }, [a.id]));
+  }
+  return created;
+}
+
+/** Switches the image source mode of a saved project (user action only; existing projects are never changed otherwise). */
+export async function setInputMode(client: HomiesClient, id: string, inputMode: "COMMERCIAL" | "ARTWORK") {
+  if (inputMode !== "COMMERCIAL" && inputMode !== "ARTWORK") throw new DomainError("Chế độ nguồn ảnh không hợp lệ.");
+  return assertOk(await client.from("CommercialProject").update({ inputMode }).eq("id", id).select("id, inputMode, revision").single());
+}
+
+/** Sizes offered by the Material Library: only APPROVED profiles of the selected materials (nothing invented). */
+export async function approvedMaterialSizes(client: HomiesClient, materialCodes: string[]) {
+  const { data } = await client.from("MaterialProfile").select("code, displayName, approvalStatus, availableSizes").in("code", materialCodes.length ? materialCodes : ["BALI", "CUU", "SILICON"]);
+  return (data ?? []).map((p) => ({
+    code: p.code as MaterialCode,
+    displayName: p.displayName,
+    approved: p.approvalStatus === "APPROVED",
+    sizes: p.approvalStatus === "APPROVED" && Array.isArray(p.availableSizes) ? sizesFromMaterial(p.code as MaterialCode, p.availableSizes as { widthCm: number | null; heightCm: number | null; shape: string | null }[]) : [],
+  }));
 }
