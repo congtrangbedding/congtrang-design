@@ -6,46 +6,76 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/form-controls";
-import { LoadingButton } from "@/components/ui/loading";
-import { CLAIM_SECTION_LABEL, type MaterialPlan } from "@/modules/commercial/material-import";
+import { InlineLoader, LoadingButton } from "@/components/ui/loading";
+import { MATERIAL_CODES, MATERIAL_LABEL } from "@/modules/commercial/constants";
+import { IMPORT_MODES, IMPORT_MODE_LABEL, planWrites, type ImportMode, type ImportPlan, type SectionAction } from "@/modules/commercial/material-import";
+import { SPEC_LABEL } from "@/modules/commercial/material-sections";
 import type { ActionState } from "@/modules/knowledge/errors";
 import { applyMaterialImportAction, previewMaterialImportAction } from "@/app/(studio)/smart-template/actions";
 
-type Preview = { ok: true; warnings: string[]; plan: MaterialPlan[] } | { ok: false; errors: string[] };
+type Preview = { ok: true; warnings: string[]; plan: ImportPlan } | { ok: false; errors: string[] };
+const ACTION: Record<SectionAction, { label: string; variant: "success" | "warning" | "outline" | "default" }> = {
+  FILL: { label: "Bổ sung", variant: "success" },
+  UPDATE: { label: "Cập nhật", variant: "warning" },
+  APPROVE_ONLY: { label: "Ghi nhận duyệt", variant: "success" },
+  NONE: { label: "Không đổi", variant: "outline" },
+  SKIP_APPROVED: { label: "Giữ bản đã duyệt", variant: "default" },
+  NOT_SELECTED: { label: "Không chọn", variant: "outline" },
+};
 
-/** ST-A.1 — paste / load a Material Library JSON, preview every change, then import as DRAFT. */
-export function MaterialImportPanel() {
+/** Material Library JSON import (V1.0 / V2.0): preview every change, choose the scope, confirm, import. */
+export function MaterialImportPanel({ isFounder }: { isFounder: boolean }) {
   const router = useRouter();
   const [raw, setRaw] = useState("");
+  const [mode, setMode] = useState<ImportMode>("FILL_MISSING");
+  const [sel, setSel] = useState<string[]>([]);
+  const [mats, setMats] = useState<string[]>([]);
+  const [approve, setApprove] = useState(false);
+  const [confirmReplace, setConfirmReplace] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [result, setResult] = useState<ActionState | null>(null);
   const [checking, startCheck] = useTransition();
   const [applying, startApply] = useTransition();
 
-  const check = () =>
+  const opts = (o?: Partial<{ mode: ImportMode; sel: string[]; mats: string[]; approve: boolean }>) => ({
+    mode: o?.mode ?? mode,
+    selectedSections: o?.sel ?? sel,
+    selectedMaterials: o?.mats ?? mats,
+    approveContent: o?.approve ?? approve,
+  });
+  const check = (o?: Parameters<typeof opts>[0]) =>
     startCheck(async () => {
       setResult(null);
-      setPreview((await previewMaterialImportAction(raw)) as Preview);
+      setPreview((await previewMaterialImportAction(raw, opts(o))) as Preview);
     });
+  const change = (o: Parameters<typeof opts>[0]) => {
+    if (o?.mode !== undefined) setMode(o.mode);
+    if (o?.sel) setSel(o.sel);
+    if (o?.mats) setMats(o.mats);
+    if (o?.approve !== undefined) setApprove(o.approve);
+    if (o?.mode !== undefined || o?.mats) setConfirmReplace(false);
+    if (preview?.ok) check(o);
+  };
   const apply = () =>
     startApply(async () => {
-      const r = await applyMaterialImportAction(raw);
+      const r = await applyMaterialImportAction(raw, { ...opts(), confirmReplace });
       setResult(r);
       if (r.ok) {
         setPreview(null);
-        setRaw("");
         router.refresh();
       }
     });
-  const total = preview?.ok ? preview.plan.reduce((n, m) => n + m.fieldChanges.length + m.claimsToAdd.length, 0) : 0;
+  const plan = preview?.ok ? preview.plan : null;
+  const writes = plan ? planWrites(plan) : 0;
+  const blocked = mode === "REPLACE_MATERIAL" && (!confirmReplace || mats.length === 0);
 
   return (
     <details className="mb-5 rounded-lg border bg-card p-4" data-testid="material-import">
-      <summary className="cursor-pointer font-medium">Nhập nội dung từ JSON</summary>
+      <summary className="cursor-pointer font-medium">Nhập nội dung từ JSON (V1.0 / V2.0)</summary>
       <div className="mt-3 grid gap-3">
         <p className="text-xs text-muted-foreground">
-          Nội dung được nhập ở trạng thái <strong>Nháp</strong> (hồ sơ đã duyệt sẽ quay về Nháp). Kích thước, hình dạng, ảnh và tên hồ sơ không bị thay
-          đổi; trường không có trong tệp được giữ nguyên. Nhà sáng lập phê duyệt sau khi kiểm tra.
+          Luôn xem trước rồi mới nhập. Giá trị <code>null</code> trong tệp nghĩa là chưa biết: không ghi, không xóa nội dung đang có. Ảnh, kích thước đã xác
+          nhận và thông số đã xác minh không bao giờ bị thay đổi. Xác minh kỹ thuật luôn là bước riêng, không suy ra từ duyệt câu chữ.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -70,13 +100,43 @@ export function MaterialImportPanel() {
             setRaw(e.target.value);
             setPreview(null);
           }}
-          className="min-h-40 font-mono text-xs"
-          placeholder='{ "materials": [ { "code": "BALI", "surface": { "headline": "…", "description": "…" } } ] }'
+          className="min-h-32 font-mono text-xs"
+          placeholder='{ "version": "2.0", "materials": [ { "code": "BALI", "sections": [ … ] } ] }'
           aria-label="Nội dung JSON"
           data-testid="import-json"
         />
+        <fieldset className="grid gap-1.5" data-testid="import-mode">
+          <legend className="mb-1 text-sm font-medium">Chế độ nhập</legend>
+          {IMPORT_MODES.map((m) => (
+            <label key={m} className="inline-flex items-center gap-2 text-sm">
+              <input type="radio" name="import-mode" checked={mode === m} onChange={() => change({ mode: m })} data-testid={`import-mode-${m}`} />
+              {IMPORT_MODE_LABEL[m]}
+              {m === "FILL_MISSING" ? <span className="text-xs text-muted-foreground">(mặc định)</span> : null}
+            </label>
+          ))}
+        </fieldset>
+        {mode === "REPLACE_MATERIAL" ? (
+          <div className="flex flex-wrap items-center gap-3 rounded-md bg-muted/60 p-2 text-sm" data-testid="replace-scope">
+            <span>Chất liệu được thay thế:</span>
+            {MATERIAL_CODES.map((c) => (
+              <label key={c} className="inline-flex items-center gap-1.5">
+                <input type="checkbox" checked={mats.includes(c)} onChange={() => change({ mats: mats.includes(c) ? mats.filter((x) => x !== c) : [...mats, c] })} data-testid={`replace-${c}`} />
+                {MATERIAL_LABEL[c]}
+              </label>
+            ))}
+          </div>
+        ) : null}
+        {isFounder ? (
+          <label className="inline-flex items-start gap-2 text-sm" data-testid="approve-from-file">
+            <input type="checkbox" checked={approve} onChange={(e) => change({ approve: e.target.checked })} className="mt-1" data-testid="import-approve" />
+            <span>
+              Ghi nhận <strong>duyệt câu chữ</strong> theo tệp (chỉ khi tệp ghi <code>contentApproval = APPROVED</code> và nội dung lưu trùng khớp tệp). Không xác minh thông
+              số kỹ thuật.
+            </span>
+          </label>
+        ) : null}
         <div>
-          <LoadingButton type="button" variant="outline" pending={checking} disabled={!raw.trim()} onClick={check} data-testid="import-check">
+          <LoadingButton type="button" variant="outline" pending={checking} disabled={!raw.trim()} onClick={() => check()} data-testid="import-check">
             Kiểm tra &amp; xem trước
           </LoadingButton>
         </div>
@@ -90,61 +150,86 @@ export function MaterialImportPanel() {
             </ul>
           </Alert>
         ) : null}
-        {preview?.ok ? (
+        {plan ? (
           <div className="grid gap-3" data-testid="import-preview">
-            {preview.warnings.map((w, i) => (
-              <Alert key={i} variant="warning">
-                {w}
-              </Alert>
-            ))}
-            {preview.plan.map((m) => (
-              <section key={m.code} className="rounded-md border p-3 text-sm" data-testid={`import-plan-${m.code}`}>
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{m.displayName}</span>
-                  <Badge variant="outline">{m.code}</Badge>
-                  <span className="text-xs text-muted-foreground" data-testid="import-counts">
-                    {m.fieldChanges.length} nội dung hồ sơ · {m.claimsToAdd.length} tiêu đề mới
-                    {m.fieldsUnchanged + m.claimsExisting ? ` · ${m.fieldsUnchanged + m.claimsExisting} mục đã có (bỏ qua)` : ""}
-                  </span>
-                </div>
-                {m.warnings.map((w, i) => (
-                  <p key={i} className="mb-1 text-xs text-warning">
-                    {w}
-                  </p>
-                ))}
-                {m.fieldChanges.length ? (
-                  <dl className="grid gap-1.5">
-                    {m.fieldChanges.map((f) => (
-                      <div key={f.field} className="grid gap-0.5 sm:grid-cols-[12rem_1fr]">
-                        <dt className="text-muted-foreground">{f.label}</dt>
-                        <dd>
-                          {f.from ? <span className="mr-1 text-xs text-muted-foreground line-through">{f.from}</span> : null}
-                          {f.to}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                ) : null}
-                {m.claimsToAdd.length ? (
-                  <ul className="mt-2 grid gap-1">
-                    {m.claimsToAdd.map((c, i) => (
-                      <li key={i} className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline">{CLAIM_SECTION_LABEL[c.section]}</Badge>
-                        <span className="font-medium">{c.text}</span>
+            <p className="text-sm" data-testid="import-summary">
+              <Badge variant="outline">{plan.format}</Badge> {plan.label} · {plan.summary.changedSections} nhóm thay đổi ({plan.summary.changedFields} trường) ·{" "}
+              {plan.summary.approvals} ghi nhận duyệt câu chữ · {plan.summary.unchanged} không đổi · {plan.summary.skippedApproved} giữ bản đã duyệt
+              {plan.summary.notSelected ? ` · ${plan.summary.notSelected} không chọn` : ""} · thông số: {plan.summary.specsSet} ghi, {plan.unknownSpecs} chưa có dữ liệu (giữ nguyên)
+            </p>
+            {preview?.ok ? preview.warnings.map((w, i) => <Alert key={i} variant="warning">{w}</Alert>) : null}
+            {plan.fileContentApproved && !approve ? (
+              <p className="text-xs text-muted-foreground">Tệp ghi nhà sáng lập đã duyệt câu chữ. Nội dung sẽ được nhập ở trạng thái Nháp nếu chưa ghi nhận duyệt.</p>
+            ) : null}
+            {MATERIAL_CODES.map((c) => {
+              const rows = plan.sections.filter((s) => s.materialCode === c);
+              if (!rows.length) return null;
+              return (
+                <section key={c} className="rounded-md border p-3 text-sm" data-testid={`import-plan-${c}`}>
+                  <h4 className="mb-2 font-semibold">{MATERIAL_LABEL[c]}</h4>
+                  <ul className="grid gap-2">
+                    {rows.map((s) => (
+                      <li key={s.key} className="grid gap-1 border-b pb-2 last:border-b-0" data-testid={`import-row-${s.key}`}>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {mode === "UPDATE_SELECTED" ? (
+                            <input type="checkbox" checked={sel.includes(s.key)} onChange={() => change({ sel: sel.includes(s.key) ? sel.filter((x) => x !== s.key) : [...sel, s.key] })} aria-label={`Chọn ${s.key}`} data-testid="import-select" />
+                          ) : null}
+                          <span className="font-medium">
+                            {s.code} · {s.name}
+                          </span>
+                          <Badge variant={ACTION[s.action].variant} data-testid="import-action">
+                            {ACTION[s.action].label}
+                          </Badge>
+                          {s.approveAfter ? <Badge variant="success">→ Câu chữ đã duyệt</Badge> : null}
+                          {s.resetsTechnical ? <Badge variant="warning">Xác minh kỹ thuật sẽ mở lại</Badge> : null}
+                        </div>
+                        {s.changes.length ? (
+                          <dl className="grid gap-0.5 pl-2 text-xs">
+                            {s.changes.map((ch) => (
+                              <div key={ch.field} className="grid gap-1 sm:grid-cols-[9rem_1fr]">
+                                <dt className="text-muted-foreground">{ch.label}</dt>
+                                <dd>
+                                  {ch.from ? <span className="mr-1 text-muted-foreground line-through">{ch.from}</span> : null}
+                                  <span>{ch.to}</span>
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
-                ) : null}
-              </section>
-            ))}
+                </section>
+              );
+            })}
+            {plan.specs.filter((s) => s.action !== "NONE").length ? (
+              <ul className="text-xs">
+                {plan.specs
+                  .filter((s) => s.action !== "NONE")
+                  .map((s) => (
+                    <li key={`${s.materialCode}-${s.kind}-${s.key}`}>
+                      {s.materialCode} · {SPEC_LABEL[s.key] ?? s.key}: {s.action === "SET" ? `ghi “${JSON.stringify(s.value)}” (chờ xác minh)` : "giữ giá trị đã xác minh"}
+                    </li>
+                  ))}
+              </ul>
+            ) : null}
+            {mode === "REPLACE_MATERIAL" ? (
+              <label className="inline-flex items-start gap-2 text-sm text-warning" data-testid="confirm-replace">
+                <input type="checkbox" checked={confirmReplace} onChange={(e) => setConfirmReplace(e.target.checked)} className="mt-1" data-testid="import-confirm-replace" />
+                <span>
+                  Tôi xác nhận thay thế nội dung thương mại của: {mats.length ? mats.map((m) => MATERIAL_LABEL[m as keyof typeof MATERIAL_LABEL]).join(", ") : "(chưa chọn)"}. Bản cũ được giữ trong lịch sử.
+                </span>
+              </label>
+            ) : null}
             <div className="flex flex-wrap items-center gap-2">
-              <LoadingButton type="button" pending={applying} disabled={total === 0} onClick={apply} data-testid="import-apply">
-                Nhập {total} mục vào hồ sơ (Nháp)
+              <LoadingButton type="button" pending={applying} disabled={writes === 0 || blocked || checking} onClick={apply} data-testid="import-apply">
+                Xác nhận nhập {writes} mục
               </LoadingButton>
               <Button type="button" variant="ghost" onClick={() => setPreview(null)}>
                 Hủy
               </Button>
-              {total === 0 ? <span className="text-xs text-muted-foreground">Không có gì mới để nhập.</span> : null}
+              {checking ? <InlineLoader label="Đang tính lại…" /> : null}
+              {writes === 0 ? <span className="text-xs text-muted-foreground" data-testid="import-nothing">Không có gì mới để nhập.</span> : null}
             </div>
           </div>
         ) : null}

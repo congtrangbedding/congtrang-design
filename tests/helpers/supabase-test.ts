@@ -37,9 +37,15 @@ const catalogSeed = () => {
   const ms = st.indexOf('INSERT INTO "MaterialProfile"');
   const me = st.indexOf("DO NOTHING;", ms);
   const materials = ms >= 0 && me > ms ? st.slice(ms, me + "DO NOTHING;".length) : "";
+  // Phase 06 ST-A.2: the 24 content groups (names only; idempotent ON CONFLICT DO NOTHING).
+  const v143 = readFileSync(path.resolve(import.meta.dirname, "../../supabase/migrations/20261215090000_v143_material_content_sections.sql"), "utf8");
+  const gs = v143.indexOf('INSERT INTO "MaterialContentSection"');
+  const ge = v143.indexOf("DO NOTHING;", gs);
+  const groups = gs >= 0 && ge > gs ? v143.slice(gs, ge + "DO NOTHING;".length) : "";
   return `${v120}
 ${v121}
-${materials}`;
+${materials}
+${groups}`;
 };
 const seedSql = () => [...SEED_SQL.map((f) => readFileSync(f, "utf8")), catalogSeed()].join("\n");
 const BUCKET_IDS = ["homies-references", "homies-previews", "homies-candidates", "homies-commercial"];
@@ -132,7 +138,7 @@ export async function resetLocalData(): Promise<void> {
   }
   await withPg(async (c) => {
     await c.query(
-      'TRUNCATE "MaterialClaim", "MaterialImage", "MaterialProfileEvent", "MaterialProfile", "SourceAsset", "ProductDesign", "CommercialProject", "CreativeAutoBrief", "CreativeOption", "ReferenceNormalization", "ReferenceRegionDetection", "ReferenceArtworkAnalysis", "ArtworkExportEvent", "MasterArtworkEvent", "MasterArtwork", "MasterCollection", private."IdentifierCounter", "GoldenPromotion", "CollectionApproval", "ArtworkApproval", "QualityLoopRun", "ArtworkPairwisePreference", "FounderArtworkEvaluation", "ArtworkAiEvaluation", "ArtworkHumanCheck", "ArtworkQcReport", "ArtworkSelectionEvent", "ArtworkTechnicalCheck", "ArtworkRefinementRequest", "ArtworkVersion", "ArtworkCandidate", "ArtworkGenerationAttempt", "ArtworkGenerationJob", "ArtworkContextConfirmation", "GenerationPrompt", "ArtworkPlan", "DesignBrief", "CreativeConcept", "CreativeRun", "CreativeContextSnapshot", "AiUsageLog", "RuleProposal", "DesignProject", "EvaluationRubric", "_RuleSourceEvaluations", "_ExpertRuleToProductLine", "ExpertRule", "ExpertEvaluation", "ReferenceArtwork", "ProductLine", "ApplicationSetting" CASCADE',
+      'TRUNCATE "MaterialContentEvent", "MaterialSpecification", "MaterialContentSection", "MaterialClaim", "MaterialImage", "MaterialProfileEvent", "MaterialProfile", "SourceAsset", "ProductDesign", "CommercialProject", "CreativeAutoBrief", "CreativeOption", "ReferenceNormalization", "ReferenceRegionDetection", "ReferenceArtworkAnalysis", "ArtworkExportEvent", "MasterArtworkEvent", "MasterArtwork", "MasterCollection", private."IdentifierCounter", "GoldenPromotion", "CollectionApproval", "ArtworkApproval", "QualityLoopRun", "ArtworkPairwisePreference", "FounderArtworkEvaluation", "ArtworkAiEvaluation", "ArtworkHumanCheck", "ArtworkQcReport", "ArtworkSelectionEvent", "ArtworkTechnicalCheck", "ArtworkRefinementRequest", "ArtworkVersion", "ArtworkCandidate", "ArtworkGenerationAttempt", "ArtworkGenerationJob", "ArtworkContextConfirmation", "GenerationPrompt", "ArtworkPlan", "DesignBrief", "CreativeConcept", "CreativeRun", "CreativeContextSnapshot", "AiUsageLog", "RuleProposal", "DesignProject", "EvaluationRubric", "_RuleSourceEvaluations", "_ExpertRuleToProductLine", "ExpertRule", "ExpertEvaluation", "ReferenceArtwork", "ProductLine", "ApplicationSetting" CASCADE',
     );
     await c.query(seedSql());
   });

@@ -10,6 +10,14 @@ import {
   applyMaterialImport,
   approveMaterialProfile,
   previewMaterialImport,
+  replaceSectionImage,
+  setSectionContentApproval,
+  setSectionImage,
+  setSectionTechnicalVerification,
+  setSpecificationValue,
+  updateSectionContent,
+  verifySpecification,
+  type SectionEditInput,
   reviewMaterialImage,
   setMaterialClaimStatus,
   updateMaterialProfile,
@@ -32,6 +40,7 @@ import {
   updateSourceAsset,
   type UploadedFile,
 } from "@/modules/commercial/projects";
+import type { ImportOptions } from "@/modules/commercial/material-import";
 import { DomainError, type ActionState } from "@/modules/knowledge/errors";
 
 /** Phase 06 Smart Template ST-A server actions. No AI call in any of them. */
@@ -351,22 +360,111 @@ export async function setMaterialClaimStatusAction(code: string, id: string, sta
   return { ok: true };
 }
 
-// ST-A.1: Material Library JSON import (preview first; the server recomputes the plan when applying).
-export async function previewMaterialImportAction(raw: string) {
-  const { supabase } = await requireMember();
-  return previewMaterialImport(supabase, raw);
+// Material Library JSON import V1.0 / V2.0 (preview first; the server recomputes the plan when applying).
+export async function previewMaterialImportAction(raw: string, opt: ImportOptions) {
+  const { supabase, role } = await requireMember();
+  return previewMaterialImport(supabase, raw, { ...opt, approveContent: Boolean(opt.approveContent) && role === "FOUNDER" });
 }
 
-export async function applyMaterialImportAction(raw: string): Promise<ActionState> {
+export async function applyMaterialImportAction(raw: string, opt: ImportOptions & { confirmReplace?: boolean }): Promise<ActionState> {
   const { supabase, role } = await requireMember();
   if (role === "VIEWER") return { ok: false, message: "Bạn có quyền chỉ xem." };
   let r;
   try {
-    r = await applyMaterialImport(supabase, raw);
+    r = await applyMaterialImport(supabase, raw, { ...opt, isFounder: role === "FOUNDER" });
   } catch (e) {
     return toState(e);
   }
   revalidatePath("/smart-template/chat-lieu");
-  for (const m of r.plan) revalidatePath(materialPath(m.code));
-  return { ok: true, message: `Đã nhập ${r.fields} nội dung hồ sơ và ${r.claims} tiêu đề ở trạng thái Nháp. Nhà sáng lập cần phê duyệt trước khi dùng.` };
+  for (const c of ["BALI", "CUU", "SILICON"]) revalidatePath(materialPath(c));
+  const parts = [`${r.sections} nhóm nội dung được cập nhật`];
+  if (r.approvals) parts.push(`${r.approvals} nhóm ghi nhận duyệt câu chữ theo tệp`);
+  if (r.specs) parts.push(`${r.specs} thông số (chờ xác minh)`);
+  if (r.taglines) parts.push(`${r.taglines} khẩu hiệu (nháp)`);
+  return { ok: true, message: `Đã nhập: ${parts.join(" · ")}. Xác minh kỹ thuật vẫn ở trạng thái Chờ xác minh.` };
+}
+
+// ---------------------------------------------------------------------------
+// ST-A.2: content groups
+// ---------------------------------------------------------------------------
+export async function updateSectionContentAction(code: string, id: string, input: SectionEditInput, revision?: number): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await updateSectionContent(supabase, id, input, revision);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(materialPath(code));
+  return { ok: true, message: "Đã lưu. Nhóm nội dung trở về Nháp và Chờ xác minh." };
+}
+
+export async function setSectionContentApprovalAction(code: string, id: string, approved: boolean): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await setSectionContentApproval(supabase, id, approved);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(materialPath(code));
+  return { ok: true };
+}
+
+export async function setSectionTechnicalAction(code: string, id: string, status: "VERIFIED" | "REJECTED" | "PENDING", note: string | null): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await setSectionTechnicalVerification(supabase, id, status, note);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(materialPath(code));
+  return { ok: true };
+}
+
+export async function setSectionImageAction(code: string, id: string, imageId: string | null): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await setSectionImage(supabase, id, imageId);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(materialPath(code));
+  return { ok: true };
+}
+
+export async function replaceSectionImageAction(formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  const code = str(formData.get("materialCode")) ?? "";
+  try {
+    const file = await readFile(formData);
+    if (!file) throw new DomainError("Chưa chọn ảnh.");
+    await replaceSectionImage(supabase, str(formData.get("sectionId")) ?? "", file);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(materialPath(code));
+  return { ok: true, message: "Đã gắn ảnh mới (chờ duyệt). Ảnh cũ vẫn trong thư viện." };
+}
+
+export async function setSpecificationAction(code: string, kind: "SPEC" | "FEATURE", key: string, raw: string): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  const v = raw.trim();
+  const value = v === "có" || v === "true" ? true : v === "không" || v === "false" ? false : v !== "" && !Number.isNaN(Number(v.replace(",", "."))) ? Number(v.replace(",", ".")) : v;
+  try {
+    await setSpecificationValue(supabase, { materialCode: code, kind, key, value });
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(materialPath(code));
+  return { ok: true };
+}
+
+export async function verifySpecificationAction(code: string, id: string, status: "VERIFIED" | "REJECTED" | "PENDING", note: string | null): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await verifySpecification(supabase, id, status, note);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(materialPath(code));
+  return { ok: true };
 }

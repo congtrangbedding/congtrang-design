@@ -97,13 +97,16 @@ export function MaterialProfileForm({ profile, canApprove }: { profile: Profile;
         <Field label="Tên hiển thị" htmlFor="displayName" required error={fieldErrors.displayName}>
           <Input id="displayName" name="displayName" defaultValue={profile.displayName} maxLength={80} required />
         </Field>
-        <div className="grid gap-4 md:grid-cols-2">
-          {text("description", "Mô tả chất liệu")}
-          {text("surfaceDescription", "Bề mặt")}
-          {text("edgeDescription", "Đường viền / mép")}
-          {text("backingDescription", "Mặt sau")}
-        </div>
-        {text("careInstructions", "Hướng dẫn vệ sinh", "Chỉ ghi hướng dẫn đã kiểm chứng (không tự thêm “giặt máy”, “chống thấm”…).")}
+        <details className="rounded-md border px-3 py-2" data-testid="legacy-texts">
+          <summary className="cursor-pointer text-sm text-muted-foreground">Mô tả cũ (V1.0) — giữ nguyên, nội dung thương mại chính nằm ở 8 nhóm F01–F08</summary>
+          <div className="mt-3 grid gap-4 md:grid-cols-2">
+            {text("description", "Mô tả chất liệu")}
+            {text("surfaceDescription", "Bề mặt")}
+            {text("edgeDescription", "Đường viền / mép")}
+            {text("backingDescription", "Mặt sau")}
+          </div>
+          <div className="mt-4">{text("careInstructions", "Hướng dẫn vệ sinh", "Chỉ ghi hướng dẫn đã kiểm chứng (không tự thêm “giặt máy”, “chống thấm”…).")}</div>
+        </details>
         <Field label="Kích thước đã xác minh" htmlFor="availableSizes" hint="Ví dụ: 60x90, 80x120, Ø100. Không suy ra từ ảnh." error={fieldErrors.availableSizes}>
           <Input id="availableSizes" name="availableSizes" defaultValue={sizes} data-testid="material-sizes" />
         </Field>

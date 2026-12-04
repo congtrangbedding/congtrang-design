@@ -5,7 +5,7 @@
  * another material's content.
  */
 import { commercialStorage } from "@/lib/storage/supabase";
-import type { Tables } from "@/lib/supabase/database.types";
+import type { Json, Tables } from "@/lib/supabase/database.types";
 import type { HomiesClient } from "@/lib/supabase/types";
 import { DomainError, assertOk, toDomainError } from "@/modules/knowledge/errors";
 import { fieldErrors } from "@/modules/knowledge/schemas";
@@ -16,10 +16,10 @@ import {
   materialProfileInputSchema,
   type ClaimKind,
   type MaterialCode,
-  type MaterialImageCategory,
   type MaterialProfileInput,
 } from "./constants";
-import { CLAIM_SECTIONS, parseMaterialLibraryJson, planMaterialImport, type ProfileField } from "./material-import";
+import { CLAIM_SECTIONS, parseMaterialLibraryJson, planMaterialImport, type CurrentSection, type ImportOptions } from "./material-import";
+import { SPEC_KEYS, sectionDef } from "./material-sections";
 import { storeCommercialImage, type UploadedFile } from "./projects";
 
 export type MaterialProfile = Tables<"MaterialProfile">;
@@ -29,40 +29,53 @@ export type MaterialImageView = MaterialImage & { thumbUrl: string | null; previ
 
 export const isMaterialCode = (v: string): v is MaterialCode => (MATERIAL_CODES as readonly string[]).includes(v);
 
-/** Fields a material needs before its content can be used in exports (shown as missing-data warnings). */
-export function missingMaterialData(p: MaterialProfile, images: Pick<MaterialImage, "category" | "approvalStatus" | "archivedAt">[], claims: Pick<MaterialClaim, "kind" | "status">[]) {
+export type MaterialContentSection = Tables<"MaterialContentSection">;
+export type MaterialSpecification = Tables<"MaterialSpecification">;
+
+/**
+ * What a material still lacks before production (shown as warnings; nothing is ever filled in automatically).
+ * The four statuses stay separate: wording approved, image approved, specification verified, verified sizes.
+ */
+export function missingMaterialData(
+  p: Pick<MaterialProfile, "availableSizes" | "approvalStatus">,
+  sections: Pick<MaterialContentSection, "headline" | "shortDescription" | "contentApproval" | "technicalVerification" | "imageId">[],
+  images: Pick<MaterialImage, "id" | "approvalStatus" | "archivedAt">[],
+) {
   const missing: string[] = [];
-  if (!p.description) missing.push("Mô tả chất liệu");
-  if (!p.surfaceDescription) missing.push("Mô tả bề mặt");
-  if (!p.edgeDescription) missing.push("Mô tả đường viền");
-  if (!p.backingDescription) missing.push("Mô tả mặt sau");
-  if (!p.careInstructions) missing.push("Hướng dẫn vệ sinh");
+  const empty = sections.filter((x) => !x.headline || !x.shortDescription).length;
+  const draft = sections.filter((x) => x.headline && x.shortDescription && x.contentApproval !== "APPROVED").length;
+  const unverified = sections.filter((x) => x.technicalVerification !== "VERIFIED").length;
+  const noImage = sections.filter((x) => {
+    const img = images.find((i) => i.id === x.imageId);
+    return !img || img.archivedAt || img.approvalStatus !== "APPROVED";
+  }).length;
+  if (empty) missing.push(`${empty}/8 nhóm chưa có nội dung`);
+  if (draft) missing.push(`${draft} nhóm chưa duyệt câu chữ`);
+  if (noImage) missing.push(`${noImage} nhóm chưa có ảnh đã duyệt`);
+  if (unverified) missing.push(`${unverified} nhóm chưa xác minh thông số`);
   if (!Array.isArray(p.availableSizes) || p.availableSizes.length === 0) missing.push("Kích thước đã xác minh");
-  const approved = (c: MaterialImageCategory) => images.some((i) => i.category === c && i.approvalStatus === "APPROVED" && !i.archivedAt);
-  if (!approved("SURFACE")) missing.push("Ảnh bề mặt đã duyệt");
-  if (!approved("EDGE")) missing.push("Ảnh đường viền đã duyệt");
-  if (!approved("BACKING")) missing.push("Ảnh mặt sau đã duyệt");
-  if (!approved("CLEANING")) missing.push("Ảnh vệ sinh đã duyệt");
-  if (!claims.some((c) => c.kind === "HEADLINE" && c.status === "APPROVED")) missing.push("Tiêu đề đã duyệt");
-  if (p.approvalStatus !== "APPROVED") missing.push("Phê duyệt hồ sơ");
+  if (p.approvalStatus !== "APPROVED") missing.push("Phê duyệt hồ sơ (kích thước, hình dạng)");
   return missing;
 }
 
 export async function listMaterials(client: HomiesClient) {
-  const [profiles, images, claims] = await Promise.all([
+  const [profiles, images, sections] = await Promise.all([
     client.from("MaterialProfile").select("*"),
-    client.from("MaterialImage").select("materialCode, category, approvalStatus, archivedAt"),
-    client.from("MaterialClaim").select("materialCode, kind, status"),
+    client.from("MaterialImage").select("id, materialCode, category, approvalStatus, archivedAt"),
+    client.from("MaterialContentSection").select("materialCode, headline, shortDescription, contentApproval, technicalVerification, imageId"),
   ]);
   const rows = assertOk(profiles).sort((a, b) => MATERIAL_CODES.indexOf(a.code as MaterialCode) - MATERIAL_CODES.indexOf(b.code as MaterialCode));
   return rows.map((p) => {
     const imgs = (images.data ?? []).filter((i) => i.materialCode === p.code);
-    const cls = (claims.data ?? []).filter((c) => c.materialCode === p.code);
+    const secs = (sections.data ?? []).filter((c) => c.materialCode === p.code);
     return {
       profile: p,
       imageCount: imgs.filter((i) => !i.archivedAt).length,
       approvedImageCount: imgs.filter((i) => !i.archivedAt && i.approvalStatus === "APPROVED").length,
-      missing: missingMaterialData(p, imgs, cls),
+      sectionCount: secs.length,
+      contentApproved: secs.filter((x) => x.contentApproval === "APPROVED").length,
+      technicalVerified: secs.filter((x) => x.technicalVerification === "VERIFIED").length,
+      missing: missingMaterialData(p, secs, imgs),
     };
   });
 }
@@ -70,11 +83,13 @@ export async function listMaterials(client: HomiesClient) {
 export async function getMaterial(client: HomiesClient, code: string) {
   if (!isMaterialCode(code)) throw new DomainError("Không tìm thấy chất liệu.");
   // Only this material's rows are ever loaded (no fallback to another material).
-  const [profile, images, claims, events] = await Promise.all([
+  const [profile, images, claims, events, sections, specs] = await Promise.all([
     client.from("MaterialProfile").select("*").eq("code", code).maybeSingle(),
     client.from("MaterialImage").select("*").eq("materialCode", code).order("createdAt"),
     client.from("MaterialClaim").select("*").eq("materialCode", code).order("createdAt"),
     client.from("MaterialProfileEvent").select("id, action, revision, actorId, createdAt").eq("materialCode", code).order("createdAt", { ascending: false }).limit(30),
+    client.from("MaterialContentSection").select("*").eq("materialCode", code).order("code"),
+    client.from("MaterialSpecification").select("*").eq("materialCode", code).order("kind").order("key"),
   ]);
   const p = assertOk(profile);
   const imageRows = assertOk(images);
@@ -82,7 +97,16 @@ export async function getMaterial(client: HomiesClient, code: string) {
   const urls = await commercialStorage(client).signedUrls(keys, 60 * 60);
   const views: MaterialImageView[] = imageRows.map((i) => ({ ...i, thumbUrl: urls[i.thumbKey] ?? null, previewUrl: urls[i.previewKey] ?? null }));
   const claimRows = assertOk(claims);
-  return { profile: p, images: views, claims: claimRows, events: assertOk(events), missing: missingMaterialData(p, imageRows, claimRows) };
+  const sectionRows = assertOk(sections);
+  return {
+    profile: p,
+    images: views,
+    claims: claimRows,
+    events: assertOk(events),
+    sections: sectionRows,
+    specs: assertOk(specs),
+    missing: missingMaterialData(p, sectionRows, imageRows),
+  };
 }
 
 /** Saves the profile text / verified sizes. An approved profile returns to DRAFT on any content change (DB trigger). */
@@ -146,44 +170,123 @@ export async function setMaterialClaimStatus(client: HomiesClient, id: string, s
 }
 
 // ---------------------------------------------------------------------------
-// ST-A.1: JSON content import (DRAFT only; founder approval stays in the app)
+// ST-A.2: content groups F01–F08 (wording, image, technical verification — separate states)
 // ---------------------------------------------------------------------------
-async function currentForImport(client: HomiesClient) {
-  const [profiles, claims] = await Promise.all([
-    client.from("MaterialProfile").select("code, displayName, approvalStatus, description, surfaceDescription, edgeDescription, backingDescription, careInstructions"),
-    client.from("MaterialClaim").select("materialCode, kind, section, text, status"),
-  ]);
-  return { profiles: assertOk(profiles), claims: assertOk(claims) };
+const SECTION_TEXT_FIELDS = ["headline", "emphasis", "shortDescription", "detailedDescription", "requiredImage"] as const;
+export type SectionEditInput = Partial<Record<(typeof SECTION_TEXT_FIELDS)[number], string | null>> & { patternSync?: string | null };
+
+/** Edits wording: the DB guard returns the group to DRAFT + technical PENDING (history logged). */
+export async function updateSectionContent(client: HomiesClient, id: string, input: SectionEditInput, expectedRevision?: number) {
+  const update: Partial<Record<(typeof SECTION_TEXT_FIELDS)[number] | "patternSync", string | null>> = {};
+  for (const f of SECTION_TEXT_FIELDS) {
+    if (input[f] === undefined) continue;
+    const v = input[f]?.trim() || null;
+    const max = f === "detailedDescription" ? 2000 : f === "shortDescription" ? 1000 : f === "requiredImage" ? 500 : 200;
+    if (v && v.length > max) throw new DomainError(`Tối đa ${max} ký tự.`, { [f]: `Tối đa ${max} ký tự.` });
+    update[f] = v;
+  }
+  if (input.patternSync !== undefined) {
+    if (input.patternSync && !["ALLOWED", "CONDITIONAL", "DISABLED"].includes(input.patternSync)) throw new DomainError("Pattern Sync không hợp lệ.");
+    update.patternSync = input.patternSync || null;
+  }
+  let q = client.from("MaterialContentSection").update(update).eq("id", id);
+  if (expectedRevision !== undefined) q = q.eq("revision", expectedRevision);
+  const { data, error } = await q.select("*");
+  if (error) throw toDomainError(error);
+  if (!data?.length) throw new DomainError("Nhóm nội dung vừa được sửa ở nơi khác. Hãy tải lại trang trước khi lưu.");
+  return data[0]!;
 }
 
-export async function previewMaterialImport(client: HomiesClient, raw: string) {
+/** Founder only (DB guard). APPROVED = wording approved; it never verifies the technical claims. */
+export async function setSectionContentApproval(client: HomiesClient, id: string, approved: boolean) {
+  return assertOk(
+    await client.from("MaterialContentSection").update({ contentApproval: approved ? "APPROVED" : "DRAFT", contentApprovalSource: approved ? "IN_APP" : null }).eq("id", id).select("*").single(),
+  );
+}
+
+/** Founder only (DB guard). Separate from content approval. */
+export async function setSectionTechnicalVerification(client: HomiesClient, id: string, status: "VERIFIED" | "REJECTED" | "PENDING", note: string | null) {
+  if (status !== "PENDING" && !note?.trim()) throw new DomainError("Ghi rõ căn cứ xác minh (ví dụ: kết quả thử nghiệm, tài liệu nhà cung cấp).", { note: "Bắt buộc." });
+  return assertOk(
+    await client.from("MaterialContentSection").update({ technicalVerification: status, technicalNote: note?.trim().slice(0, 1000) || null }).eq("id", id).select("*").single(),
+  );
+}
+
+/** Links an existing image of the same material (the image keeps its own approval status). */
+export async function setSectionImage(client: HomiesClient, id: string, imageId: string | null) {
+  return assertOk(await client.from("MaterialContentSection").update({ imageId }).eq("id", id).select("*").single());
+}
+
+/** "Thay ảnh": uploads a new material photo (PENDING review) and links it; the previous image is kept in the library. */
+export async function replaceSectionImage(client: HomiesClient, id: string, file: UploadedFile) {
+  const sec = assertOk(await client.from("MaterialContentSection").select("id, materialCode, code").eq("id", id).maybeSingle());
+  const def = sectionDef(sec.code)!;
+  const img = await addMaterialImage(client, { materialCode: sec.materialCode, category: def.imageCategory, label: `${def.code} · ${def.name}` }, file);
+  return setSectionImage(client, id, img.id);
+}
+
+/** Technical value entered in the app (PENDING until the founder verifies it). null is never stored. */
+export async function setSpecificationValue(client: HomiesClient, input: { materialCode: string; kind: "SPEC" | "FEATURE"; key: string; value: unknown }) {
+  if (!isMaterialCode(input.materialCode)) throw new DomainError("Không tìm thấy chất liệu.");
+  const allowed = (SPEC_KEYS[input.kind] as readonly string[]).includes(input.key);
+  if (!allowed) throw new DomainError("Thông số không có trong danh mục.");
+  if (input.value === null || input.value === undefined || input.value === "") throw new DomainError("Chưa nhập giá trị (để trống = chưa biết, không lưu).");
+  const { data: existing } = await client.from("MaterialSpecification").select("id").eq("materialCode", input.materialCode).eq("kind", input.kind).eq("key", input.key).maybeSingle();
+  if (existing) return assertOk(await client.from("MaterialSpecification").update({ value: input.value as NonNullable<Json>, source: "IN_APP" }).eq("id", existing.id).select("*").single());
+  return assertOk(await client.from("MaterialSpecification").insert({ materialCode: input.materialCode, kind: input.kind, key: input.key, value: input.value as NonNullable<Json>, source: "IN_APP" }).select("*").single());
+}
+
+export async function verifySpecification(client: HomiesClient, id: string, status: "VERIFIED" | "REJECTED" | "PENDING", note: string | null) {
+  return assertOk(await client.from("MaterialSpecification").update({ status, note: note?.trim().slice(0, 1000) || null }).eq("id", id).select("*").single());
+}
+
+// ---------------------------------------------------------------------------
+// JSON import V1.0 / V2.0 (preview → explicit confirmation → apply; plan always recomputed on the server)
+// ---------------------------------------------------------------------------
+async function currentForImport(client: HomiesClient) {
+  const [sections, specs, claims] = await Promise.all([
+    client.from("MaterialContentSection").select("*"),
+    client.from("MaterialSpecification").select("materialCode, kind, key, value, status"),
+    client.from("MaterialClaim").select("materialCode, kind, section, text, status"),
+  ]);
+  return { sections: assertOk(sections) as unknown as CurrentSection[], specs: assertOk(specs), claims: assertOk(claims) };
+}
+
+export async function previewMaterialImport(client: HomiesClient, raw: string, opt: ImportOptions) {
   const parsed = parseMaterialLibraryJson(raw);
   if (!parsed.ok) return parsed;
   const cur = await currentForImport(client);
-  return { ok: true as const, warnings: parsed.warnings, plan: planMaterialImport(parsed.data, cur.profiles, cur.claims) };
+  return { ok: true as const, warnings: parsed.warnings, plan: planMaterialImport(parsed.data, cur, opt) };
 }
 
-/**
- * Applies the plan computed now (never a plan sent by the browser): changed profile texts in one update per material
- * (approved → DRAFT by the trigger, history logged), new headlines as DRAFT claims. Sizes, shapes, names, images untouched.
- */
-export async function applyMaterialImport(client: HomiesClient, raw: string) {
+export async function applyMaterialImport(client: HomiesClient, raw: string, opt: ImportOptions & { confirmReplace?: boolean; isFounder: boolean }) {
   const parsed = parseMaterialLibraryJson(raw);
   if (!parsed.ok) throw new DomainError(parsed.errors.join(" "));
-  const cur = await currentForImport(client);
-  const plan = planMaterialImport(parsed.data, cur.profiles, cur.claims);
-  let fields = 0;
-  let claims = 0;
-  for (const m of plan) {
-    if (m.fieldChanges.length) {
-      const update: Partial<Record<ProfileField, string>> = Object.fromEntries(m.fieldChanges.map((f) => [f.field, f.to]));
-      assertOk(await client.from("MaterialProfile").update(update).eq("code", m.code).select("code").single());
-      fields += m.fieldChanges.length;
-    }
-    for (const c of m.claimsToAdd) {
-      assertOk(await client.from("MaterialClaim").insert({ materialCode: m.code, kind: c.kind, section: c.section, text: c.text }).select("id").single());
-      claims++;
-    }
+  if (opt.mode === "REPLACE_MATERIAL" && (!opt.confirmReplace || !(opt.selectedMaterials ?? []).length)) {
+    throw new DomainError("Hãy chọn chất liệu và xác nhận phạm vi thay thế.");
   }
-  return { fields, claims, plan };
+  if (opt.approveContent && !opt.isFounder) throw new DomainError("Chỉ nhà sáng lập được ghi nhận duyệt câu chữ theo tệp.");
+  const cur = await currentForImport(client);
+  const plan = planMaterialImport(parsed.data, cur, opt);
+  let sections = 0;
+  let approvals = 0;
+  for (const s of plan.sections) {
+    if (!s.changes.length && !s.approveAfter) continue;
+    const r = await client.rpc("import_material_section", { p_id: s.id, p_fields: s.write as Json, p_approve: s.approveAfter, p_ref: plan.approvalRef ?? "" }).single();
+    if (r.error) throw toDomainError(r.error);
+    if (s.changes.length) sections++;
+    if (s.approveAfter) approvals++;
+  }
+  let specs = 0;
+  for (const sp of plan.specs.filter((x) => x.action === "SET")) {
+    const { data: existing } = await client.from("MaterialSpecification").select("id, status").eq("materialCode", sp.materialCode).eq("kind", sp.kind).eq("key", sp.key).maybeSingle();
+    if (existing?.status === "VERIFIED") continue; // never overwrite a verified value
+    if (existing) assertOk(await client.from("MaterialSpecification").update({ value: sp.value as NonNullable<Json>, source: "IMPORT_FILE" }).eq("id", existing.id).select("id").single());
+    else assertOk(await client.from("MaterialSpecification").insert({ materialCode: sp.materialCode, kind: sp.kind, key: sp.key, value: sp.value as NonNullable<Json>, source: "IMPORT_FILE" }).select("id").single());
+    specs++;
+  }
+  for (const t of plan.taglines) {
+    assertOk(await client.from("MaterialClaim").insert({ materialCode: t.materialCode, kind: "HEADLINE", section: "TAGLINE", text: t.text }).select("id").single());
+  }
+  return { sections, approvals, specs, taglines: plan.taglines.length, plan };
 }

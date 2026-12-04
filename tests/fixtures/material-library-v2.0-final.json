@@ -1,0 +1,540 @@
+{
+  "libraryName": "HOMIES MATERIAL LIBRARY",
+  "version": "2.0",
+  "format": "CANONICAL_CONTENT_EXCHANGE",
+  "approvedDate": "2026-12-04",
+  "contentApproval": "APPROVED",
+  "productionStatus": "REVIEW_REQUIRED",
+  "importPolicy": {
+    "defaultMode": "FILL_MISSING",
+    "preserveExistingImages": true,
+    "preserveExistingApprovals": true,
+    "preserveExistingVerifiedSpecifications": true,
+    "overwriteApprovedContent": false,
+    "requirePreview": true,
+    "requireExplicitConfirmation": true,
+    "nullMeans": "UNKNOWN_DO_NOT_OVERWRITE",
+    "technicalApprovalFromContentApproval": false
+  },
+  "materials": [
+    {
+      "code": "BALI",
+      "name": "Bali",
+      "material": "Nỉ",
+      "technicalSpecifications": {
+        "thicknessMm": null,
+        "weight40x60g": null,
+        "dryingTime": null,
+        "waterAbsorption": null,
+        "availableSizes": null
+      },
+      "verifiedFeatures": {
+        "rubberDotsBacking": null,
+        "slipResistance": null,
+        "waterAbsorption": null,
+        "quickDry": null,
+        "handWash": null,
+        "machineWash": null,
+        "vacuum": null,
+        "robotVacuum": null,
+        "dirtResistance": null
+      },
+      "sections": [
+        {
+          "code": "F01",
+          "legacyDisplayCode": "B01",
+          "section": "SURFACE",
+          "name": "Chất liệu bề mặt",
+          "headline": "CHẤT LIỆU NỈ BALI",
+          "emphasis": "MỊN MÀNG, SẮC NÉT",
+          "shortDescription": "Chất liệu nỉ Bali với kết cấu sợi nhỏ, bề mặt mịn, thể hiện màu sắc và họa tiết sinh động.",
+          "detailedDescription": "Bề mặt nỉ với kết cấu sợi nhỏ mang đến cảm giác dễ chịu khi tiếp xúc, kết hợp công nghệ in họa tiết tạo điểm nhấn cho không gian sống.",
+          "requiredImage": "Ảnh chụp cận bề mặt nỉ, nhìn rõ vân sợi.",
+          "patternSync": "ALLOWED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "surfaceComposition",
+            "surfaceAppearance"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F02",
+          "legacyDisplayCode": "B02",
+          "section": "ABSORPTION",
+          "name": "Khả năng thấm hút",
+          "headline": "KHẢ NĂNG THẤM HÚT",
+          "emphasis": "THẤM HÚT NƯỚC",
+          "shortDescription": "Bề mặt nỉ hỗ trợ thấm hút nước và độ ẩm từ lòng bàn chân, giúp hạn chế nước đọng trên sàn.",
+          "detailedDescription": "Phù hợp sử dụng tại những vị trí cần lau chân thường xuyên, hỗ trợ giữ không gian sinh hoạt khô ráo và sạch sẽ.",
+          "requiredImage": "Ảnh hoặc khung hình thử nghiệm đổ nước trực tiếp lên thảm Bali.",
+          "patternSync": "CONDITIONAL",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "waterAbsorption"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F03",
+          "legacyDisplayCode": "B03",
+          "section": "BACKING_GRIP",
+          "name": "Mặt đế & độ bám sàn",
+          "headline": "MẶT ĐẾ HẠT CAO SU",
+          "emphasis": "TĂNG ĐỘ BÁM SÀN",
+          "shortDescription": "Các hạt cao su phân bố trên mặt đế giúp tăng độ bám, hạn chế thảm xê dịch khi sử dụng.",
+          "detailedDescription": "Kết cấu mặt đế có hạt cao su hỗ trợ giữ thảm ổn định trên bề mặt sàn phẳng, sạch và khô.",
+          "requiredImage": "Ảnh chụp cận mặt sau, nhìn rõ các hạt cao su thực tế.",
+          "patternSync": "DISABLED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "backingConstruction",
+            "slipResistance"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F04",
+          "legacyDisplayCode": "B04",
+          "section": "EDGE",
+          "name": "Đường viền & mép thảm",
+          "headline": "ĐƯỜNG VIỀN MAY",
+          "emphasis": "CHẮC CHẮN, TỈ MỈ",
+          "shortDescription": "Đường viền được may bo cẩn thận, giúp giữ form thảm và hạn chế bung sợi ở mép.",
+          "detailedDescription": "Kỹ thuật may bo viền giúp hoàn thiện các cạnh thảm, tạo tổng thể gọn gàng và tăng tính thẩm mỹ.",
+          "requiredImage": "Ảnh góc thảm uốn cong, thể hiện rõ đường chỉ may.",
+          "patternSync": "ALLOWED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "edgeConstruction",
+            "edgeDurability"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F05",
+          "legacyDisplayCode": "B05",
+          "section": "THICKNESS_CONSTRUCTION",
+          "name": "Độ dày & kết cấu",
+          "headline": "KẾT CẤU THẢM BALI",
+          "emphasis": "GỌN NHẸ, LINH HOẠT",
+          "shortDescription": "Kết cấu nỉ gọn nhẹ, dễ dàng bố trí, di chuyển và sắp xếp trong không gian sống.",
+          "detailedDescription": "Thiết kế gọn nhẹ phù hợp nhu cầu sử dụng thường xuyên và thuận tiện khi thay đổi vị trí thảm.",
+          "requiredImage": "Ảnh chụp ngang mép thảm hoặc ảnh đo độ dày.",
+          "patternSync": "DISABLED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "construction",
+            "thicknessMm"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F06",
+          "legacyDisplayCode": "B06",
+          "section": "DIMENSIONS",
+          "name": "Kích thước sản phẩm",
+          "headline": "KÍCH THƯỚC SẢN PHẨM",
+          "emphasis": "ĐA DẠNG LỰA CHỌN",
+          "shortDescription": "Lựa chọn kích thước phù hợp với từng vị trí và diện tích sử dụng trong nhà.",
+          "detailedDescription": "Khách hàng nên đo diện tích vị trí đặt thảm trước khi lựa chọn kích thước.",
+          "requiredImage": "Ảnh sản phẩm từng dự án.",
+          "patternSync": "DISABLED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "availableSizes"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F07",
+          "legacyDisplayCode": "B07",
+          "section": "FEATURES_USAGE",
+          "name": "Tính năng & công dụng",
+          "headline": "TIỆN ÍCH HẰNG NGÀY",
+          "emphasis": "ĐA DỤNG CHO MỌI GÓC NHÀ",
+          "shortDescription": "Kết hợp công năng lau chân và trang trí, mang đến sự tiện dụng cho không gian sống.",
+          "detailedDescription": "Phù hợp bố trí tại cửa ra vào, phòng khách, phòng ngủ và nhà bếp tùy theo nhu cầu sử dụng.",
+          "requiredImage": "Lifestyle thảm Bali tại cửa chính hoặc không gian sinh hoạt.",
+          "patternSync": "DISABLED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "intendedUses"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F08",
+          "legacyDisplayCode": "B08",
+          "section": "CLEANING_CARE",
+          "name": "Vệ sinh & bảo quản",
+          "headline": "VỆ SINH VÀ BẢO QUẢN",
+          "emphasis": "ĐƠN GIẢN, THUẬN TIỆN",
+          "shortDescription": "Dễ dàng làm sạch bụi bẩn bằng cách giũ nhẹ hoặc sử dụng máy hút bụi phù hợp.",
+          "detailedDescription": "Vệ sinh định kỳ, sử dụng phương pháp giặt đã được xác nhận cho sản phẩm và phơi tại nơi thoáng mát.",
+          "requiredImage": "Ảnh hút bụi hoặc giặt thảm thực tế.",
+          "patternSync": "CONDITIONAL",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "careInstructions"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "CUU",
+      "name": "Cừu",
+      "material": "Lông",
+      "technicalSpecifications": {
+        "thicknessMm": null,
+        "weight40x60g": null,
+        "dryingTime": null,
+        "waterAbsorption": null,
+        "availableSizes": null
+      },
+      "verifiedFeatures": {
+        "rubberDotsBacking": null,
+        "slipResistance": null,
+        "waterAbsorption": null,
+        "quickDry": null,
+        "handWash": null,
+        "machineWash": null,
+        "vacuum": null,
+        "robotVacuum": null,
+        "dirtResistance": null
+      },
+      "sections": [
+        {
+          "code": "F01",
+          "legacyDisplayCode": "C01",
+          "section": "SURFACE",
+          "name": "Chất liệu bề mặt",
+          "headline": "CHẤT LIỆU LÔNG CỪU",
+          "emphasis": "MỀM MẠI, ÊM ÁI",
+          "shortDescription": "Lớp lông mềm mại tạo cảm giác êm ái khi tiếp xúc, nâng niu đôi chân trong từng bước đi.",
+          "detailedDescription": "Bề mặt lông mềm tạo cảm giác dễ chịu và ấm cúng, đồng thời mang đến vẻ đẹp nổi bật cho không gian nội thất.",
+          "requiredImage": "Ảnh chụp cận lớp lông hoặc bàn tay chạm nhẹ vào bề mặt.",
+          "patternSync": "ALLOWED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "surfaceComposition",
+            "surfaceAppearance"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F02",
+          "legacyDisplayCode": "C02",
+          "section": "ABSORPTION",
+          "name": "Khả năng thấm hút",
+          "headline": "KHẢ NĂNG THẤM HÚT",
+          "emphasis": "THẤM HÚT, ÊM CHÂN",
+          "shortDescription": "Lớp lông mềm hỗ trợ thấm hút độ ẩm từ lòng bàn chân, mang đến cảm giác dễ chịu khi sử dụng.",
+          "detailedDescription": "Kết hợp khả năng lau chân với cảm giác mềm mại của bề mặt lông, phù hợp nhu cầu sinh hoạt hằng ngày.",
+          "requiredImage": "Ảnh thử nghiệm thấm hút nước trên thảm Cừu.",
+          "patternSync": "CONDITIONAL",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "waterAbsorption"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F03",
+          "legacyDisplayCode": "C03",
+          "section": "BACKING_GRIP",
+          "name": "Mặt đế & độ bám sàn",
+          "headline": "KẾT CẤU MẶT ĐẾ",
+          "emphasis": "HỖ TRỢ BÁM SÀN",
+          "shortDescription": "Mặt đế với kết cấu hạt cao su giúp tăng độ bám và hạn chế thảm xê dịch trong quá trình sử dụng.",
+          "detailedDescription": "Kết hợp lớp lông mềm phía trên với mặt đế hỗ trợ giữ thảm ổn định trên sàn phẳng, sạch và khô.",
+          "requiredImage": "Ảnh mặt sau thực tế của thảm Cừu.",
+          "patternSync": "DISABLED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "backingConstruction",
+            "slipResistance"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F04",
+          "legacyDisplayCode": "C04",
+          "section": "EDGE",
+          "name": "Đường viền & mép thảm",
+          "headline": "ĐƯỜNG VIỀN MAY",
+          "emphasis": "HOÀN THIỆN TỈ MỈ",
+          "shortDescription": "Đường viền may bo gọn gàng, giúp bảo vệ mép thảm, giữ form và hạn chế bung sợi.",
+          "detailedDescription": "Viền may được hoàn thiện cẩn thận, kết hợp hài hòa với lớp lông mềm, tạo nên tổng thể đẹp mắt.",
+          "requiredImage": "Ảnh cận cảnh viền may và lớp lông.",
+          "patternSync": "ALLOWED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "edgeConstruction",
+            "edgeDurability"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F05",
+          "legacyDisplayCode": "C05",
+          "section": "THICKNESS_CONSTRUCTION",
+          "name": "Độ dày & kết cấu",
+          "headline": "KẾT CẤU LỚP LÔNG",
+          "emphasis": "ÊM ÁI KHI TIẾP XÚC",
+          "shortDescription": "Bề mặt lông mềm tạo cảm giác êm chân, mang đến trải nghiệm thoải mái khi sử dụng.",
+          "detailedDescription": "Kết cấu lớp lông kết hợp cùng mặt đế tạo nên đặc trưng riêng của dòng thảm HOMIES Cừu.",
+          "requiredImage": "Ảnh chụp ngang thảm, thể hiện rõ độ dày và lớp lông.",
+          "patternSync": "DISABLED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "construction",
+            "thicknessMm"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F06",
+          "legacyDisplayCode": "C06",
+          "section": "DIMENSIONS",
+          "name": "Kích thước sản phẩm",
+          "headline": "KÍCH THƯỚC SẢN PHẨM",
+          "emphasis": "PHÙ HỢP TỪNG KHÔNG GIAN",
+          "shortDescription": "Nhiều lựa chọn kích thước, thuận tiện bố trí tại các vị trí sinh hoạt và thư giãn.",
+          "detailedDescription": "Lựa chọn kích thước phù hợp với diện tích phòng ngủ, cạnh giường, phòng khách hoặc khu vực sử dụng.",
+          "requiredImage": "Ảnh sản phẩm từng dự án.",
+          "patternSync": "DISABLED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "availableSizes"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F07",
+          "legacyDisplayCode": "C07",
+          "section": "FEATURES_USAGE",
+          "name": "Tính năng & công dụng",
+          "headline": "TRẢI NGHIỆM SỬ DỤNG",
+          "emphasis": "NÂNG NIU ĐÔI CHÂN",
+          "shortDescription": "Cảm nhận sự mềm mại và êm ái trong từng bước chân, tạo thêm sự ấm cúng cho ngôi nhà.",
+          "detailedDescription": "Phù hợp sử dụng tại phòng ngủ, cạnh giường, phòng khách và các góc thư giãn cần cảm giác mềm mại.",
+          "requiredImage": "Lifestyle cạnh giường hoặc bàn chân tiếp xúc nhẹ với thảm.",
+          "patternSync": "DISABLED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "intendedUses"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F08",
+          "legacyDisplayCode": "C08",
+          "section": "CLEANING_CARE",
+          "name": "Vệ sinh & bảo quản",
+          "headline": "VỆ SINH VÀ BẢO QUẢN",
+          "emphasis": "GIỮ LỚP LÔNG MỀM MẠI",
+          "shortDescription": "Giũ nhẹ hoặc hút bụi ở chế độ phù hợp, tránh chà xát mạnh lên bề mặt lông.",
+          "detailedDescription": "Vệ sinh nhẹ nhàng theo hướng dẫn của sản phẩm, phơi nơi thoáng mát để bảo quản lớp lông.",
+          "requiredImage": "Ảnh vệ sinh thảm Cừu bằng máy hút bụi hoặc giặt nhẹ.",
+          "patternSync": "CONDITIONAL",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "careInstructions"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        }
+      ]
+    },
+    {
+      "code": "SILICON",
+      "name": "Silicon",
+      "material": "Cao su",
+      "technicalSpecifications": {
+        "thicknessMm": null,
+        "weight40x60g": null,
+        "dryingTime": null,
+        "waterAbsorption": null,
+        "availableSizes": null
+      },
+      "verifiedFeatures": {
+        "rubberDotsBacking": null,
+        "slipResistance": null,
+        "waterAbsorption": null,
+        "quickDry": null,
+        "handWash": null,
+        "machineWash": null,
+        "vacuum": null,
+        "robotVacuum": null,
+        "dirtResistance": null
+      },
+      "sections": [
+        {
+          "code": "F01",
+          "legacyDisplayCode": "S01",
+          "section": "SURFACE",
+          "name": "Chất liệu bề mặt",
+          "headline": "CHẤT LIỆU SILICON",
+          "emphasis": "BỀ MẶT MỊN MÀNG",
+          "shortDescription": "Bề mặt mịn với họa tiết sắc nét, mang đến vẻ đẹp tinh tế và hiện đại.",
+          "detailedDescription": "Thiết kế bề mặt mịn kết hợp màu sắc và họa tiết đa dạng, phù hợp nhiều phong cách trang trí nội thất.",
+          "requiredImage": "Ảnh chụp cận bề mặt thảm Silicon.",
+          "patternSync": "ALLOWED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "surfaceComposition",
+            "surfaceAppearance"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F02",
+          "legacyDisplayCode": "S02",
+          "section": "ABSORPTION",
+          "name": "Khả năng thấm hút",
+          "headline": "KHẢ NĂNG THẤM HÚT",
+          "emphasis": "HỖ TRỢ LAU KHÔ CHÂN",
+          "shortDescription": "Bề mặt hỗ trợ thấm hút nước và độ ẩm, mang đến sự thuận tiện khi sử dụng hằng ngày.",
+          "detailedDescription": "Phù hợp đặt tại các khu vực cần lau chân thường xuyên nếu khả năng thấm hút của sản phẩm đã được xác nhận qua thử nghiệm thực tế.",
+          "requiredImage": "Ảnh thử nghiệm thấm hút và khô nước.",
+          "patternSync": "CONDITIONAL",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "waterAbsorption"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F03",
+          "legacyDisplayCode": "S03",
+          "section": "BACKING_GRIP",
+          "name": "Mặt đế & độ bám sàn",
+          "headline": "MẶT ĐẾ CAO SU",
+          "emphasis": "TĂNG ĐỘ BÁM SÀN",
+          "shortDescription": "Mặt đế cao su hỗ trợ tăng độ bám, hạn chế xê dịch khi đặt trên bề mặt sàn phù hợp.",
+          "detailedDescription": "Kết cấu cao su linh hoạt giúp thảm tiếp xúc với bề mặt sàn phẳng, sạch và khô.",
+          "requiredImage": "Ảnh gập góc thảm, thể hiện toàn bộ mặt đế cao su.",
+          "patternSync": "DISABLED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "backingConstruction",
+            "slipResistance"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F04",
+          "legacyDisplayCode": "S04",
+          "section": "EDGE",
+          "name": "Đường viền & mép thảm",
+          "headline": "THIẾT KẾ MÉP THẢM",
+          "emphasis": "MỎNG GỌN, LIỀN MẠCH",
+          "shortDescription": "Mép thảm được hoàn thiện gọn gàng, không sử dụng viền vải may bo, tạo tổng thể tinh tế.",
+          "detailedDescription": "Thiết kế mép mỏng kết hợp bề mặt phẳng tạo nên phong cách hiện đại, khác biệt với dòng thảm nỉ và thảm lông.",
+          "requiredImage": "Ảnh chụp cận mép thảm Silicon thực tế.",
+          "patternSync": "ALLOWED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "edgeConstruction",
+            "edgeDurability"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F05",
+          "legacyDisplayCode": "S05",
+          "section": "THICKNESS_CONSTRUCTION",
+          "name": "Độ dày & kết cấu",
+          "headline": "KẾT CẤU CAO SU",
+          "emphasis": "MỎNG GỌN, LINH HOẠT",
+          "shortDescription": "Thiết kế dáng mỏng, linh hoạt, thuận tiện bố trí và sắp xếp trong không gian sinh hoạt.",
+          "detailedDescription": "Kết cấu mỏng gọn tạo sự khác biệt về hình thức và trải nghiệm sử dụng so với thảm Bali và Cừu.",
+          "requiredImage": "Ảnh đo độ dày hoặc uốn cong nhẹ thảm.",
+          "patternSync": "DISABLED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "construction",
+            "thicknessMm"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F06",
+          "legacyDisplayCode": "S06",
+          "section": "DIMENSIONS",
+          "name": "Kích thước sản phẩm",
+          "headline": "KÍCH THƯỚC SẢN PHẨM",
+          "emphasis": "LINH HOẠT LỰA CHỌN",
+          "shortDescription": "Lựa chọn kích thước phù hợp với diện tích và vị trí sử dụng trong ngôi nhà.",
+          "detailedDescription": "Đa dạng lựa chọn theo danh mục sản phẩm, thuận tiện bố trí tại cửa ra vào, nhà bếp và các khu vực sinh hoạt.",
+          "requiredImage": "Ảnh sản phẩm từng dự án.",
+          "patternSync": "DISABLED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "availableSizes"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F07",
+          "legacyDisplayCode": "S07",
+          "section": "FEATURES_USAGE",
+          "name": "Tính năng & công dụng",
+          "headline": "TIỆN ÍCH HẰNG NGÀY",
+          "emphasis": "TINH GỌN VÀ TIỆN DỤNG",
+          "shortDescription": "Thiết kế hiện đại, mỏng gọn, kết hợp công năng lau chân và trang trí không gian sống.",
+          "detailedDescription": "Phù hợp bố trí tại cửa ra vào, nhà bếp, phòng khách và các vị trí cần sự tiện lợi trong sinh hoạt.",
+          "requiredImage": "Lifestyle thảm Silicon trong nhà bếp hoặc cửa chính.",
+          "patternSync": "DISABLED",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "intendedUses"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        },
+        {
+          "code": "F08",
+          "legacyDisplayCode": "S08",
+          "section": "CLEANING_CARE",
+          "name": "Vệ sinh & bảo quản",
+          "headline": "VỆ SINH VÀ BẢO QUẢN",
+          "emphasis": "LAU CHÙI THUẬN TIỆN",
+          "shortDescription": "Sử dụng khăn mềm ẩm để làm sạch bụi bẩn trên bề mặt, để thảm khô tự nhiên sau khi vệ sinh.",
+          "detailedDescription": "Vệ sinh định kỳ theo hướng dẫn của sản phẩm, tránh chà xát mạnh và hạn chế tiếp xúc với nguồn nhiệt cao.",
+          "requiredImage": "Ảnh bàn tay dùng khăn ẩm lau bề mặt thảm.",
+          "patternSync": "CONDITIONAL",
+          "contentApproval": "APPROVED",
+          "technicalVerification": "PENDING",
+          "verificationRequired": [
+            "careInstructions"
+          ],
+          "productionStatus": "REVIEW_REQUIRED"
+        }
+      ]
+    }
+  ]
+}

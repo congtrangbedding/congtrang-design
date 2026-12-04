@@ -116,7 +116,9 @@ test("Commercial Mode without any Master Artwork: 4 photos → 2 designs (not 4)
   await page.getByTestId("smart-template-tabs").getByRole("link", { name: "Thư viện chất liệu" }).click();
   for (const c of ["BALI", "CUU", "SILICON"]) await expect(page.getByTestId(`material-card-${c}`)).toBeVisible();
   await page.getByTestId("material-card-CUU").click();
-  await expect(page.getByTestId("material-missing-list")).toContainText("Ảnh bề mặt đã duyệt");
+  await expect(page.getByTestId("material-missing-list")).toContainText("8/8 nhóm chưa có nội dung");
+  await expect(page.getByTestId("section-grid").getByRole("listitem")).toHaveCount(8);
+  await page.getByTestId("legacy-texts").locator("summary").click();
   await expect(page.getByLabel("Bề mặt", { exact: true })).toHaveValue("");
   await page.getByLabel("Bề mặt", { exact: true }).fill("Lông mềm (nội dung E2E)");
   await page.getByTestId("material-sizes").fill("60x90, Ø100");
@@ -129,6 +131,7 @@ test("Commercial Mode without any Master Artwork: 4 photos → 2 designs (not 4)
   await expect(page.getByTestId("material-image-status")).toHaveText("Đã duyệt");
   // Another material shows none of it (no fallback).
   await page.goto("/smart-template/chat-lieu/SILICON");
+  await page.getByTestId("legacy-texts").locator("summary").click();
   await expect(page.getByLabel("Bề mặt", { exact: true })).toHaveValue("");
   await expect(page.getByTestId("material-image")).toHaveCount(0);
 
@@ -166,24 +169,57 @@ test("Commercial Mode without any Master Artwork: 4 photos → 2 designs (not 4)
   expect(r2.y).toBeGreaterThan(l2.y + l2.height - 1);
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // ST-A.1: Material Library JSON import (founder file 1.0) — invalid JSON refused, preview, import as DRAFT.
+  // ST-A.2: HOMIES MATERIAL LIBRARY V2.0 FINAL — invalid JSON refused; preview; founder records the file's content approval;
+  // technical verification stays pending; re-import writes nothing.
   await page.goto("/smart-template/chat-lieu");
   await page.getByTestId("material-import").locator("summary").click();
   await page.getByTestId("import-json").fill("{ sai cú pháp");
   await page.getByTestId("import-check").click();
   await expect(page.getByTestId("import-errors")).toContainText("cú pháp");
-  await page.getByTestId("import-json").fill(readFileSync(path.resolve(import.meta.dirname, "../fixtures/material-library-v1.json"), "utf8"));
+  const v2 = readFileSync(path.resolve(import.meta.dirname, "../fixtures/material-library-v2.0-final.json"), "utf8");
+  await page.getByTestId("import-json").fill(v2);
+  await expect(page.getByTestId("import-mode-FILL_MISSING")).toBeChecked(); // default mode
+  await page.getByTestId("import-approve").check();
   await page.getByTestId("import-check").click();
-  await expect(page.getByTestId("import-plan-SILICON").getByTestId("import-counts")).toContainText("5 nội dung hồ sơ · 6 tiêu đề mới");
-  await expect(page.getByTestId("import-plan-CUU")).toContainText("BỀ MẶT LÔNG MỀM MẠI");
+  await expect(page.getByTestId("import-summary")).toContainText("24 nhóm thay đổi");
+  await expect(page.getByTestId("import-summary")).toContainText("24 ghi nhận duyệt câu chữ");
+  await expect(page.getByTestId("import-summary")).toContainText("42 chưa có dữ liệu (giữ nguyên)");
+  await expect(page.getByTestId("import-row-SILICON:F04")).toContainText("Mép thảm được hoàn thiện gọn gàng, không sử dụng viền vải may bo, tạo tổng thể tinh tế.");
   await page.getByTestId("import-apply").click();
-  await expect(page.getByTestId("import-result")).toContainText("Nháp");
+  await expect(page.getByTestId("import-result")).toContainText("24 nhóm nội dung được cập nhật");
+  await expect(page.getByTestId("material-card-CUU").getByTestId("material-counts")).toContainText("Câu chữ đã duyệt 8/8 · Thông số đã xác minh 0/8");
+  // Re-import: nothing new.
+  await page.getByTestId("import-check").click();
+  await expect(page.getByTestId("import-nothing")).toBeVisible();
+
   await page.goto("/smart-template/chat-lieu/SILICON");
-  await expect(page.getByLabel("Bề mặt", { exact: true })).toHaveValue("Bề mặt mịn với họa tiết đa dạng, mang đến vẻ đẹp tinh tế và hiện đại.");
-  await expect(page.getByTestId("profile-status")).toHaveText("Nháp");
-  await expect(page.getByTestId("material-claims").getByRole("listitem")).toHaveCount(6);
-  await expect(page.getByTestId("material-claims")).toContainText("MẶT ĐẾ CAO SU");
-  await expect(page.getByTestId("claim-section").first()).toBeVisible();
+  const f04 = page.getByTestId("section-card-F04");
+  await expect(f04.getByTestId("section-headline")).toHaveText("THIẾT KẾ MÉP THẢM");
+  await expect(f04.getByTestId("section-emphasis")).toHaveText("MỎNG GỌN, LIỀN MẠCH");
+  await expect(f04.getByTestId("status-content")).toHaveAttribute("data-value", "APPROVED");
+  await expect(f04.getByTestId("status-technical")).toHaveAttribute("data-value", "PENDING");
+  await expect(f04.getByTestId("status-image")).toHaveAttribute("data-value", "MISSING");
+  await expect(f04.getByTestId("status-ready")).toHaveAttribute("data-value", "NOT_READY");
+  await expect(f04.getByTestId("approval-source")).toContainText("HOMIES MATERIAL LIBRARY 2.0 · duyệt 2026-12-04");
+  await expect(page.getByTestId("summary-content")).toHaveText("8/8");
+  await expect(page.getByTestId("summary-ready")).toHaveText("0/8");
+  await expect(page.getByTestId("spec-SPEC-thicknessMm").getByTestId("spec-unknown")).toBeVisible(); // null = unknown, never "0"
+  // Image for a group: PENDING until approved; wording approval is not affected.
+  await f04.getByTestId("section-image-file").setInputFiles({ name: "mep.jpg", mimeType: "image/jpeg", buffer: await photo(seed + 60) });
+  await expect(f04.getByTestId("status-image")).toHaveAttribute("data-value", "PENDING", { timeout: 30_000 });
+  await expect(f04.getByTestId("status-content")).toHaveAttribute("data-value", "APPROVED");
+  // Technical verification is a separate founder step with a reason.
+  await f04.getByTestId("section-verify-open").click();
+  await f04.getByLabel("Căn cứ xác minh").fill("Kiểm tra mẫu thực tế: mép không có viền vải.");
+  await f04.getByTestId("section-verified").click();
+  await expect(f04.getByTestId("status-technical")).toHaveAttribute("data-value", "VERIFIED");
+  await expect(f04.getByTestId("status-ready")).toHaveAttribute("data-value", "NOT_READY"); // image still pending
+  // Editing approved wording returns the group to Nháp / Chờ xác minh.
+  await f04.getByTestId("section-edit-open").click();
+  await f04.getByLabel("Tiêu đề nhấn mạnh").fill("MỎNG GỌN");
+  await f04.getByTestId("section-save").click();
+  await expect(f04.getByTestId("status-content")).toHaveAttribute("data-value", "DRAFT");
+  await expect(f04.getByTestId("status-technical")).toHaveAttribute("data-value", "PENDING");
 
   // Planned tabs say so honestly.
   await page.goto("/smart-template/bo-suu-tap");

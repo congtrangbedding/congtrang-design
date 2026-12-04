@@ -249,6 +249,12 @@ Plan / status: `docs/smart-template/V1.3_UPGRADE_PLAN.md`, `V1.3_FEATURE_MATRIX.
   (`material-import.ts` pure parse / plan, `materials.ts#applyMaterialImport`): always DRAFT, plan recomputed on the
   server, absent fields kept, sizes / names / images untouched; headlines stored with `MaterialClaim.section`
   (TAGLINE / SURFACE / EDGE / BACKING / FEATURES / CLEANING; migration `20261214090000_v142_material_claim_section.sql`).
+- ST-A.2 (Material Library V2.0): `MaterialContentSection` = canonical commercial content, 3 materials × F01–F08 (24 rows);
+  `contentApproval` (wording) and `technicalVerification` are independent, founder-only, and any wording change resets
+  both (DB guard); `MaterialSpecification` stores only supplied values (null = unknown = no row; VERIFIED never
+  overwritten by imports); `MaterialContentEvent` = history. `material-sections.ts` (pure: group defs, 9 + 6 template
+  mapping, `sectionStatus` — ready = content ∧ image ∧ technical; exports must use it). Import adapters V1.0 / V2.0 in
+  `material-import.ts` (modes FILL_MISSING default / UPDATE_SELECTED / REPLACE_MATERIAL). Migration `20261215090000_v143_material_content_sections.sql`.
 
 ## Code map (V1.3.5 Smart Artwork Extractor V2.0)
 

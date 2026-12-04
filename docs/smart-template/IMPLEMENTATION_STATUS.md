@@ -8,6 +8,7 @@ commercial image production in this app, start with **ST-A only**.
 | U00 | Audit & compatibility | ✅ COMPLETE (`ddade0d`) |
 | **ST-A** | Foundation & data model (U01 + U03 data) | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · code pushed after the migration |
 | **ST-A.1** | Lean Premium UX refinement (two columns, mode at the top, grouping A / B, asset library, several sizes) + Material Library JSON import | ✅ COMPLETE locally · ⏳ migrations `20261213090000` + `20261214090000` awaiting approval · not pushed |
+| **ST-A.2 FINAL** | Material Library V2.0: 24 content groups, two independent approvals, V1.0 / V2.0 import (3 modes), specifications | ✅ COMPLETE locally · ⏳ migration `20261215090000` awaiting approval · not pushed |
 | ST-B | Visual Theme DNA & Theme Sync (U02) | NOT_STARTED |
 | ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | NOT_STARTED |
 | ST-D | Production workspace, editor, autosave (U07 + U09) | NOT_STARTED |
@@ -178,3 +179,90 @@ tests (unit / integration / E2E `smart-template-a`), `database.types.ts` (regene
 ### Verification (ST-A.1 incl. JSON import, LOCAL, 2026-12-04)
 
 lint ✅ · typecheck ✅ · Vitest 524 / 524 (42 files) · Playwright 48 / 48 (production build) ✅.
+
+## ST-A.2 FINAL — HOMIES MATERIAL LIBRARY V2.0 (2026-12-04)
+
+Founder statement: all 24 commercial content groups of `HOMIES_MATERIAL_LIBRARY_V2.0_FINAL.json` are approved
+(wording only; no change requested). Stored byte-identical as `tests/fixtures/material-library-v2.0-final.json`.
+
+### 1. Schema comparison
+
+| V2.0 file | App before ST-A.2 | Decision |
+|---|---|---|
+| 8 groups × 4 texts (headline, emphasis, short, detailed) + requiredImage, patternSync, verificationRequired | `MaterialClaim` = one text + one status; `section` CHECK had 6 V1 values (no ABSORPTION, BACKING_GRIP, THICKNESS_CONSTRUCTION, DIMENSIONS, FEATURES_USAGE, CLEANING_CARE) | Not representable without merging fields / states → new table `MaterialContentSection` (one row per material × group, 24 seeded) |
+| `contentApproval` APPROVED and `technicalVerification` PENDING, separate | one approval state per claim / profile | two independent columns + founder-only DB guards; any wording change resets both |
+| `technicalSpecifications` / `verifiedFeatures` (all `null`) | `MaterialProfile.availableSizes` only (verified sizes) | new `MaterialSpecification` (row only when a value exists; PENDING → VERIFIED by the founder; never overwritten by an import once VERIFIED); `availableSizes` of the profile never touched |
+| `productionStatus`, `importPolicy` | — | not stored: readiness is computed (content ∧ image ∧ technical); the import policy is enforced in code |
+| V1.0 file | `MaterialProfile` texts + sectioned `MaterialClaim` | adapter: surface→F01, backing→F03, edge→F04, features→F07, cleaning→F08 (headline + short description); tagline kept as a `MaterialClaim` TAGLINE; legacy profile texts kept (collapsed "Mô tả cũ (V1.0)") |
+
+`MaterialClaim` + `section` are still used for V1.0 taglines and existing claims (nothing removed). **No converted JSON
+is needed**: the app reads V2.0 FINAL directly through the adapter (and V1.0 through its own adapter).
+
+### 2. The 24 groups received (wording verbatim from the file)
+
+| Material | Code · legacy | Group | Headline | Emphasis | Pattern Sync | Verification required |
+|---|---|---|---|---|---|---|
+| BALI | F01 · B01 | SURFACE | CHẤT LIỆU NỈ BALI | MỊN MÀNG, SẮC NÉT | ALLOWED | surfaceComposition, surfaceAppearance |
+| BALI | F02 · B02 | ABSORPTION | KHẢ NĂNG THẤM HÚT | THẤM HÚT NƯỚC | CONDITIONAL | waterAbsorption |
+| BALI | F03 · B03 | BACKING_GRIP | MẶT ĐẾ HẠT CAO SU | TĂNG ĐỘ BÁM SÀN | DISABLED | backingConstruction, slipResistance |
+| BALI | F04 · B04 | EDGE | ĐƯỜNG VIỀN MAY | CHẮC CHẮN, TỈ MỈ | ALLOWED | edgeConstruction, edgeDurability |
+| BALI | F05 · B05 | THICKNESS_CONSTRUCTION | KẾT CẤU THẢM BALI | GỌN NHẸ, LINH HOẠT | DISABLED | construction, thicknessMm |
+| BALI | F06 · B06 | DIMENSIONS | KÍCH THƯỚC SẢN PHẨM | ĐA DẠNG LỰA CHỌN | DISABLED | availableSizes |
+| BALI | F07 · B07 | FEATURES_USAGE | TIỆN ÍCH HẰNG NGÀY | ĐA DỤNG CHO MỌI GÓC NHÀ | DISABLED | intendedUses |
+| BALI | F08 · B08 | CLEANING_CARE | VỆ SINH VÀ BẢO QUẢN | ĐƠN GIẢN, THUẬN TIỆN | CONDITIONAL | careInstructions |
+| CUU | F01 · C01 | SURFACE | CHẤT LIỆU LÔNG CỪU | MỀM MẠI, ÊM ÁI | ALLOWED | surfaceComposition, surfaceAppearance |
+| CUU | F02 · C02 | ABSORPTION | KHẢ NĂNG THẤM HÚT | THẤM HÚT, ÊM CHÂN | CONDITIONAL | waterAbsorption |
+| CUU | F03 · C03 | BACKING_GRIP | KẾT CẤU MẶT ĐẾ | HỖ TRỢ BÁM SÀN | DISABLED | backingConstruction, slipResistance |
+| CUU | F04 · C04 | EDGE | ĐƯỜNG VIỀN MAY | HOÀN THIỆN TỈ MỈ | ALLOWED | edgeConstruction, edgeDurability |
+| CUU | F05 · C05 | THICKNESS_CONSTRUCTION | KẾT CẤU LỚP LÔNG | ÊM ÁI KHI TIẾP XÚC | DISABLED | construction, thicknessMm |
+| CUU | F06 · C06 | DIMENSIONS | KÍCH THƯỚC SẢN PHẨM | PHÙ HỢP TỪNG KHÔNG GIAN | DISABLED | availableSizes |
+| CUU | F07 · C07 | FEATURES_USAGE | TRẢI NGHIỆM SỬ DỤNG | NÂNG NIU ĐÔI CHÂN | DISABLED | intendedUses |
+| CUU | F08 · C08 | CLEANING_CARE | VỆ SINH VÀ BẢO QUẢN | GIỮ LỚP LÔNG MỀM MẠI | CONDITIONAL | careInstructions |
+| SILICON | F01 · S01 | SURFACE | CHẤT LIỆU SILICON | BỀ MẶT MỊN MÀNG | ALLOWED | surfaceComposition, surfaceAppearance |
+| SILICON | F02 · S02 | ABSORPTION | KHẢ NĂNG THẤM HÚT | HỖ TRỢ LAU KHÔ CHÂN | CONDITIONAL | waterAbsorption |
+| SILICON | F03 · S03 | BACKING_GRIP | MẶT ĐẾ CAO SU | TĂNG ĐỘ BÁM SÀN | DISABLED | backingConstruction, slipResistance |
+| SILICON | F04 · S04 | EDGE | THIẾT KẾ MÉP THẢM | MỎNG GỌN, LIỀN MẠCH | ALLOWED | edgeConstruction, edgeDurability |
+| SILICON | F05 · S05 | THICKNESS_CONSTRUCTION | KẾT CẤU CAO SU | MỎNG GỌN, LINH HOẠT | DISABLED | construction, thicknessMm |
+| SILICON | F06 · S06 | DIMENSIONS | KÍCH THƯỚC SẢN PHẨM | LINH HOẠT LỰA CHỌN | DISABLED | availableSizes |
+| SILICON | F07 · S07 | FEATURES_USAGE | TIỆN ÍCH HẰNG NGÀY | TINH GỌN VÀ TIỆN DỤNG | DISABLED | intendedUses |
+| SILICON | F08 · S08 | CLEANING_CARE | VỆ SINH VÀ BẢO QUẢN | LAU CHÙI THUẬN TIỆN | CONDITIONAL | careInstructions |
+
+All 24: contentApproval APPROVED (file, 2026-12-04) · technicalVerification PENDING · technical values all `null` (42 = unknown, not stored).
+
+### 3. Import (Thư viện chất liệu → "Nhập nội dung từ JSON (V1.0 / V2.0)")
+
+- Modes: **Chỉ bổ sung nội dung còn thiếu** (default; approved groups untouched) · **Cập nhật đầu mục được chọn** (tick
+  groups in the preview) · **Thay thế nội dung thương mại của chất liệu được chọn** (tick materials + confirmation box).
+- Preview shows, per group, action and old → new text; nothing is written before "Xác nhận nhập". The server recomputes
+  the plan on confirmation. Same file twice = "Không có gì mới để nhập" (no duplicates).
+- "Ghi nhận duyệt câu chữ theo tệp" (founder only, explicit tick): records `contentApproval = APPROVED` with source
+  IMPORT_FILE and reference "HOMIES MATERIAL LIBRARY 2.0 · duyệt 2026-12-04", only for groups whose stored wording is
+  exactly the file's. An editor's import is always DRAFT. Technical verification is never set by an import.
+- Never touched: material images, verified sizes / shapes, profile names / approval, VERIFIED specifications.
+  History: `MaterialContentEvent` (before / after) for every change.
+
+### 4. Statuses on each card (never merged)
+
+Câu chữ (DRAFT / APPROVED) · Ảnh (MISSING / PENDING / APPROVED / REJECTED) · Thông số (PENDING / VERIFIED / REJECTED) ·
+Sẵn sàng sản xuất = all three OK (`sectionStatus().ready`). ST-E export must only use `ready` groups, so wording with an
+unverified technical claim can never be exported. 9 + 6 mapping: F01→M03/M09/D02, F02→D02, F03→M05/D03, F04→M04/D03,
+F05→D02/D03, F06→M07/D04, F07→D05, F08→M06/D06 (M01, M02, M08, D01 use project content).
+
+### 5. Migrations awaiting approval (none applied to SUPPER-APP)
+
+| File | Change |
+|---|---|
+| `20261213090000_v141_project_sizes.sql` | `CommercialProject.sizes` (ST-A.1) |
+| `20261214090000_v142_material_claim_section.sql` | `MaterialClaim.section` (ST-A.1 V1.0 import / taglines) |
+| `20261215090000_v143_material_content_sections.sql` | `MaterialContentSection` (24 rows, names only), `MaterialSpecification`, `MaterialContentEvent`, guards, `import_material_section()`, RLS (member read; writer update / insert spec; no delete), `app_health.smartTemplateA2` |
+
+Impact: additive only; no existing row changed. Rollback (only while the new tables are empty of founder content):
+drop the 3 new tables / functions and re-create the previous `app_health()`; otherwise restore from the backup.
+
+### 6. Production import guide (after the migrations are approved, applied and the code is deployed)
+
+1. Smart Template → Thư viện chất liệu → "Nhập nội dung từ JSON (V1.0 / V2.0)" → chọn tệp `HOMIES_MATERIAL_LIBRARY_V2.0_FINAL.json`.
+2. Keep "Chỉ bổ sung nội dung còn thiếu"; tick "Ghi nhận duyệt câu chữ theo tệp" (founder account).
+3. "Kiểm tra & xem trước": expect "24 nhóm thay đổi · 24 ghi nhận duyệt câu chữ · … 42 chưa có dữ liệu (giữ nguyên)".
+4. "Xác nhận nhập 24 mục". Each material card then shows "Câu chữ đã duyệt 8/8 · Thông số đã xác minh 0/8".
+5. Later, per group: upload / choose the required photo and approve it; verify technical claims with a written reason.

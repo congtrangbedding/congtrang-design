@@ -2,6 +2,8 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MaterialClaims, MaterialImages, MaterialProfileForm } from "@/components/commercial/material-editor";
+import { MaterialSectionsGrid, SpecificationPanel } from "@/components/commercial/material-sections-grid";
+import { MATERIAL_IMAGE_CATEGORY_LABEL, type MaterialImageCategory } from "@/modules/commercial/constants";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireMember } from "@/lib/auth";
@@ -35,7 +37,36 @@ export default async function MaterialPage({ params }: { params: Promise<{ code:
       ) : null}
       <Card>
         <CardHeader>
-          <CardTitle>Hồ sơ chất liệu</CardTitle>
+          <CardTitle>Nội dung thương mại (8 nhóm F01–F08)</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <MaterialSectionsGrid
+            code={code}
+            canApprove={canApprove}
+            readOnly={readOnly}
+            sections={m.sections.map((s) => ({ ...s, verificationRequired: s.verificationRequired ?? [] }))}
+            images={m.images.map((i, n) => ({
+              id: i.id,
+              label: `${n + 1}. ${MATERIAL_IMAGE_CATEGORY_LABEL[i.category as MaterialImageCategory] ?? i.category}${i.approvalStatus === "APPROVED" ? " ✓" : ""}`,
+              category: i.category,
+              approvalStatus: i.approvalStatus,
+              archivedAt: i.archivedAt,
+              thumbUrl: i.thumbUrl,
+            }))}
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Thông số kỹ thuật &amp; công năng</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <SpecificationPanel code={code} canApprove={canApprove} readOnly={readOnly} specs={m.specs.map((s) => ({ id: s.id, kind: s.kind, key: s.key, value: s.value, status: s.status, source: s.source, note: s.note }))} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Hồ sơ chất liệu (tên, kích thước, hình dạng)</CardTitle>
         </CardHeader>
         <CardContent>
           {readOnly ? (

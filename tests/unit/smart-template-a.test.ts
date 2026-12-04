@@ -86,11 +86,20 @@ describe("Smart Template ST-A — validation (pure)", () => {
     expect(parseSizeList("")).toEqual({ sizes: [], errors: [] });
   });
 
-  it("missing material data lists every unknown item; nothing is assumed", () => {
-    const empty = { description: null, surfaceDescription: null, edgeDescription: null, backingDescription: null, careInstructions: null, availableSizes: [], approvalStatus: "DRAFT" } as never;
-    expect(missingMaterialData(empty, [], [])).toHaveLength(12);
-    const pending = [{ category: "SURFACE", approvalStatus: "PENDING", archivedAt: null }];
-    expect(missingMaterialData(empty, pending, [])).toContain("Ảnh bề mặt đã duyệt");
+  it("missing material data: wording, image, technical verification and sizes are reported separately; nothing assumed", () => {
+    const profile = { availableSizes: [], approvalStatus: "DRAFT" } as never;
+    const sec = (o: Partial<{ headline: string | null; shortDescription: string | null; contentApproval: string; technicalVerification: string; imageId: string | null }>) => ({
+      headline: null, shortDescription: null, contentApproval: "DRAFT", technicalVerification: "PENDING", imageId: null, ...o,
+    });
+    const eight = Array.from({ length: 8 }, () => sec({}));
+    expect(missingMaterialData(profile, eight, [])).toEqual([
+      "8/8 nhóm chưa có nội dung", "8 nhóm chưa có ảnh đã duyệt", "8 nhóm chưa xác minh thông số", "Kích thước đã xác minh", "Phê duyệt hồ sơ (kích thước, hình dạng)",
+    ]);
+    const approvedWording = eight.map(() => sec({ headline: "H", shortDescription: "S", contentApproval: "APPROVED", imageId: "i1" }));
+    const m = missingMaterialData(profile, approvedWording, [{ id: "i1", approvalStatus: "PENDING", archivedAt: null }]);
+    expect(m).not.toContain("8/8 nhóm chưa có nội dung");
+    expect(m).toContain("8 nhóm chưa có ảnh đã duyệt"); // approved wording ≠ approved image
+    expect(m).toContain("8 nhóm chưa xác minh thông số"); // approved wording ≠ verified specification
   });
 });
 

@@ -1170,6 +1170,52 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"MaterialContentEvent": {
+                  Row: {
+                    "action": string,"actorId": string | null,"after": NonNullable<Json>,"before": Json | null,"createdAt": string,"entity": string,"entityId": string,"id": string,"materialCode": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actorId"?: string | null,"after": NonNullable<Json>,"before"?: Json | null,"createdAt"?: string,"entity": string,"entityId": string,"id"?: string,"materialCode": string
+                  }
+                  Update: {
+                    "action"?: string,"actorId"?: string | null,"after"?: NonNullable<Json>,"before"?: Json | null,"createdAt"?: string,"entity"?: string,"entityId"?: string,"id"?: string,"materialCode"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "MaterialContentEvent_materialCode_fkey"
+      columns: ["materialCode"]
+isOneToOne: false
+      referencedRelation: "MaterialProfile"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"MaterialContentSection": {
+                  Row: {
+                    "code": string,"contentApproval": string,"contentApprovalRef": string | null,"contentApprovalSource": string | null,"contentApprovedAt": string | null,"contentApprovedBy": string | null,"createdAt": string,"detailedDescription": string | null,"emphasis": string | null,"headline": string | null,"id": string,"imageId": string | null,"legacyDisplayCode": string | null,"materialCode": string,"name": string,"patternSync": string | null,"requiredImage": string | null,"revision": number,"section": string,"shortDescription": string | null,"technicalNote": string | null,"technicalVerification": string,"technicalVerifiedAt": string | null,"technicalVerifiedBy": string | null,"updatedAt": string,"updatedBy": string | null,"verificationRequired": (string)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"contentApproval"?: string,"contentApprovalRef"?: string | null,"contentApprovalSource"?: string | null,"contentApprovedAt"?: string | null,"contentApprovedBy"?: string | null,"createdAt"?: string,"detailedDescription"?: string | null,"emphasis"?: string | null,"headline"?: string | null,"id"?: string,"imageId"?: string | null,"legacyDisplayCode"?: string | null,"materialCode": string,"name": string,"patternSync"?: string | null,"requiredImage"?: string | null,"revision"?: number,"section": string,"shortDescription"?: string | null,"technicalNote"?: string | null,"technicalVerification"?: string,"technicalVerifiedAt"?: string | null,"technicalVerifiedBy"?: string | null,"updatedAt"?: string,"updatedBy"?: string | null,"verificationRequired"?: (string)[]
+                  }
+                  Update: {
+                    "code"?: string,"contentApproval"?: string,"contentApprovalRef"?: string | null,"contentApprovalSource"?: string | null,"contentApprovedAt"?: string | null,"contentApprovedBy"?: string | null,"createdAt"?: string,"detailedDescription"?: string | null,"emphasis"?: string | null,"headline"?: string | null,"id"?: string,"imageId"?: string | null,"legacyDisplayCode"?: string | null,"materialCode"?: string,"name"?: string,"patternSync"?: string | null,"requiredImage"?: string | null,"revision"?: number,"section"?: string,"shortDescription"?: string | null,"technicalNote"?: string | null,"technicalVerification"?: string,"technicalVerifiedAt"?: string | null,"technicalVerifiedBy"?: string | null,"updatedAt"?: string,"updatedBy"?: string | null,"verificationRequired"?: (string)[]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "MaterialContentSection_imageId_fkey"
+      columns: ["imageId"]
+isOneToOne: false
+      referencedRelation: "MaterialImage"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "MaterialContentSection_materialCode_fkey"
+      columns: ["materialCode"]
+isOneToOne: false
+      referencedRelation: "MaterialProfile"
+      referencedColumns: ["code"]
+    }
+                  ]
                 },"MaterialImage": {
                   Row: {
                     "approvalStatus": string,"archivedAt": string | null,"category": string,"createdAt": string,"createdBy": string | null,"fileSizeBytes": number,"height": number,"id": string,"label": string | null,"materialCode": string,"mimeType": string,"originalFilename": string | null,"previewKey": string,"reviewedAt": string | null,"reviewedBy": string | null,"sha256": string,"storageKey": string,"thumbKey": string,"width": number
@@ -1218,6 +1264,26 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "MaterialProfileEvent_materialCode_fkey"
+      columns: ["materialCode"]
+isOneToOne: false
+      referencedRelation: "MaterialProfile"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"MaterialSpecification": {
+                  Row: {
+                    "createdAt": string,"createdBy": string | null,"id": string,"key": string,"kind": string,"materialCode": string,"note": string | null,"source": string,"status": string,"updatedAt": string,"value": NonNullable<Json>,"verifiedAt": string | null,"verifiedBy": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "createdAt"?: string,"createdBy"?: string | null,"id"?: string,"key": string,"kind": string,"materialCode": string,"note"?: string | null,"source"?: string,"status"?: string,"updatedAt"?: string,"value": NonNullable<Json>,"verifiedAt"?: string | null,"verifiedBy"?: string | null
+                  }
+                  Update: {
+                    "createdAt"?: string,"createdBy"?: string | null,"id"?: string,"key"?: string,"kind"?: string,"materialCode"?: string,"note"?: string | null,"source"?: string,"status"?: string,"updatedAt"?: string,"value"?: NonNullable<Json>,"verifiedAt"?: string | null,"verifiedBy"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "MaterialSpecification_materialCode_fkey"
       columns: ["materialCode"]
 isOneToOne: false
       referencedRelation: "MaterialProfile"
@@ -1954,6 +2020,42 @@ isOneToOne: false
 "homies_storage_usage":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"import_material_section":
+{ Args: { "p_approve": boolean,"p_fields": Json,"p_id": string,"p_ref": string }; Returns: {
+              "code": string,
+"contentApproval": string,
+"contentApprovalRef": string | null,
+"contentApprovalSource": string | null,
+"contentApprovedAt": string | null,
+"contentApprovedBy": string | null,
+"createdAt": string,
+"detailedDescription": string | null,
+"emphasis": string | null,
+"headline": string | null,
+"id": string,
+"imageId": string | null,
+"legacyDisplayCode": string | null,
+"materialCode": string,
+"name": string,
+"patternSync": string | null,
+"requiredImage": string | null,
+"revision": number,
+"section": string,
+"shortDescription": string | null,
+"technicalNote": string | null,
+"technicalVerification": string,
+"technicalVerifiedAt": string | null,
+"technicalVerifiedBy": string | null,
+"updatedAt": string,
+"updatedBy": string | null,
+"verificationRequired": (string)[]
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "MaterialContentSection"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "is_app_founder":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
