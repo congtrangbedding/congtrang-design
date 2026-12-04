@@ -245,7 +245,10 @@ Plan / status: `docs/smart-template/V1.3_UPGRADE_PLAN.md`, `V1.3_FEATURE_MATRIX.
   (`setInputMode`, user action only), grouping method A (`createDesignPerImage`) / B, asset library re-use
   (`addFromLibrary`: same stored file, no copy), several sizes per project (`CommercialProject.sizes`, migration
   `20261213090000_v141_project_sizes.sql`; suggestions only from APPROVED material profiles; round = diameter;
-  `widthCm` / `heightCm` mirror the first size for compatibility).
+  `widthCm` / `heightCm` mirror the first size for compatibility). Material Library JSON import
+  (`material-import.ts` pure parse / plan, `materials.ts#applyMaterialImport`): always DRAFT, plan recomputed on the
+  server, absent fields kept, sizes / names / images untouched; headlines stored with `MaterialClaim.section`
+  (TAGLINE / SURFACE / EDGE / BACKING / FEATURES / CLEANING; migration `20261214090000_v142_material_claim_section.sql`).
 
 ## Code map (V1.3.5 Smart Artwork Extractor V2.0)
 

@@ -7,7 +7,7 @@ commercial image production in this app, start with **ST-A only**.
 |---|---|---|
 | U00 | Audit & compatibility | ✅ COMPLETE (`ddade0d`) |
 | **ST-A** | Foundation & data model (U01 + U03 data) | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · code pushed after the migration |
-| **ST-A.1** | Lean Premium UX refinement (two columns, mode at the top, grouping A / B, asset library, several sizes) | ✅ COMPLETE locally · ⏳ migration `20261213090000` awaiting approval · not pushed |
+| **ST-A.1** | Lean Premium UX refinement (two columns, mode at the top, grouping A / B, asset library, several sizes) + Material Library JSON import | ✅ COMPLETE locally · ⏳ migrations `20261213090000` + `20261214090000` awaiting approval · not pushed |
 | ST-B | Visual Theme DNA & Theme Sync (U02) | NOT_STARTED |
 | ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | NOT_STARTED |
 | ST-D | Production workspace, editor, autosave (U07 + U09) | NOT_STARTED |
@@ -150,3 +150,31 @@ tests (unit / integration / E2E `smart-template-a`), `database.types.ts` (regene
 - Order: migration first, then push the code (the page reads `sizes`; `/api/health` checks `smartTemplateA1`).
 - Rollback: `ALTER TABLE "CommercialProject" DROP COLUMN "sizes"` + re-create the ST-A `app_health()` — only if no size
   was saved yet; otherwise restore from the backup.
+
+### Material Library JSON import (ST-A.1, founder request 2026-12-04)
+
+- "Thư viện chất liệu" → "Nhập nội dung từ JSON": paste or load a file → "Kiểm tra & xem trước" (errors listed, nothing
+  written) → per-material preview (old → new text, new headlines with their section, warnings) → "Nhập … (Nháp)".
+- Mapping: `surface / edge / backing / cleaning .description` → surface / edge / backing description, care instructions;
+  `features.description` → general description; `tagline` + every `headline` → HEADLINE claims with `section`
+  (TAGLINE, SURFACE→M03, EDGE→M04, BACKING→M05, FEATURES→D02, CLEANING→M06).
+- Rules: always DRAFT (an `approvalStatus` in the file is ignored); the server recomputes the plan when applying (never
+  trusts the browser's preview); absent fields keep existing content; identical texts / live headlines skipped
+  (idempotent); sizes, shapes, names, images never touched; technical-promise wording (chống trượt, chống thấm, giặt máy,
+  kháng khuẩn…) is flagged; approval stays founder-only.
+- The founder file "HOMIES MATERIAL LIBRARY 1.0" is stored as `tests/fixtures/material-library-v1.json` and imports
+  15 texts + 18 headlines with no technical-promise warning. **It has NOT been imported into SUPPER-APP** — the founder
+  imports it on production after the migrations below (then reviews and approves).
+
+### Migration `20261214090000_v142_material_claim_section.sql` — approval package (NOT applied to SUPPER-APP)
+
+- New column `MaterialClaim.section TEXT NULL` (CHECK: TAGLINE / SURFACE / EDGE / BACKING / FEATURES / CLEANING) + index.
+  Existing claims stay `NULL` (= general). Immutable like the text (existing guard trigger). No new policy.
+- `app_health()` re-created: `smartTemplateA1` now requires both `CommercialProject.sizes` and `MaterialClaim.section`.
+- Apply together with `20261213090000` (same procedure: backup → list → dry-run → push → check / health / smoke →
+  then push the code). Rollback: `DROP INDEX "MaterialClaim_section_idx"; ALTER TABLE "MaterialClaim" DROP COLUMN "section"`
+  only while no sectioned claim exists; otherwise restore from the backup.
+
+### Verification (ST-A.1 incl. JSON import, LOCAL, 2026-12-04)
+
+lint ✅ · typecheck ✅ · Vitest 524 / 524 (42 files) · Playwright 48 / 48 (production build) ✅.

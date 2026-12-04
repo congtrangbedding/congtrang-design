@@ -1,0 +1,85 @@
+{
+  "libraryName": "HOMIES MATERIAL LIBRARY",
+  "version": "1.0",
+  "approvalStatus": "DRAFT",
+  "materials": [
+    {
+      "code": "BALI",
+      "name": "Bali",
+      "material": "Nỉ",
+      "tagline": "Gọn nhẹ - Đa dụng - Tinh tế",
+      "surface": {
+        "headline": "BỀ MẶT NỈ BALI",
+        "description": "Chất liệu nỉ với kết cấu sợi nhỏ, bề mặt mịn, thể hiện màu sắc và họa tiết sinh động."
+      },
+      "edge": {
+        "headline": "ĐƯỜNG VIỀN MAY CHẮC CHẮN",
+        "description": "Đường viền được may bo cẩn thận, tạo sự gọn gàng và hạn chế bung sợi ở mép thảm."
+      },
+      "backing": {
+        "headline": "MẶT ĐẾ THIẾT KẾ GỌN GÀNG",
+        "description": "Kết cấu mặt đế phù hợp sử dụng trên các bề mặt sàn phẳng trong nhà."
+      },
+      "features": {
+        "headline": "TIỆN DỤNG CHO MỌI GÓC NHÀ",
+        "description": "Thiết kế gọn nhẹ, đa dạng họa tiết, phù hợp nhiều không gian sinh hoạt."
+      },
+      "cleaning": {
+        "headline": "DỄ DÀNG VỆ SINH",
+        "description": "Sử dụng máy hút bụi ở chế độ nhẹ hoặc khăn mềm. Phơi nơi thoáng mát sau khi vệ sinh."
+      }
+    },
+    {
+      "code": "CUU",
+      "name": "Cừu",
+      "material": "Lông",
+      "tagline": "Mềm mại - Êm ái - Ấm áp",
+      "surface": {
+        "headline": "BỀ MẶT LÔNG MỀM MẠI",
+        "description": "Lớp lông mềm mại tạo cảm giác êm ái khi tiếp xúc, mang đến sự dễ chịu cho đôi chân."
+      },
+      "edge": {
+        "headline": "MAY VIỀN TỈ MỈ",
+        "description": "Đường viền được may bo gọn gàng, giúp hoàn thiện form thảm và hạn chế bung sợi ở mép."
+      },
+      "backing": {
+        "headline": "KẾT CẤU MẶT ĐẾ",
+        "description": "Mặt đế kết hợp với lớp lông phía trên, tạo nên kết cấu thảm hoàn chỉnh."
+      },
+      "features": {
+        "headline": "ÊM ÁI TRONG TỪNG BƯỚC CHÂN",
+        "description": "Bề mặt lông mềm mang đến cảm giác ấm áp, phù hợp phòng ngủ và các góc thư giãn."
+      },
+      "cleaning": {
+        "headline": "VỆ SINH NHẸ NHÀNG",
+        "description": "Giũ nhẹ hoặc hút bụi ở chế độ nhẹ. Tránh chà xát mạnh và phơi nơi thoáng mát."
+      }
+    },
+    {
+      "code": "SILICON",
+      "name": "Silicon",
+      "material": "Cao su",
+      "tagline": "Tinh gọn - Hiện đại - Tiện lợi",
+      "surface": {
+        "headline": "BỀ MẶT MỊN MÀNG",
+        "description": "Bề mặt mịn với họa tiết đa dạng, mang đến vẻ đẹp tinh tế và hiện đại."
+      },
+      "edge": {
+        "headline": "THIẾT KẾ MÉP TINH GỌN",
+        "description": "Mép thảm hoàn thiện gọn gàng, kết hợp thiết kế dáng mỏng, tạo tổng thể liền mạch."
+      },
+      "backing": {
+        "headline": "MẶT ĐẾ CAO SU",
+        "description": "Kết cấu đế cao su linh hoạt, phù hợp bố trí trên bề mặt sàn phẳng."
+      },
+      "features": {
+        "headline": "TINH GỌN VÀ TIỆN DỤNG",
+        "description": "Thiết kế mỏng nhẹ, dễ dàng bố trí tại cửa ra vào, nhà bếp và các khu vực sinh hoạt."
+      },
+      "cleaning": {
+        "headline": "LAU CHÙI THUẬN TIỆN",
+        "description": "Sử dụng khăn mềm ẩm để làm sạch. Để khô tự nhiên và tránh nguồn nhiệt cao."
+      }
+    }
+  ]
+}

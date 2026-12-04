@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MaterialImportPanel } from "@/components/commercial/material-import-panel";
 import { Badge } from "@/components/ui/badge";
 import { requireMember } from "@/lib/auth";
 import { listMaterials } from "@/modules/commercial/materials";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Thư viện chất liệu · Smart Template" };
 
 export default async function MaterialsPage() {
-  const { supabase } = await requireMember();
+  const { supabase, role } = await requireMember();
   const materials = await listMaterials(supabase);
   return (
     <>
@@ -15,6 +16,7 @@ export default async function MaterialsPage() {
         Ba thư viện chất liệu độc lập. Chỉ dùng ảnh chụp thực tế và nội dung đã được nhà sáng lập phê duyệt; thông số chưa biết để trống, không tự
         suy đoán. Một chất liệu không bao giờ dùng nội dung của chất liệu khác.
       </p>
+      {role !== "VIEWER" ? <MaterialImportPanel /> : null}
       <ul className="grid gap-4 md:grid-cols-3" data-testid="materials">
         {materials.map(({ profile, imageCount, approvedImageCount, missing }) => (
           <li key={profile.code}>

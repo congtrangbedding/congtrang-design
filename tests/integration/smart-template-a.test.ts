@@ -9,8 +9,12 @@ import { confirmArtworkContext, createGenerationJob, loadApprovedContext, runGen
 import { DEFAULT_SIGNATURE } from "@/modules/artwork/typography";
 import { signatureDerivative } from "@/modules/artwork/versions";
 import { collectionEntries } from "@/modules/commercial/grouping";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import {
   addMaterialClaim,
+  applyMaterialImport,
+  previewMaterialImport,
   addMaterialImage,
   approveMaterialProfile,
   getMaterial,
@@ -371,5 +375,41 @@ describe("Smart Template ST-A.1 — sizes, grouping method A, asset library, inp
     const row = (await ctx.founder.from("CommercialProject").select("*").eq("id", p.id).single()).data!;
     expect(row).toMatchObject({ theme: "Tết Nguyên Đán", collectionName: "Chế độ" });
     await expect(setInputMode(ctx.editor, p.id, "X" as never)).rejects.toThrow(/không hợp lệ/);
+  });
+});
+
+describe("Smart Template ST-A.1 — Material Library JSON import (founder file 1.0)", () => {
+  const FIXTURE = readFileSync(path.resolve(import.meta.dirname, "../fixtures/material-library-v1.json"), "utf8");
+
+  it("imports as DRAFT (15 texts, 18 sectioned headlines); sizes / names / images untouched; idempotent; approval stays founder-only", async () => {
+    await updateMaterialProfile(ctx.editor, "CUU", { displayName: "Lông / Cừu", availableSizes: [{ label: "Ø100 cm", widthCm: 100, heightCm: 100, shape: "ROUND" }], supportedShapes: ["ROUND"] });
+    await approveMaterialProfile(ctx.founder, "CUU");
+    const preview = await previewMaterialImport(ctx.editor, FIXTURE);
+    expect(preview.ok && preview.plan.find((m) => m.code === "CUU")!.warnings.join(" ")).toMatch(/về Nháp/);
+
+    const r = await applyMaterialImport(ctx.editor, FIXTURE);
+    expect([r.fields, r.claims]).toEqual([15, 18]);
+    const rows = await rawQuery<Record<string, unknown>>(`SELECT * FROM "MaterialProfile" ORDER BY code`);
+    expect(rows.map((x) => [x.code, x.displayName, x.approvalStatus])).toEqual([["BALI", "Nỉ", "DRAFT"], ["CUU", "Lông / Cừu", "DRAFT"], ["SILICON", "Cao su", "DRAFT"]]);
+    expect(rows.find((x) => x.code === "CUU")).toMatchObject({ availableSizes: [{ label: "Ø100 cm", widthCm: 100, heightCm: 100, shape: "ROUND" }], supportedShapes: ["ROUND"] });
+    expect(rows.find((x) => x.code === "SILICON")!.careInstructions).toBe("Sử dụng khăn mềm ẩm để làm sạch. Để khô tự nhiên và tránh nguồn nhiệt cao.");
+    const claims = await rawQuery<{ materialCode: string; section: string; status: string; kind: string }>(`SELECT * FROM "MaterialClaim"`);
+    expect(claims).toHaveLength(18);
+    expect(claims.every((c) => c.status === "DRAFT" && c.kind === "HEADLINE" && c.section)).toBe(true);
+    expect(claims.filter((c) => c.materialCode === "BALI").map((c) => c.section).sort()).toEqual(["BACKING", "CLEANING", "EDGE", "FEATURES", "SURFACE", "TAGLINE"]);
+    expect(await count("MaterialImage")).toBe(0);
+    // History: every changed profile logged.
+    expect(await count("MaterialProfileEvent")).toBeGreaterThanOrEqual(3);
+
+    // Second import: nothing new.
+    expect(await applyMaterialImport(ctx.editor, FIXTURE)).toMatchObject({ fields: 0, claims: 0 });
+    expect(await count("MaterialClaim")).toBe(18);
+    // Viewer cannot write; section is immutable like the text.
+    await expect(applyMaterialImport(ctx.viewer, FIXTURE.replace("Gọn nhẹ - Đa dụng - Tinh tế", "Khác"))).rejects.toThrow();
+    const one = (await ctx.founder.from("MaterialClaim").select("id").eq("section", "SURFACE").eq("materialCode", "BALI").single()).data!;
+    expect((await ctx.founder.from("MaterialClaim").update({ section: "EDGE" }).eq("id", one.id)).error).not.toBeNull();
+    await expect(setMaterialClaimStatus(ctx.editor, one.id, "APPROVED")).rejects.toThrow(/nhà sáng lập/);
+    expect(await setMaterialClaimStatus(ctx.founder, one.id, "APPROVED")).toMatchObject({ status: "APPROVED" });
+    await expect(applyMaterialImport(ctx.editor, "{ sai")).rejects.toThrow(/cú pháp/);
   });
 });

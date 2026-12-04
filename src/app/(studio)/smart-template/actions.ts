@@ -7,7 +7,9 @@ import { SOURCE_TYPES, type MaterialSize, type ProjectInput, type SourceType, pa
 import {
   addMaterialClaim,
   addMaterialImage,
+  applyMaterialImport,
   approveMaterialProfile,
+  previewMaterialImport,
   reviewMaterialImage,
   setMaterialClaimStatus,
   updateMaterialProfile,
@@ -330,7 +332,7 @@ export async function addMaterialClaimAction(_prev: ActionState, formData: FormD
   const { supabase } = await requireMember();
   const code = str(formData.get("materialCode")) ?? "";
   try {
-    await addMaterialClaim(supabase, { materialCode: code, kind: str(formData.get("kind")) ?? "", text: str(formData.get("text")) ?? "" });
+    await addMaterialClaim(supabase, { materialCode: code, kind: str(formData.get("kind")) ?? "", text: str(formData.get("text")) ?? "", section: str(formData.get("section")) || null });
   } catch (e) {
     return toState(e);
   }
@@ -347,4 +349,24 @@ export async function setMaterialClaimStatusAction(code: string, id: string, sta
   }
   revalidatePath(materialPath(code));
   return { ok: true };
+}
+
+// ST-A.1: Material Library JSON import (preview first; the server recomputes the plan when applying).
+export async function previewMaterialImportAction(raw: string) {
+  const { supabase } = await requireMember();
+  return previewMaterialImport(supabase, raw);
+}
+
+export async function applyMaterialImportAction(raw: string): Promise<ActionState> {
+  const { supabase, role } = await requireMember();
+  if (role === "VIEWER") return { ok: false, message: "Bạn có quyền chỉ xem." };
+  let r;
+  try {
+    r = await applyMaterialImport(supabase, raw);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath("/smart-template/chat-lieu");
+  for (const m of r.plan) revalidatePath(materialPath(m.code));
+  return { ok: true, message: `Đã nhập ${r.fields} nội dung hồ sơ và ${r.claims} tiêu đề ở trạng thái Nháp. Nhà sáng lập cần phê duyệt trước khi dùng.` };
 }

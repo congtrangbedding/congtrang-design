@@ -19,6 +19,7 @@ import {
   type MaterialImageCategory,
   type MaterialProfileInput,
 } from "./constants";
+import { CLAIM_SECTIONS, parseMaterialLibraryJson, planMaterialImport, type ProfileField } from "./material-import";
 import { storeCommercialImage, type UploadedFile } from "./projects";
 
 export type MaterialProfile = Tables<"MaterialProfile">;
@@ -130,15 +131,59 @@ export async function reviewMaterialImage(client: HomiesClient, id: string, deci
   return assertOk(await client.from("MaterialImage").update(update).eq("id", id).select("*").single());
 }
 
-export async function addMaterialClaim(client: HomiesClient, input: { materialCode: string; kind: string; text: string }) {
+export async function addMaterialClaim(client: HomiesClient, input: { materialCode: string; kind: string; text: string; section?: string | null }) {
   if (!isMaterialCode(input.materialCode)) throw new DomainError("Không tìm thấy chất liệu.");
   if (!(CLAIM_KINDS as readonly string[]).includes(input.kind)) throw new DomainError("Loại nội dung không hợp lệ.");
   const text = input.text.trim();
   if (!text) throw new DomainError("Nhập nội dung.", { text: "Nhập nội dung." });
   if (text.length > 500) throw new DomainError("Tối đa 500 ký tự.", { text: "Tối đa 500 ký tự." });
-  return assertOk(await client.from("MaterialClaim").insert({ materialCode: input.materialCode, kind: input.kind as ClaimKind, text }).select("*").single());
+  const section = input.section && (CLAIM_SECTIONS as readonly string[]).includes(input.section) ? input.section : null;
+  return assertOk(await client.from("MaterialClaim").insert({ materialCode: input.materialCode, kind: input.kind as ClaimKind, text, section }).select("*").single());
 }
 
 export async function setMaterialClaimStatus(client: HomiesClient, id: string, status: "APPROVED" | "ARCHIVED") {
   return assertOk(await client.from("MaterialClaim").update({ status }).eq("id", id).select("*").single());
+}
+
+// ---------------------------------------------------------------------------
+// ST-A.1: JSON content import (DRAFT only; founder approval stays in the app)
+// ---------------------------------------------------------------------------
+async function currentForImport(client: HomiesClient) {
+  const [profiles, claims] = await Promise.all([
+    client.from("MaterialProfile").select("code, displayName, approvalStatus, description, surfaceDescription, edgeDescription, backingDescription, careInstructions"),
+    client.from("MaterialClaim").select("materialCode, kind, section, text, status"),
+  ]);
+  return { profiles: assertOk(profiles), claims: assertOk(claims) };
+}
+
+export async function previewMaterialImport(client: HomiesClient, raw: string) {
+  const parsed = parseMaterialLibraryJson(raw);
+  if (!parsed.ok) return parsed;
+  const cur = await currentForImport(client);
+  return { ok: true as const, warnings: parsed.warnings, plan: planMaterialImport(parsed.data, cur.profiles, cur.claims) };
+}
+
+/**
+ * Applies the plan computed now (never a plan sent by the browser): changed profile texts in one update per material
+ * (approved → DRAFT by the trigger, history logged), new headlines as DRAFT claims. Sizes, shapes, names, images untouched.
+ */
+export async function applyMaterialImport(client: HomiesClient, raw: string) {
+  const parsed = parseMaterialLibraryJson(raw);
+  if (!parsed.ok) throw new DomainError(parsed.errors.join(" "));
+  const cur = await currentForImport(client);
+  const plan = planMaterialImport(parsed.data, cur.profiles, cur.claims);
+  let fields = 0;
+  let claims = 0;
+  for (const m of plan) {
+    if (m.fieldChanges.length) {
+      const update: Partial<Record<ProfileField, string>> = Object.fromEntries(m.fieldChanges.map((f) => [f.field, f.to]));
+      assertOk(await client.from("MaterialProfile").update(update).eq("code", m.code).select("code").single());
+      fields += m.fieldChanges.length;
+    }
+    for (const c of m.claimsToAdd) {
+      assertOk(await client.from("MaterialClaim").insert({ materialCode: m.code, kind: c.kind, section: c.section, text: c.text }).select("id").single());
+      claims++;
+    }
+  }
+  return { fields, claims, plan };
 }

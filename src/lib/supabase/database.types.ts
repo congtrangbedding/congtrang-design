@@ -1152,14 +1152,14 @@ isOneToOne: false
                   ]
                 },"MaterialClaim": {
                   Row: {
-                    "approvedAt": string | null,"approvedBy": string | null,"createdAt": string,"createdBy": string | null,"id": string,"kind": string,"materialCode": string,"status": string,"text": string
+                    "approvedAt": string | null,"approvedBy": string | null,"createdAt": string,"createdBy": string | null,"id": string,"kind": string,"materialCode": string,"section": string | null,"status": string,"text": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "approvedAt"?: string | null,"approvedBy"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"kind": string,"materialCode": string,"status"?: string,"text": string
+                    "approvedAt"?: string | null,"approvedBy"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"kind": string,"materialCode": string,"section"?: string | null,"status"?: string,"text": string
                   }
                   Update: {
-                    "approvedAt"?: string | null,"approvedBy"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"kind"?: string,"materialCode"?: string,"status"?: string,"text"?: string
+                    "approvedAt"?: string | null,"approvedBy"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"kind"?: string,"materialCode"?: string,"section"?: string | null,"status"?: string,"text"?: string
                   }
                   Relationships: [
                     {

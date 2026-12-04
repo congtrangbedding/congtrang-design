@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { config } from "dotenv";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import sharp from "sharp";
 import { rawQuery } from "../helpers/supabase-test";
 
@@ -163,6 +165,25 @@ test("Commercial Mode without any Master Artwork: 4 photos → 2 designs (not 4)
   const r2 = (await page.getByTestId("column-info").boundingBox())!;
   expect(r2.y).toBeGreaterThan(l2.y + l2.height - 1);
   await page.setViewportSize({ width: 1440, height: 900 });
+
+  // ST-A.1: Material Library JSON import (founder file 1.0) — invalid JSON refused, preview, import as DRAFT.
+  await page.goto("/smart-template/chat-lieu");
+  await page.getByTestId("material-import").locator("summary").click();
+  await page.getByTestId("import-json").fill("{ sai cú pháp");
+  await page.getByTestId("import-check").click();
+  await expect(page.getByTestId("import-errors")).toContainText("cú pháp");
+  await page.getByTestId("import-json").fill(readFileSync(path.resolve(import.meta.dirname, "../fixtures/material-library-v1.json"), "utf8"));
+  await page.getByTestId("import-check").click();
+  await expect(page.getByTestId("import-plan-SILICON").getByTestId("import-counts")).toContainText("5 nội dung hồ sơ · 6 tiêu đề mới");
+  await expect(page.getByTestId("import-plan-CUU")).toContainText("BỀ MẶT LÔNG MỀM MẠI");
+  await page.getByTestId("import-apply").click();
+  await expect(page.getByTestId("import-result")).toContainText("Nháp");
+  await page.goto("/smart-template/chat-lieu/SILICON");
+  await expect(page.getByLabel("Bề mặt", { exact: true })).toHaveValue("Bề mặt mịn với họa tiết đa dạng, mang đến vẻ đẹp tinh tế và hiện đại.");
+  await expect(page.getByTestId("profile-status")).toHaveText("Nháp");
+  await expect(page.getByTestId("material-claims").getByRole("listitem")).toHaveCount(6);
+  await expect(page.getByTestId("material-claims")).toContainText("MẶT ĐẾ CAO SU");
+  await expect(page.getByTestId("claim-section").first()).toBeVisible();
 
   // Planned tabs say so honestly.
   await page.goto("/smart-template/bo-suu-tap");

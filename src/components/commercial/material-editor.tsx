@@ -20,6 +20,7 @@ import {
   type MaterialImageCategory,
   type MaterialSize,
 } from "@/modules/commercial/constants";
+import { CLAIM_SECTIONS, CLAIM_SECTION_LABEL, type ClaimSection } from "@/modules/commercial/material-import";
 import type { ActionState } from "@/modules/knowledge/errors";
 import {
   addMaterialClaimAction,
@@ -44,7 +45,7 @@ type Profile = {
   revision: number;
 };
 type Img = { id: string; category: string; label: string | null; thumbUrl: string | null; approvalStatus: string; archivedAt: string | null; width: number; height: number };
-type Claim = { id: string; kind: string; text: string; status: string };
+type Claim = { id: string; kind: string; text: string; status: string; section: string | null };
 
 const STATUS: Record<string, { label: string; variant: "success" | "warning" | "destructive" | "outline" }> = {
   APPROVED: { label: "Đã duyệt", variant: "success" },
@@ -248,6 +249,11 @@ export function MaterialClaims({ code, claims, canApprove, readOnly }: { code: s
         {visible.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm">
             <Badge variant="outline">{CLAIM_KIND_LABEL[c.kind as ClaimKind]}</Badge>
+            {c.section ? (
+              <Badge variant="gold" data-testid="claim-section">
+                {CLAIM_SECTION_LABEL[c.section as ClaimSection]}
+              </Badge>
+            ) : null}
             <span className="flex-1">{c.text}</span>
             <Badge variant={STATUS[c.status]!.variant}>{STATUS[c.status]!.label}</Badge>
             {canApprove && c.status === "DRAFT" ? (
@@ -271,6 +277,14 @@ export function MaterialClaims({ code, claims, canApprove, readOnly }: { code: s
             {CLAIM_KINDS.map((k) => (
               <option key={k} value={k}>
                 {CLAIM_KIND_LABEL[k]}
+              </option>
+            ))}
+          </Select>
+          <Select name="section" aria-label="Dùng cho" className="w-44" defaultValue="">
+            <option value="">Chung</option>
+            {CLAIM_SECTIONS.map((s) => (
+              <option key={s} value={s}>
+                {CLAIM_SECTION_LABEL[s]}
               </option>
             ))}
           </Select>
