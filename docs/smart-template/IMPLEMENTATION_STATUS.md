@@ -6,7 +6,7 @@ commercial image production in this app, start with **ST-A only**.
 | Step | Content | Status |
 |---|---|---|
 | U00 | Audit & compatibility | ✅ COMPLETE (`ddade0d`) |
-| **ST-A** | Foundation & data model (U01 + U03 data) | ✅ COMPLETE locally · ⏳ cloud migration awaiting approval · not pushed |
+| **ST-A** | Foundation & data model (U01 + U03 data) | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · code pushed after the migration |
 | ST-B | Visual Theme DNA & Theme Sync (U02) | NOT_STARTED |
 | ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | NOT_STARTED |
 | ST-D | Production workspace, editor, autosave (U07 + U09) | NOT_STARTED |
@@ -79,9 +79,15 @@ extra key (`smartTemplateA`) and the new bucket in its list. **No existing table
 | `pnpm test:e2e` | ✅ 48 / 48 (baseline 47 + 1 new ST-A scenario; `app`, `lean`, `v120` specs updated for 7 nav items) |
 | `pnpm build` | ✅ (part of `pnpm test:e2e`, production build) |
 
-## Cloud migration — approval package (NOT applied)
+## Cloud migration — APPLIED 2026-12-04 (founder approval: "đồng ý đẩy migration ST-A lên SUPPER-APP và push")
 
-SUPPER-APP is untouched. To apply after explicit approval:
+Result: backup `backups/cloud-2026-12-04T08-47-09` (45 tables, 21 storage files) → `migration list` showed only
+`20261212090000` pending → dry-run → applied → `pnpm supabase:check` all PASS (incl. ST-A, bucket `homies-commercial`
+private) → read-only SQL: 3 material rows (names only, DRAFT), RLS on all 7 tables, 0 rows in the new tables, existing
+counts identical to the backup (ReferenceArtwork 6, ExpertEvaluation 5, ReferenceArtworkAnalysis 5,
+ReferenceNormalization 1, DesignProject 5, MasterArtwork 0) → cloud smoke 39/39 with cleanup verified.
+
+Procedure used:
 
 1. Backup (read-only, outside Supabase): `pnpm backup:cloud` and `supabase db dump --remote` (docs/SUPABASE_DEPLOYMENT.md §7).
 2. Preview: `pnpm exec supabase migration list --remote` (expect only `20261212090000` pending) →
