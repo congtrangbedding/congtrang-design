@@ -1,0 +1,118 @@
+import { expect, test } from "@playwright/test";
+import { config } from "dotenv";
+import sharp from "sharp";
+import { rawQuery } from "../helpers/supabase-test";
+
+config({ path: ".env.supabase-local", override: true, quiet: true });
+
+/** Phase 06 — Smart Template ST-A acceptance (LOCAL stack). No AI request anywhere in this file. */
+const count = async (sql: string) => Number((await rawQuery<{ n: string }>(sql))[0]!.n);
+const photo = async (seed: number) =>
+  sharp({ create: { width: 900, height: 700, channels: 3, background: { r: (seed * 53) % 256, g: (seed * 97) % 256, b: (seed * 29 + 40) % 256 } } })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+
+test("Commercial Mode without any Master Artwork: 4 photos → 2 designs (not 4), saved, reloaded; materials independent; no AI, no fake artwork", async ({ page }) => {
+  const before = {
+    usage: await count(`SELECT count(*)::text AS n FROM "AiUsageLog"`),
+    masters: await count(`SELECT count(*)::text AS n FROM "MasterArtwork"`),
+    refs: await count(`SELECT count(*)::text AS n FROM "ReferenceArtwork"`),
+  };
+  const seed = Date.now() % 1000;
+
+  // One sidebar item; six internal tabs.
+  await page.goto("/smart-template");
+  await expect(page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name: /Smart Template/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("smart-template-tabs").getByRole("link")).toHaveText(["Sản xuất bộ ảnh", "Bộ sưu tập", "Thư viện chất liệu", "Học phong cách", "Master Template", "Kho ảnh thương mại"]);
+
+  // Create: Commercial Mode is the default.
+  await expect(page.getByTestId("input-mode-COMMERCIAL")).toBeChecked();
+  await page.getByLabel("Tên bộ sưu tập").fill(`Giáng Sinh E2E ${seed}`);
+  await page.getByTestId("project-save").click();
+  await expect(page).toHaveURL(/\/smart-template\/du-an\/[0-9a-f-]+$/);
+  await expect(page.getByTestId("project-title")).toHaveText(`Giáng Sinh E2E ${seed}`);
+  await expect(page.getByTestId("no-master")).toHaveCount(0); // Commercial Mode: no Master Artwork step required
+
+  // Upload four commercial photographs at once (one request per file, real progress).
+  await page.getByTestId("source-files").setInputFiles(
+    await Promise.all([1, 2, 3, 4].map(async (i) => ({ name: `anh-${i}.jpg`, mimeType: "image/jpeg", buffer: await photo(seed + i) }))),
+  );
+  await expect(page.getByTestId("stat-images")).toHaveText("4", { timeout: 30_000 });
+  await expect(page.getByTestId("stat-ungrouped")).toHaveText("4");
+  await expect(page.getByTestId("stat-designs")).toHaveText("0");
+
+  // Group: three photos = design A, one photo = design B.
+  const pick = page.getByTestId("select-asset");
+  for (const i of [0, 1, 2]) await pick.nth(i).check();
+  await expect(page.getByTestId("selected-count")).toHaveText("3");
+  await page.getByTestId("new-design-name").fill("Tuần lộc");
+  await page.getByTestId("create-design").click();
+  await expect(page.getByTestId("stat-designs")).toHaveText("1");
+  await expect(page.getByTestId("stat-ungrouped")).toHaveText("1");
+  await page.getByTestId("select-asset").first().check();
+  await page.getByTestId("new-design-code").fill("NOEL-B");
+  await page.getByTestId("new-design-name").fill("Cây thông");
+  await page.getByTestId("create-design").click();
+  await expect(page.getByTestId("stat-designs")).toHaveText("2");
+  await expect(page.getByTestId("stat-ungrouped")).toHaveText("0");
+  await expect(page.getByTestId("design-card")).toHaveCount(2);
+  await expect(page.getByTestId("design-image-count").first()).toContainText("3 ảnh");
+  await expect(page.getByTestId("representative-mark")).toHaveCount(2); // one representative per design
+
+  // Choose another representative and reorder designs.
+  await page.getByTestId("design-card").first().getByTestId("set-representative").first().click();
+  await expect(page.getByTestId("design-card").first().getByTestId("set-representative")).toHaveCount(2);
+  await page.getByTestId("design-card").nth(1).getByTestId("design-up").click();
+  await expect(page.getByTestId("design-card").first().getByTestId("design-name")).toHaveValue("Cây thông");
+
+  // Product information: theme, materials, confirmed size.
+  await page.getByLabel("Chủ đề", { exact: true }).selectOption("Giáng Sinh");
+  await page.getByTestId("material-BALI").check();
+  await page.getByTestId("material-SILICON").check();
+  await page.getByLabel("Hình dạng sản phẩm").selectOption("ROUND");
+  await page.getByLabel("Rộng (cm)").fill("100");
+  await page.getByLabel("Dài (cm)").fill("100");
+  await page.getByRole("button", { name: "Lưu thông tin" }).click();
+  await expect(page.getByText("Đã lưu thông tin sản phẩm.")).toBeVisible();
+
+  // Reload: everything restored.
+  await page.reload();
+  await expect(page.getByTestId("stat-designs")).toHaveText("2");
+  await expect(page.getByTestId("stat-images")).toHaveText("4");
+  await expect(page.getByTestId("design-card").first().getByTestId("design-name")).toHaveValue("Cây thông");
+  await expect(page.getByTestId("design-card").nth(1).getByTestId("design-code")).toHaveValue("M01");
+  await expect(page.getByLabel("Chủ đề", { exact: true })).toHaveValue("Giáng Sinh");
+  await expect(page.getByTestId("material-BALI")).toBeChecked();
+  await expect(page.getByTestId("material-CUU")).not.toBeChecked();
+  await expect(page.getByLabel("Rộng (cm)")).toHaveValue("100");
+  await page.goto("/smart-template");
+  await expect(page.getByTestId("commercial-project-card").filter({ hasText: `Giáng Sinh E2E ${seed}` }).getByTestId("project-counts")).toContainText("2 mẫu sản phẩm · 4 ảnh");
+
+  // Material library: three independent profiles, unknown data shown as missing, never invented.
+  await page.getByTestId("smart-template-tabs").getByRole("link", { name: "Thư viện chất liệu" }).click();
+  for (const c of ["BALI", "CUU", "SILICON"]) await expect(page.getByTestId(`material-card-${c}`)).toBeVisible();
+  await page.getByTestId("material-card-CUU").click();
+  await expect(page.getByTestId("material-missing-list")).toContainText("Ảnh bề mặt đã duyệt");
+  await expect(page.getByLabel("Bề mặt", { exact: true })).toHaveValue("");
+  await page.getByLabel("Bề mặt", { exact: true }).fill("Lông mềm (nội dung E2E)");
+  await page.getByTestId("material-sizes").fill("60x90, Ø100");
+  await page.getByTestId("material-save").click();
+  await expect(page.getByText("Đã lưu hồ sơ chất liệu")).toBeVisible();
+  await page.getByTestId("material-files").setInputFiles({ name: "be-mat.jpg", mimeType: "image/jpeg", buffer: await photo(seed + 50) });
+  await expect(page.getByTestId("material-images-SURFACE").getByTestId("material-image")).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.getByTestId("material-image-status")).toHaveText("Chờ duyệt");
+  await page.getByTestId("approve-image").click(); // founder
+  await expect(page.getByTestId("material-image-status")).toHaveText("Đã duyệt");
+  // Another material shows none of it (no fallback).
+  await page.goto("/smart-template/chat-lieu/SILICON");
+  await expect(page.getByLabel("Bề mặt", { exact: true })).toHaveValue("");
+  await expect(page.getByTestId("material-image")).toHaveCount(0);
+
+  // Planned tabs say so honestly.
+  await page.goto("/smart-template/bo-suu-tap");
+  await expect(page.getByTestId("planned-step")).toContainText("Chưa triển khai");
+
+  expect(await count(`SELECT count(*)::text AS n FROM "AiUsageLog"`)).toBe(before.usage);
+  expect(await count(`SELECT count(*)::text AS n FROM "MasterArtwork"`)).toBe(before.masters);
+  expect(await count(`SELECT count(*)::text AS n FROM "ReferenceArtwork"`)).toBe(before.refs);
+});

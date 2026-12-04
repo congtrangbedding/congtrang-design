@@ -18,7 +18,21 @@
 | 05.2 refinement (V1.2.1) | Smart Creative Brief: contextual options, per-field AI control, theme-first memory, sticky action bar | ✅ Implemented + verified locally. ✅ Migration `20261210090000` applied to SUPPER-APP 2026-12-03 (backup `cloud-2026-12-03T09-16-16`, check PASS, smoke 39/39, 255 catalog options) | see `git log` ("feat: v1.2.1 …") |
 | 05.2 hotfix (V1.2.2) | Reference image editor & detail UX: editor overlay fix, confirmed product ratio, product-only colours, 5 tabs, changed-only DNA comparison | ✅ Implemented + verified locally (synthetic 1122×1402 portrait photo). No migration. ✅ Pushed with V1.2.1 2026-12-03; ⏳ real-photo check on production pending | see `git log` ("fix: phase 05.2 hotfix …") |
 | 05.3 (V1.3.5) | Smart Artwork Extractor V2.0: round / oval correction (rotated ellipse, crop / affine / concentric-ring perspective), two-group QC, Lean normalization UX, one confirmation | ✅ Implemented + verified locally (synthetic ground-truth fixtures). ✅ Migration `20261211090000` applied to SUPPER-APP 2026-12-04 (backup `cloud-2026-12-04T04-06-16`, check PASS, smoke 39/39); ⏳ real founder photos not tested | see `git log` ("feat: v1.3.5 smart artwork extractor …") |
-| 05.3 Final Lean UX | Unified Creative Mode for Bước 1 (one interface, "Sáng tạo thông minh", AUTO by default) | ✅ Implemented + verified locally. No migration. ⏳ Not deployed | see `git log` ("feat: phase 05.3 unified creative mode …") |
+| 05.3 Final Lean UX | Unified Creative Mode for Bước 1 (one interface, "Sáng tạo thông minh", AUTO by default) | ✅ Implemented + verified locally. No migration. ✅ Pushed `9c37b96` 2026-12-04 (Vercel deployment completed) | see `git log` ("feat: phase 05.3 unified creative mode …") |
+| 06 (ST-A) | Smart Template V1.3 FINAL — foundation & data model: commercial projects without Master Artwork, designs vs images, material library foundation | ✅ Implemented + verified locally. ⏳ Migration `20261212090000` NOT applied to SUPPER-APP (needs explicit approval); not pushed. ST-B…ST-G not started | see `git log` ("feat: phase 06 smart template st-a …") |
+
+## Phase 06 — SMART TEMPLATE V1.3 FINAL · ST-A Foundation & Data Model (2026-12-04)
+
+Details: `docs/smart-template/IMPLEMENTATION_STATUS.md`. Founder decisions 2026-12-04: 7th nav item "Smart Template"
+(internal tabs), scope extended to commercial image production in this app, Phase 06 started with ST-A only.
+- New: commercial projects (Commercial Mode default, Artwork Mode optional), product designs separate from their images,
+  multi-upload / drag & drop, grouping, representative image, reorder, replace with history, archive (no delete),
+  optional approved Master Artwork link (re-uses the approved file), material library BALI / CUU / SILICON (profile,
+  verified sizes, images by category, sales copy / claims, founder approvals, history).
+- Not in ST-A (planned ST-B…ST-G): Theme DNA / Theme Sync, renderer and 9 + 6 templates, M08, editor, autosave,
+  Pattern Sync / Material Transfer, Style Learning, QC / approval of outputs, batch render, ZIP export.
+- Verification (LOCAL): lint ✅, typecheck ✅, Vitest 511 / 511 (492 + 19), Playwright 48 / 48, production build ✅.
+- STOP: ST-B is not started automatically.
 
 ## Phase 05.3 — FINAL LEAN UX: UNIFIED CREATIVE MODE (2026-12-04)
 

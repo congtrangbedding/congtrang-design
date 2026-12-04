@@ -1,4 +1,3 @@
-
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
@@ -689,6 +688,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"CommercialProject": {
+                  Row: {
+                    "collectionName": string,"createdAt": string,"createdBy": string | null,"heightCm": number | null,"id": string,"inputMode": string,"materialCodes": (string)[],"productShape": string | null,"revision": number,"sizeNote": string | null,"status": string,"theme": string | null,"updatedAt": string,"widthCm": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "collectionName": string,"createdAt"?: string,"createdBy"?: string | null,"heightCm"?: number | null,"id"?: string,"inputMode"?: string,"materialCodes"?: (string)[],"productShape"?: string | null,"revision"?: number,"sizeNote"?: string | null,"status"?: string,"theme"?: string | null,"updatedAt"?: string,"widthCm"?: number | null
+                  }
+                  Update: {
+                    "collectionName"?: string,"createdAt"?: string,"createdBy"?: string | null,"heightCm"?: number | null,"id"?: string,"inputMode"?: string,"materialCodes"?: (string)[],"productShape"?: string | null,"revision"?: number,"sizeNote"?: string | null,"status"?: string,"theme"?: string | null,"updatedAt"?: string,"widthCm"?: number | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"CoreRuleVersion": {
                   Row: {
                     "createdAt": string,"criteria": NonNullable<Json>,"notes": string,"rubricVersion": string,"rules": NonNullable<Json>,"status": string,"version": string
@@ -1137,6 +1150,112 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"MaterialClaim": {
+                  Row: {
+                    "approvedAt": string | null,"approvedBy": string | null,"createdAt": string,"createdBy": string | null,"id": string,"kind": string,"materialCode": string,"status": string,"text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approvedAt"?: string | null,"approvedBy"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"kind": string,"materialCode": string,"status"?: string,"text": string
+                  }
+                  Update: {
+                    "approvedAt"?: string | null,"approvedBy"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"kind"?: string,"materialCode"?: string,"status"?: string,"text"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "MaterialClaim_materialCode_fkey"
+      columns: ["materialCode"]
+isOneToOne: false
+      referencedRelation: "MaterialProfile"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"MaterialImage": {
+                  Row: {
+                    "approvalStatus": string,"archivedAt": string | null,"category": string,"createdAt": string,"createdBy": string | null,"fileSizeBytes": number,"height": number,"id": string,"label": string | null,"materialCode": string,"mimeType": string,"originalFilename": string | null,"previewKey": string,"reviewedAt": string | null,"reviewedBy": string | null,"sha256": string,"storageKey": string,"thumbKey": string,"width": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approvalStatus"?: string,"archivedAt"?: string | null,"category": string,"createdAt"?: string,"createdBy"?: string | null,"fileSizeBytes": number,"height": number,"id"?: string,"label"?: string | null,"materialCode": string,"mimeType": string,"originalFilename"?: string | null,"previewKey": string,"reviewedAt"?: string | null,"reviewedBy"?: string | null,"sha256": string,"storageKey": string,"thumbKey": string,"width": number
+                  }
+                  Update: {
+                    "approvalStatus"?: string,"archivedAt"?: string | null,"category"?: string,"createdAt"?: string,"createdBy"?: string | null,"fileSizeBytes"?: number,"height"?: number,"id"?: string,"label"?: string | null,"materialCode"?: string,"mimeType"?: string,"originalFilename"?: string | null,"previewKey"?: string,"reviewedAt"?: string | null,"reviewedBy"?: string | null,"sha256"?: string,"storageKey"?: string,"thumbKey"?: string,"width"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "MaterialImage_materialCode_fkey"
+      columns: ["materialCode"]
+isOneToOne: false
+      referencedRelation: "MaterialProfile"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"MaterialProfile": {
+                  Row: {
+                    "approvalStatus": string,"approvedAt": string | null,"approvedBy": string | null,"availableSizes": NonNullable<Json>,"backingDescription": string | null,"careInstructions": string | null,"code": string,"createdAt": string,"description": string | null,"displayName": string,"edgeDescription": string | null,"revision": number,"supportedShapes": (string)[],"surfaceDescription": string | null,"updatedAt": string,"updatedBy": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approvalStatus"?: string,"approvedAt"?: string | null,"approvedBy"?: string | null,"availableSizes"?: NonNullable<Json>,"backingDescription"?: string | null,"careInstructions"?: string | null,"code": string,"createdAt"?: string,"description"?: string | null,"displayName": string,"edgeDescription"?: string | null,"revision"?: number,"supportedShapes"?: (string)[],"surfaceDescription"?: string | null,"updatedAt"?: string,"updatedBy"?: string | null
+                  }
+                  Update: {
+                    "approvalStatus"?: string,"approvedAt"?: string | null,"approvedBy"?: string | null,"availableSizes"?: NonNullable<Json>,"backingDescription"?: string | null,"careInstructions"?: string | null,"code"?: string,"createdAt"?: string,"description"?: string | null,"displayName"?: string,"edgeDescription"?: string | null,"revision"?: number,"supportedShapes"?: (string)[],"surfaceDescription"?: string | null,"updatedAt"?: string,"updatedBy"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"MaterialProfileEvent": {
+                  Row: {
+                    "action": string,"actorId": string | null,"createdAt": string,"id": string,"materialCode": string,"revision": number,"snapshot": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actorId"?: string | null,"createdAt"?: string,"id"?: string,"materialCode": string,"revision": number,"snapshot": NonNullable<Json>
+                  }
+                  Update: {
+                    "action"?: string,"actorId"?: string | null,"createdAt"?: string,"id"?: string,"materialCode"?: string,"revision"?: number,"snapshot"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "MaterialProfileEvent_materialCode_fkey"
+      columns: ["materialCode"]
+isOneToOne: false
+      referencedRelation: "MaterialProfile"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"ProductDesign": {
+                  Row: {
+                    "archivedAt": string | null,"createdAt": string,"createdBy": string | null,"displayOrder": number,"id": string,"masterArtworkId": string | null,"projectId": string,"representativeAssetId": string | null,"sampleCode": string | null,"sampleName": string,"updatedAt": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archivedAt"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"displayOrder"?: number,"id"?: string,"masterArtworkId"?: string | null,"projectId": string,"representativeAssetId"?: string | null,"sampleCode"?: string | null,"sampleName": string,"updatedAt"?: string
+                  }
+                  Update: {
+                    "archivedAt"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"displayOrder"?: number,"id"?: string,"masterArtworkId"?: string | null,"projectId"?: string,"representativeAssetId"?: string | null,"sampleCode"?: string | null,"sampleName"?: string,"updatedAt"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ProductDesign_masterArtworkId_fkey"
+      columns: ["masterArtworkId"]
+isOneToOne: false
+      referencedRelation: "MasterArtwork"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ProductDesign_projectId_fkey"
+      columns: ["projectId"]
+isOneToOne: false
+      referencedRelation: "CommercialProject"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ProductDesign_representativeAssetId_fkey"
+      columns: ["representativeAssetId"]
+isOneToOne: false
+      referencedRelation: "SourceAsset"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ProductLine": {
                   Row: {
                     "code": string,"commercialPositioning": string | null,"createdAt": string,"description": string | null,"designRestrictions": string | null,"id": string,"nameVi": string,"sortOrder": number,"styleCharacteristics": string | null,"targetCustomer": string | null
@@ -1325,6 +1444,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"SourceAsset": {
+                  Row: {
+                    "approvalStatus": string,"archivedAt": string | null,"createdAt": string,"createdBy": string | null,"designId": string | null,"displayOrder": number,"fileSizeBytes": number,"height": number,"id": string,"masterArtworkId": string | null,"materialCode": string | null,"mimeType": string,"originalFilename": string | null,"previewKey": string | null,"projectId": string,"replacesAssetId": string | null,"sha256": string,"sourceType": string,"storageBucket": string,"storageKey": string,"supersededAt": string | null,"thumbKey": string | null,"updatedAt": string,"width": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approvalStatus"?: string,"archivedAt"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"designId"?: string | null,"displayOrder"?: number,"fileSizeBytes": number,"height": number,"id"?: string,"masterArtworkId"?: string | null,"materialCode"?: string | null,"mimeType": string,"originalFilename"?: string | null,"previewKey"?: string | null,"projectId": string,"replacesAssetId"?: string | null,"sha256": string,"sourceType": string,"storageBucket": string,"storageKey": string,"supersededAt"?: string | null,"thumbKey"?: string | null,"updatedAt"?: string,"width": number
+                  }
+                  Update: {
+                    "approvalStatus"?: string,"archivedAt"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"designId"?: string | null,"displayOrder"?: number,"fileSizeBytes"?: number,"height"?: number,"id"?: string,"masterArtworkId"?: string | null,"materialCode"?: string | null,"mimeType"?: string,"originalFilename"?: string | null,"previewKey"?: string | null,"projectId"?: string,"replacesAssetId"?: string | null,"sha256"?: string,"sourceType"?: string,"storageBucket"?: string,"storageKey"?: string,"supersededAt"?: string | null,"thumbKey"?: string | null,"updatedAt"?: string,"width"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "SourceAsset_designId_fkey"
+      columns: ["designId"]
+isOneToOne: false
+      referencedRelation: "ProductDesign"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "SourceAsset_masterArtworkId_fkey"
+      columns: ["masterArtworkId"]
+isOneToOne: false
+      referencedRelation: "MasterArtwork"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "SourceAsset_projectId_fkey"
+      columns: ["projectId"]
+isOneToOne: false
+      referencedRelation: "CommercialProject"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "SourceAsset_replacesAssetId_fkey"
+      columns: ["replacesAssetId"]
+isOneToOne: false
+      referencedRelation: "SourceAsset"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -1492,6 +1649,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"archive_product_design":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "artwork_candidate_action":
 { Args: { "p_action": string,"p_blind"?: boolean,"p_candidate_id": string,"p_reason": string,"p_version_id"?: string }; Returns: {
               "artworkPlanId": string,
@@ -1910,6 +2070,42 @@ isOneToOne: false
 "reject_concepts":
 { Args: { "p_project_id": string,"p_reason": string }; Returns: number
                            },
+"reorder_product_designs":
+{ Args: { "p_ids": (string)[],"p_project_id": string }; Returns: undefined
+                           },
+"replace_source_asset":
+{ Args: { "p_image": Json,"p_old_id": string }; Returns: {
+              "approvalStatus": string,
+"archivedAt": string | null,
+"createdAt": string,
+"createdBy": string | null,
+"designId": string | null,
+"displayOrder": number,
+"fileSizeBytes": number,
+"height": number,
+"id": string,
+"masterArtworkId": string | null,
+"materialCode": string | null,
+"mimeType": string,
+"originalFilename": string | null,
+"previewKey": string | null,
+"projectId": string,
+"replacesAssetId": string | null,
+"sha256": string,
+"sourceType": string,
+"storageBucket": string,
+"storageKey": string,
+"supersededAt": string | null,
+"thumbKey": string | null,
+"updatedAt": string,
+"width": number
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "SourceAsset"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "reserve_ai_usage":
 { Args: { "p_estimated_cost_vnd": number,"p_model": string,"p_operation": string,"p_project_id": string,"p_provider": Database["public"]['Enums']["AiProvider"],"p_request_key": string }; Returns: {
               "actualCostVnd": number | null,

@@ -51,7 +51,7 @@ test("V1.2 manual brief mode keeps the original form; catalog management lives i
   await page.goto("/y-tuong/moi?bieu-mau=thu-cong");
   await expect(page.getByLabel(/Nội dung chữ chính xác trên artwork/)).toBeVisible();
   await page.goto("/bo-nho/danh-muc");
-  await expect(page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link")).toHaveCount(6);
+  await expect(page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link")).toHaveCount(7); // Phase 06: "Smart Template" approved as the 7th item
   await page.getByTestId("cat-CHARACTER").click();
   await page.getByLabel("Tên lựa chọn").fill("Cáo tuyết");
   await page.getByLabel("Dòng sản phẩm liên quan").fill("SEASONAL");

@@ -12,7 +12,7 @@
 - Minimal clutter. Artwork is the hero: large previews, plenty of space.
 - Simple, explicit approval actions. Destructive or costly actions require confirmation.
 
-## Navigation: exactly six items
+## Navigation: exactly seven items
 
 | # | Label | Route (proposed) |
 |---|---|---|
@@ -21,9 +21,11 @@
 | 3 | Phát triển ý tưởng | `/y-tuong` |
 | 4 | Artwork Studio | `/studio` |
 | 5 | Kho Artwork | `/kho` |
-| 6 | Cài đặt | `/cai-dat` |
+| 6 | Smart Template | `/smart-template` (approved 2026-12-04, Phase 06) |
+| 7 | Cài đặt | `/cai-dat` |
 
-No additional top-level items without explicit approval.
+No additional top-level items without explicit approval. Smart Template sub-pages are internal tabs (Sản xuất bộ ảnh,
+Bộ sưu tập, Thư viện chất liệu, Học phong cách, Master Template, Kho ảnh thương mại), never sidebar items.
 
 ## Visual tokens (baseline, to be matched to prototype)
 
@@ -46,7 +48,7 @@ caption. Never render text in a font that drops diacritics.
 
 ## Components (shadcn/ui based)
 
-- App shell: fixed sidebar (logo "HOMIES", six items), top bar with page title.
+- App shell: fixed sidebar (logo "HOMIES", seven items), top bar with page title.
 - Cards: white, subtle border, generous padding.
 - Artwork preview: large, true aspect ratio (default 3:2), click to zoom, never cropped
   silently. Show dimensions and version label.

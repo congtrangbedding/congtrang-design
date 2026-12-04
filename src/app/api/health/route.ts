@@ -19,6 +19,7 @@ type Health = {
   v120?: boolean;
   v130?: boolean;
   v135?: boolean;
+  smartTemplateA?: boolean;
   buckets: { id: string; public: boolean }[];
 };
 
@@ -54,7 +55,8 @@ export async function GET() {
     checks.v120 = { ok: h.v120 === true };
     checks.v130 = { ok: h.v130 === true };
     checks.v135 = { ok: h.v135 === true };
-    const ids = ["homies-candidates", "homies-previews", "homies-references"];
+    checks.smartTemplateA = { ok: h.smartTemplateA === true };
+    const ids = ["homies-candidates", "homies-commercial", "homies-previews", "homies-references"];
     const buckets = h.buckets ?? [];
     checks.storage = {
       ok: ids.every((id) => buckets.some((b) => b.id === id && b.public === false)),

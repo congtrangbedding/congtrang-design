@@ -7,6 +7,8 @@ export const BUCKETS = {
   references: "homies-references",
   previews: "homies-previews",
   candidates: "homies-candidates",
+  /** Phase 06 Smart Template: commercial source images, material photographs and their WebP previews. */
+  commercial: "homies-commercial",
 } as const;
 
 export class StorageWriteError extends Error {}
@@ -85,4 +87,8 @@ export function previewStorage(client: HomiesClient) {
 
 export function candidateStorage(client: HomiesClient) {
   return new SupabaseStorage(client, BUCKETS.candidates);
+}
+
+export function commercialStorage(client: HomiesClient) {
+  return new SupabaseStorage(client, BUCKETS.commercial);
 }

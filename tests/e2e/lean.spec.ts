@@ -181,5 +181,5 @@ test("V1.1 settings: LEAN default, cross-check off, workflow preferences inside 
   await expect(page.getByTestId("setting-analysis-mode")).toHaveValue("LEAN");
   await expect(page.getByTestId("dna-settings")).toContainText("Kiểm tra chéo: TẮT mặc định");
   await expect(page.getByTestId("workflow-settings-form")).toContainText("luôn bật");
-  await expect(page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link")).toHaveCount(6);
+  await expect(page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link")).toHaveCount(7); // Phase 06: "Smart Template" approved as the 7th item
 });

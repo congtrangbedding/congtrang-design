@@ -53,9 +53,11 @@ Prisma was retired (see `legacy/README.md` and docs/ARCHITECTURE.md §1.1).
 
 ## UI
 
-Vietnamese interface, desktop-first, responsive. Exactly six nav items:
-Tổng quan · Bộ nhớ HOMIES · Phát triển ý tưởng · Artwork Studio · Kho Artwork · Cài đặt.
-See `docs/UI_STANDARD.md`.
+Vietnamese interface, desktop-first, responsive. Exactly seven nav items:
+Tổng quan · Bộ nhớ HOMIES · Phát triển ý tưởng · Artwork Studio · Kho Artwork · Smart Template · Cài đặt.
+"Smart Template" (7th item) was approved by the founder for Phase 06 on 2026-12-04; its six sub-pages
+(Sản xuất bộ ảnh, Bộ sưu tập, Thư viện chất liệu, Học phong cách, Master Template, Kho ảnh thương mại) are internal
+tabs, never extra sidebar items. See `docs/UI_STANDARD.md`.
 
 ## Per-phase workflow (Definition of Done)
 
@@ -223,6 +225,22 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
 - V1.2.2 hotfix: reference detail = 5 client tabs (`components/reference-tabs.tsx`, `lib/reference-tabs.ts`; panels stay
   mounted). Region editor: set `vector-effect` on each SVG shape (not inherited), edit only a LOADED image, four-corner
   ratio must be confirmed by the user. Product colours only from the confirmed region (`dna/palette.ts#appliedPaletteOrigin`).
+
+## Code map (Phase 06: Smart Template V1.3 FINAL — commercial image sets)
+
+Scope extension approved by the founder 2026-12-04: commercial image sets are produced in this app (Commercial First,
+Manual AI First). Master Artwork is OPTIONAL; Combo Image Factory handover and Phases 01–05 are unchanged.
+Plan / status: `docs/smart-template/V1.3_UPGRADE_PLAN.md`, `V1.3_FEATURE_MATRIX.md`, `IMPLEMENTATION_STATUS.md`.
+- ST-A (foundation): migration `20261212090000_v140_smart_template_foundation.sql` — `CommercialProject`,
+  `ProductDesign`, `SourceAsset` (nullable `masterArtworkId`), `MaterialProfile` (BALI / CUU / SILICON identity rows only),
+  `MaterialProfileEvent`, `MaterialImage`, `MaterialClaim`; private bucket `homies-commercial`.
+- `src/modules/commercial/`: `constants.ts` (client-safe vocabulary + Zod), `grouping.ts` (pure: designs vs images,
+  representative, M08 entries), `projects.ts`, `materials.ts`. UI: `src/app/(studio)/smart-template/*`,
+  `src/components/commercial/*`.
+- Rules: images and designs are separate rows (6 photos may be 3 designs); never create fake Artwork / reference rows;
+  a linked Master Artwork re-uses its approved file (no copy); source files immutable, replace = new row + superseded
+  history, nothing deleted (archive); unknown material specs stay NULL; approvals of material profile / images /
+  claims are founder-only (DB triggers); a material never falls back to another material's content; no AI call in ST-A.
 
 ## Code map (V1.3.5 Smart Artwork Extractor V2.0)
 

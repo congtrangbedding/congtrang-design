@@ -1,0 +1,114 @@
+# HOMIES Smart Template V1.3 FINAL — Implementation Status
+
+Phase 06 — Smart Template. Founder approval 2026-12-04: 7th nav item "Smart Template" (internal tabs), scope extended to
+commercial image production in this app, start with **ST-A only**.
+
+| Step | Content | Status |
+|---|---|---|
+| U00 | Audit & compatibility | ✅ COMPLETE (`ddade0d`) |
+| **ST-A** | Foundation & data model (U01 + U03 data) | ✅ COMPLETE locally · ⏳ cloud migration awaiting approval · not pushed |
+| ST-B | Visual Theme DNA & Theme Sync (U02) | NOT_STARTED |
+| ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | NOT_STARTED |
+| ST-D | Production workspace, editor, autosave (U07 + U09) | NOT_STARTED |
+| ST-E | QC, approval invalidation, export ZIP (U08 + U10) | NOT_STARTED |
+| ST-F | Pattern Sync / Material Transfer, Style Learning (U04 + U05) | NOT_STARTED |
+| ST-G | Final testing & release (U11) | NOT_STARTED |
+
+## ST-A — what exists (verified)
+
+| Feature | Status | Where |
+|---|---|---|
+| Sidebar item "Smart Template" + 6 internal tabs (4 planned tabs say "Chưa triển khai") | COMPLETE | `components/sidebar.tsx`, `components/commercial/smart-template-tabs.tsx`, `app/(studio)/smart-template/layout.tsx` |
+| Commercial projects: list, create (Commercial Mode default), open, edit info (collection, input mode, theme preset / custom, materials, shape, confirmed size, size note, status), stale-revision refusal | COMPLETE | `modules/commercial/projects.ts`, `smart-template/page.tsx`, `du-an/[id]/page.tsx` |
+| Visual sources: 7 source types; multi-upload + drag & drop (one request per file, real progress, per-file errors); duplicate refused; originals byte-identical + WebP previews in private bucket | COMPLETE | `components/commercial/source-workspace.tsx` |
+| Designs vs images: group selected images into a design, sample code (suggested M01…) / name, move image between designs, representative (auto first, user choice), reorder, archive design (images ungrouped, kept) | COMPLETE | `grouping.ts` (pure), DB triggers |
+| Replace image without losing history (new row, old superseded); remove = archive; nothing deletable | COMPLETE | `replace_source_asset()` |
+| Optional approved Master Artwork (Artwork Mode): re-uses the approved file (same bucket / key / checksum), no copy, no new artwork row | COMPLETE | `linkMasterArtwork` |
+| Material library foundation: BALI "Nỉ", CUU "Lông / Cừu", SILICON "Cao su" (identity only); profile texts, verified sizes, supported shapes; images by 9 categories (pending → founder approval); sales copy / technical claims (draft → founder approval, text immutable); profile approval (edit → back to DRAFT); history; missing-data warnings; no fallback between materials | COMPLETE | `modules/commercial/materials.ts`, `chat-lieu/*`, `components/commercial/material-editor.tsx` |
+| Select existing asset library (reuse a source across projects) | NOT_IMPLEMENTED | planned with ST-C/ST-D (Kho ảnh thương mại) |
+| Optional crop / background processing for commercial sources | NOT_IMPLEMENTED | optional, later step |
+| Autosave | NOT_IMPLEMENTED | ST-D (the `revision` column is ready) |
+| Approved commercial style selection | NOT_IMPLEMENTED | ST-F |
+
+No AI call exists in ST-A. No image is sent to any external service.
+
+## Files (ST-A)
+
+- New: `supabase/migrations/20261212090000_v140_smart_template_foundation.sql`; `src/modules/commercial/{constants,grouping,projects,materials}.ts`;
+  `src/app/(studio)/smart-template/{layout,loading,page,actions}.tsx|ts`, `du-an/[id]/page.tsx`, `chat-lieu/page.tsx`,
+  `chat-lieu/[code]/page.tsx`, `bo-suu-tap|hoc-phong-cach|master-template|kho-anh/page.tsx`;
+  `src/components/commercial/{smart-template-tabs,project-info-form,source-workspace,material-editor}.tsx`;
+  tests `tests/unit/smart-template-a.test.ts`, `tests/integration/smart-template-a.test.ts`, `tests/e2e/smart-template-a.spec.ts`.
+- Changed: `src/components/sidebar.tsx` (7th item), `src/lib/storage/{keys,supabase}.ts` (key kinds, `commercialStorage`),
+  `src/lib/supabase/database.types.ts` (regenerated, additions only), `src/app/api/health/route.ts` + `scripts/check-supabase.ts`
+  (`smartTemplateA`, bucket `homies-commercial`), `tests/helpers/supabase-test.ts` (truncate / reseed / bucket),
+  `tests/integration/seed.test.ts` (bucket list), `tests/e2e/{app,lean,v120}.spec.ts` (7 nav items),
+  `CLAUDE.md`, `docs/UI_STANDARD.md`, `docs/ARCHITECTURE.md`, `docs/PHASE_STATUS.md`.
+
+## Database (migration `20261212090000_v140_smart_template_foundation.sql`)
+
+Additive only: 7 new tables, 1 new private bucket, new trigger / write functions, `app_health()` re-created with one
+extra key (`smartTemplateA`) and the new bucket in its list. **No existing table, column, row, policy or bucket is changed.**
+
+| Table | Key columns | Relations |
+|---|---|---|
+| `CommercialProject` | collectionName, inputMode (COMMERCIAL default / ARTWORK), theme, materialCodes[] ⊂ BALI/CUU/SILICON, productShape, widthCm / heightCm (user-confirmed, nullable), sizeNote, status (DRAFT / IN_PRODUCTION / COMPLETED / ARCHIVED), revision, createdBy | — |
+| `ProductDesign` | projectId, sampleCode (unique per project, case-insensitive, among active), sampleName, displayOrder, representativeAssetId, masterArtworkId (nullable), archivedAt | → CommercialProject, → SourceAsset, → MasterArtwork |
+| `SourceAsset` | projectId, designId (nullable), sourceType (7 types), storageBucket (homies-commercial / homies-candidates), storageKey, previewKey, thumbKey, originalFilename, mimeType, width, height, fileSizeBytes, sha256 (unique per project), materialCode, masterArtworkId (nullable, only for ORIGINAL_ARTWORK), displayOrder, approvalStatus, replacesAssetId, supersededAt, archivedAt | → CommercialProject, → ProductDesign, → MasterArtwork, → SourceAsset |
+| `MaterialProfile` | code (PK: BALI / CUU / SILICON), displayName, description, surface / edge / backing descriptions, careInstructions, availableSizes (json array), supportedShapes[], approvalStatus, approvedBy / At, revision | seeded with 3 identity rows (names only) |
+| `MaterialProfileEvent` | materialCode, action (EDITED / APPROVED), revision, snapshot | → MaterialProfile (immutable log) |
+| `MaterialImage` | materialCode, category (9), label, storage + file fields, sha256 (unique per material), approvalStatus (PENDING / APPROVED / REJECTED), reviewedBy / At, archivedAt | → MaterialProfile |
+| `MaterialClaim` | materialCode, kind (HEADLINE / SELLING_POINT / TECHNICAL_CLAIM), text (immutable), status (DRAFT / APPROVED / ARCHIVED), approvedBy / At | → MaterialProfile |
+
+- **RLS** (all 7 tables): members read (`is_app_member`); FOUNDER / EDITOR write (`is_app_writer`); `MaterialProfile` has no
+  INSERT; no DELETE / TRUNCATE grant on any table; anon has nothing. Founder-only approvals enforced in triggers
+  (`is_app_founder`). Triggers: file fields immutable, design / project consistency, representative consistency,
+  approved-Master-Artwork + file-match check, edit → DRAFT, history log.
+- **Write functions** (SECURITY INVOKER, not executable by anon): `replace_source_asset`, `archive_product_design`,
+  `reorder_product_designs`.
+- **Storage**: bucket `homies-commercial` (private, 30 MB, PNG / JPEG / WebP); members read; writers upload; writers may
+  delete only objects no `SourceAsset` / `MaterialImage` row references (upload rollback). No UPDATE policy (no overwrite).
+
+## Test results (ST-A, 2026-12-04, LOCAL stack)
+
+| Command | Result |
+|---|---|
+| `pnpm lint` | ✅ 0 errors, 0 warnings |
+| `pnpm typecheck` | ✅ |
+| `pnpm test` (unit + integration) | ✅ 41 files, 511 / 511 (baseline 492 + 19 new: 9 unit, 10 integration) |
+| `pnpm test:e2e` | ✅ 48 / 48 (baseline 47 + 1 new ST-A scenario; `app`, `lean`, `v120` specs updated for 7 nav items) |
+| `pnpm build` | ✅ (part of `pnpm test:e2e`, production build) |
+
+## Cloud migration — approval package (NOT applied)
+
+SUPPER-APP is untouched. To apply after explicit approval:
+
+1. Backup (read-only, outside Supabase): `pnpm backup:cloud` and `supabase db dump --remote` (docs/SUPABASE_DEPLOYMENT.md §7).
+2. Preview: `pnpm exec supabase migration list --remote` (expect only `20261212090000` pending) →
+   `pnpm exec supabase db push --remote --dry-run`.
+3. Apply: `pnpm exec supabase db push --remote` (only `20261212090000`).
+4. Verify: `pnpm supabase:check` (new line "Phase 06 ST-A … applied", bucket `homies-commercial` private),
+   `/api/health` → `smartTemplateA: ok`, `pnpm build && pnpm supabase:smoke-cloud --confirm-cloud`.
+   Read-only SQL (`--read-only`):
+   ```sql
+   SELECT code, "displayName", "approvalStatus" FROM "MaterialProfile" ORDER BY code;          -- 3 rows, DRAFT
+   SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('CommercialProject','ProductDesign','SourceAsset',
+     'MaterialProfile','MaterialProfileEvent','MaterialImage','MaterialClaim');                  -- all true
+   SELECT id, public FROM storage.buckets WHERE id = 'homies-commercial';                       -- public = false
+   SELECT (SELECT count(*) FROM "ReferenceArtwork"), (SELECT count(*) FROM "MasterArtwork");     -- unchanged vs backup
+   ```
+5. Deploy order: **migration first, then push the code** (the new pages and `/api/health` need the new schema; pushing
+   code first would make `/api/health` report `degraded`).
+
+Expected impact on existing data: none (new tables only; `app_health()` replaced with a superset). Rollback
+considerations: no automatic down-migration; if needed, the new objects can be dropped manually **only while empty**
+(`DROP TABLE` of the 7 new tables in dependency order, drop the 3 functions / 9 trigger functions, delete the empty
+bucket, re-create the V1.3.5 `app_health()`). Never drop them once founder data exists — restore from the backup instead.
+
+## Known limitations (ST-A)
+
+- No commercial images are rendered yet (templates, M08, export are ST-C / ST-E). Planned tabs say so.
+- Asset library across projects, optional crop / background processing: not yet.
+- No autosave yet (explicit "Lưu" buttons; stale revision refused with a reload message).
+- Upload is sequential (one file per request) to stay under the 32 MB server-action limit and report real progress.
+- The founder still needs to load real material photographs and verified content; nothing is pre-filled.

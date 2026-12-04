@@ -13,7 +13,7 @@ Browser (Vietnamese UI, desktop-first)
 Next.js App Router
    ├── src/proxy.ts           refresh session; signed-out → /dang-nhap
    ├── app/dang-nhap          login (no public sign-up)
-   ├── app/(studio)/…         six nav items; layout calls requireMember()
+   ├── app/(studio)/…         seven nav items (Smart Template = Phase 06); layout calls requireMember()
    ├── server actions         Zod-validate → service(userClient, input)
    │
    ├── src/modules/           knowledge · settings · dashboard (Phase 01)

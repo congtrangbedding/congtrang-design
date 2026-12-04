@@ -1,13 +1,16 @@
 "use client";
 
-import { BookOpen, Images, LayoutDashboard, Lightbulb, LogOut, Palette, Settings } from "lucide-react";
+import { BookOpen, Images, LayoutDashboard, LayoutTemplate, Lightbulb, LogOut, Palette, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { EnvironmentBadge } from "@/components/environment-badge";
 import type { SupabaseTarget } from "@/lib/supabase/env";
 import { cn } from "@/lib/utils";
 
-/** Exactly six primary navigation items (docs/UI_STANDARD.md). Do not add more without approval. */
+/**
+ * Exactly seven primary navigation items (docs/UI_STANDARD.md). The 7th, "Smart Template", was approved by the founder
+ * for Phase 06 (2026-12-04); its sub-pages use internal tabs, never extra sidebar items. Do not add more without approval.
+ */
 /** Last completed phase: items from later phases show a "GĐ" badge. */
 export const CURRENT_PHASE = 5;
 
@@ -17,6 +20,7 @@ export const NAV_ITEMS = [
   { href: "/y-tuong", label: "Phát triển ý tưởng", icon: Lightbulb, phase: 2 },
   { href: "/studio", label: "Artwork Studio", icon: Palette, phase: 3 },
   { href: "/kho", label: "Kho Artwork", icon: Images, phase: 5 },
+  { href: "/smart-template", label: "Smart Template", icon: LayoutTemplate, phase: 6 },
   { href: "/cai-dat", label: "Cài đặt", icon: Settings, phase: 1 },
 ] as const;
 

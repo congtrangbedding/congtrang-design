@@ -34,7 +34,7 @@ test("dashboard renders six product lines and real counts", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "Tổng quan", level: 1 })).toBeVisible();
 
   const nav = page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link");
-  await expect(nav).toHaveText([/^Tổng quan$/, /^Bộ nhớ HOMIES$/, /^Phát triển ý tưởng/, /^Artwork Studio/, /^Kho Artwork/, /^Cài đặt$/]);
+  await expect(nav).toHaveText([/^Tổng quan$/, /^Bộ nhớ HOMIES$/, /^Phát triển ý tưởng/, /^Artwork Studio/, /^Kho Artwork/, /^Smart Template/, /^Cài đặt$/]);
 
   const lines = page.getByTestId("product-lines");
   for (const code of ["FAMILY", "KIDS", "LIVING_SET", "SEASONAL", "GIFT", "SIGNATURE"]) {

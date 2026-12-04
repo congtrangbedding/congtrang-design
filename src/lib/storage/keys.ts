@@ -9,7 +9,7 @@ export function extForFormat(format: "png" | "jpeg" | "webp"): ImageExt {
 }
 
 /** Server-generated key. User-supplied filenames are never used in paths. */
-export function newImageKey(kind: "references", ext: ImageExt, now = new Date()): string {
+export function newImageKey(kind: "references" | "commercial" | "materials", ext: ImageExt, now = new Date()): string {
   const yyyy = String(now.getUTCFullYear());
   const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
   return `${kind}/${yyyy}/${mm}/${randomUUID()}.${ext}`;
