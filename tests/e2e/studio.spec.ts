@@ -8,8 +8,7 @@ const TEXTS = ["Phúc lộc đầy nhà", "Xuân về an khang"];
 /** Phase 02 prerequisites through the UI (mock only): combo-2 project with an approved brief and prompts. */
 async function approvedCombo(page: Page) {
   page.on("dialog", (d) => d.accept());
-  await page.goto("/y-tuong/moi");
-  await page.getByTestId("brief-mode-MANUAL").click();
+  await page.goto("/y-tuong/moi?bieu-mau=thu-cong");
   await page.getByLabel("Tên dự án").fill("Studio E2E");
   await page.getByLabel("Dòng sản phẩm").selectOption("SEASONAL");
   await page.getByLabel("Chủ đề thiết kế").fill("Dê con chúc Tết");

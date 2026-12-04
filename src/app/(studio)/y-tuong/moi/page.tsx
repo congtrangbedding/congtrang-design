@@ -14,7 +14,12 @@ import { createGuidedProjectAction, createProjectAction } from "../actions";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Dự án thiết kế mới" };
 
-export default async function NewProjectPage() {
+/**
+ * Bước 1 — one unified interface (Phase 05.3). The detailed manual form (Phase 02 business function) is no longer a
+ * button on this page; it stays available at ?bieu-mau=thu-cong for compatibility.
+ */
+export default async function NewProjectPage({ searchParams }: { searchParams: Promise<{ "bieu-mau"?: string }> }) {
+  const manualMode = (await searchParams)["bieu-mau"] === "thu-cong";
   const { supabase } = await requireMember();
   const [lines, settings, catalog, collections, ai] = await Promise.all([listProductLines(supabase), getSettings(supabase), listCatalog(supabase), existingCollectionNames(supabase), getAiSettings(supabase)]);
   const manual = (
@@ -47,10 +52,10 @@ export default async function NewProjectPage() {
   return (
     <Card className="max-w-5xl">
       <CardHeader>
-        <CardTitle>Bước 1 — Yêu cầu thiết kế</CardTitle>
+        <CardTitle>{manualMode ? "Bước 1 — Yêu cầu thiết kế (biểu mẫu chi tiết)" : "Bước 1 — Yêu cầu thiết kế"}</CardTitle>
       </CardHeader>
       <CardContent>
-        <SmartBriefForm action={createGuidedProjectAction} catalog={catalog} productLines={lines} collections={collections} providers={providerStatuses(ai)} manualForm={manual} />
+        {manualMode ? manual : <SmartBriefForm action={createGuidedProjectAction} catalog={catalog} productLines={lines} collections={collections} providers={providerStatuses(ai)} />}
       </CardContent>
     </Card>
   );

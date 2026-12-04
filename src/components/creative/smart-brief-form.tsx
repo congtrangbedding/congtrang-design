@@ -43,6 +43,13 @@ const newArt = (w = 60, h = 40, shape: ShapeCode = "RECTANGLE", lang: Art["textL
 /** Fields covered by "Để AI đề xuất tất cả yếu tố sáng tạo" (never product specifications or locked text). */
 const ALL_AI: CreativeField[] = ["objective", "customers", "style", "palette", "characters", "motifs", "emotional", "positioning"];
 const VISIBLE = 8;
+/** Style cards shown first (4–6, those with a confirmed reference image first); the rest under "Xem thêm". */
+const VISIBLE_STYLES = 6;
+/** Unified Creative Mode: every creative element starts as AUTO ("AI đề xuất"); the user opens a category to choose. */
+const AUTO_DEFAULTS = Object.fromEntries(ALL_AI.map((f) => [f, "AUTO"])) as Partial<Record<CreativeField, FieldMode>>;
+/** Collapsible creative categories (style is always visible). */
+type CategoryId = "customers" | "palette" | "characters";
+const CATEGORY_FIELDS: Record<CategoryId | "style", CreativeField[]> = { customers: ["customers"], style: ["style"], palette: ["palette"], characters: ["characters", "motifs"] };
 
 const empty = (): Sel => ({
   version: BRIEF_SELECTIONS_VERSION,
@@ -53,7 +60,7 @@ const empty = (): Sel => ({
   theme: { key: null, name: "", seasonalYear: null },
   objective: "",
   objectives: { names: [] },
-  fieldModes: {},
+  fieldModes: { ...AUTO_DEFAULTS },
   crossTheme: false,
   customers: { names: [], ai: false },
   style: { primary: "", secondary: [], ai: false },
@@ -70,6 +77,52 @@ const empty = (): Sel => ({
   restrictions: "",
   autoBriefId: null,
 });
+
+/**
+ * Collapsible creative category of "Sáng tạo thông minh": collapsed while the AI proposes it, opened by the user to choose
+ * or type a value. "Khóa" keeps the user's choice when "AI đề xuất tất cả" is pressed.
+ */
+function Category({
+  n,
+  title,
+  hint,
+  status,
+  open,
+  onOpen,
+  locked,
+  onLock,
+  testId,
+  children,
+}: {
+  n: number;
+  title: string;
+  hint?: string;
+  status: string;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  locked: boolean;
+  onLock: (locked: boolean) => void;
+  testId: string;
+  children: ReactNode;
+}) {
+  return (
+    <details open={open} onToggle={(e) => onOpen((e.currentTarget as HTMLDetailsElement).open)} className="rounded-[var(--radius-control)] border border-border bg-card" data-testid={`cat-${testId}`}>
+      <summary className="flex cursor-pointer flex-wrap items-center gap-2 px-3 py-2 text-sm">
+        <span className="font-semibold">
+          {n}. {title}
+        </span>
+        <Badge variant="outline" data-testid={`cat-${testId}-status`}>
+          {status}
+        </Badge>
+        {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+        <label className="ml-auto flex items-center gap-1 text-xs" onClick={(e) => e.stopPropagation()}>
+          <input type="checkbox" checked={locked} onChange={(e) => onLock(e.target.checked)} data-testid={`lock-${testId}`} /> Khóa lựa chọn
+        </label>
+      </summary>
+      <div className="flex flex-col gap-2 px-3 pb-3">{children}</div>
+    </details>
+  );
+}
 
 function Section({ n, title, children, hint, testId }: { n: number; title: string; children: ReactNode; hint?: ReactNode; testId?: string }) {
   return (
@@ -211,28 +264,30 @@ function ChipPicker({
 }
 
 /**
- * Bước 1 — Yêu cầu thiết kế (V1.2.1). 12 sections. Chọn nhanh (default, zero AI), AI đề xuất (one optional,
- * confirmed request) and Nhập thủ công (the existing form). Every creative field is AUTO / USER_SELECTED / CUSTOM
- * (/ NONE). AUTO fields are proposed inside the existing concept request; nothing calls AI while choosing.
+ * Bước 1 — Yêu cầu thiết kế (Phase 05.3 Unified Creative Mode). ONE interface with the 12 sections. Creative elements
+ * start as AUTO inside "Sáng tạo thông minh"; the user opens a category only to control it. AUTO fields are proposed
+ * inside the existing concept request: nothing calls AI while choosing. The former mode buttons (Chọn nhanh, AI đề xuất,
+ * Nhập thủ công) and "Bắt đầu nhanh" are gone from the UI; their business functions stay (the detailed manual form is
+ * served at /y-tuong/moi?bieu-mau=thu-cong; the optional AI Auto Brief panel and its actions are kept, unrendered).
  */
 export function SmartBriefForm({
   action,
   catalog,
   productLines,
   collections,
-  providers,
-  manualForm,
 }: {
   action: (s: ActionState, f: FormData) => Promise<ActionState>;
   catalog: CatalogOption[];
   productLines: Line[];
   collections: string[];
-  providers: ProviderStatus[];
-  manualForm: ReactNode;
+  /** Kept for compatibility (the optional AI Auto Brief panel); not rendered in the unified interface. */
+  providers?: ProviderStatus[];
+  /** Deprecated: the detailed manual form is served at /y-tuong/moi?bieu-mau=thu-cong. */
+  manualForm?: ReactNode;
 }) {
-  const [mode, setMode] = useState<"GUIDED" | "AI_AUTO" | "MANUAL">("GUIDED");
   const [sel, setSel] = useState<Sel>(empty);
-  const [quick, setQuick] = useState(false);
+  const [openCat, setOpenCat] = useState<Record<CategoryId, boolean>>({ customers: false, palette: false, characters: false });
+  const [locked, setLocked] = useState<Record<CategoryId | "style", boolean>>({ customers: false, style: false, palette: false, characters: false });
   const [reviewed, setReviewed] = useState(false);
   const [moreStyles, setMoreStyles] = useState(false);
   const [memory, setMemory] = useState<{ loading: boolean; positives: MemorySuggestion[]; negatives: MemorySuggestion[]; error?: string }>({ loading: false, positives: [], negatives: [] });
@@ -254,6 +309,10 @@ export function SmartBriefForm({
   const themes = relatedOptions(catalog, "DESIGN_THEME", { productLine: sel.productLine || null });
   const styles = rel("DESIGN_STYLE");
   const selectedStyleKeys = [sel.style.primary, ...sel.style.secondary].filter(Boolean).map(optionKey);
+  // Style cards: those with a confirmed reference image first (database + app logic, no AI).
+  const styleCards = styles
+    .map((o) => ({ o, ref: memory.positives.find((m) => m.thumbUrl && m.style && optionKey(m.style) === o.key) ?? null }))
+    .sort((a, b) => Number(Boolean(b.ref)) - Number(Boolean(a.ref)));
   // Palettes: theme + primary + secondary styles; each selected style also offers its own representative palette.
   const palettes = [
     ...rel("COLOR_PALETTE").sort((a, b) => Number(b.relatedStyles.some((k) => selectedStyleKeys.includes(k))) - Number(a.relatedStyles.some((k) => selectedStyleKeys.includes(k)))),
@@ -326,41 +385,23 @@ export function SmartBriefForm({
       }),
     }));
 
-  /** "Để AI đề xuất tất cả yếu tố sáng tạo": never product specifications nor text the user already confirmed. */
+  /**
+   * "AI đề xuất tất cả": unlocked creative fields → AUTO and their categories collapse. Never product specifications,
+   * never confirmed text, never a locked choice; no API call (proposals happen in the existing concept request).
+   */
   const allToAi = () => {
+    const lockedFields = new Set((Object.keys(locked) as (CategoryId | "style")[]).filter((c) => locked[c]).flatMap((c) => CATEGORY_FIELDS[c]));
     setSel((s) => ({
       ...s,
-      fieldModes: { ...s.fieldModes, ...Object.fromEntries(ALL_AI.map((f) => [f, "AUTO" as FieldMode])) },
+      fieldModes: { ...s.fieldModes, ...Object.fromEntries(ALL_AI.filter((f) => !lockedFields.has(f)).map((f) => [f, "AUTO" as FieldMode])) },
       artworks: s.artworks.map((a) => (a.textLanguage === "NO_TEXT" || (a.text.trim() && a.touched) ? a : { ...a, textMode: "AUTO" })),
     }));
+    setOpenCat((o) => ({ customers: locked.customers ? o.customers : false, palette: locked.palette ? o.palette : false, characters: locked.characters ? o.characters : false }));
     setReviewed(false);
   };
-  const applyQuick = (on: boolean) => {
-    setQuick(on);
-    if (on) setSel((s) => ({ ...s, fieldModes: { ...s.fieldModes, customers: "AUTO", style: "AUTO", palette: "AUTO", characters: "AUTO", motifs: "AUTO" } }));
-  };
-
-  const applyAutoBrief = (id: string, r: AutoBrief) => {
-    const theme = themes.find((o) => optionKey(o.nameVi) === optionKey(r.themeName));
-    const coll = r.collection ? collections.find((c) => c.trim().toLowerCase() === r.collection!.trim().toLowerCase()) : null;
-    setSel((s) => ({
-      ...s,
-      mode: "AI_AUTO",
-      autoBriefId: id,
-      projectName: s.projectName || r.projectTitle,
-      collection: r.collection ? { name: coll ?? r.collection, existing: Boolean(coll) } : s.collection,
-      theme: { key: theme?.key ?? null, name: theme?.nameVi ?? r.themeName, seasonalYear: s.theme.seasonalYear },
-      customers: { names: r.targetCustomers, ai: false },
-      style: { primary: r.primaryStyle, secondary: r.secondaryStyles, ai: false },
-      palette: { name: r.palette.name, hex: r.palette.hex, ai: false, fromReferenceId: null },
-      characters: { names: r.characters, ai: false },
-      motifs: { names: r.motifs, ai: false },
-      emotional: r.emotionalDirection,
-      positioning: r.positioning,
-      fieldModes: { ...s.fieldModes, customers: "USER_SELECTED", style: "USER_SELECTED", palette: "USER_SELECTED", characters: "USER_SELECTED", motifs: "USER_SELECTED", emotional: "USER_SELECTED", positioning: "USER_SELECTED" },
-      artworks: s.artworks.map((a, i) => (a.touched || a.text || !r.messages[i] ? a : { ...a, text: r.messages[i]!.text, textLanguage: r.messages[i]!.language, textMode: "USER_SELECTED" })),
-    }));
-    setReviewed(false);
+  const statusOf = (fields: CreativeField[]) => {
+    const ms = fields.map(modeOfField);
+    return ms.every((m) => m === "AUTO") ? "AI đề xuất" : ms.map((m) => MODE_LABEL[m]).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
   };
 
   const textMissing = sel.artworks.some((a) => a.textLanguage !== "NO_TEXT" && a.textMode !== "AUTO" && !a.text.trim());
@@ -369,7 +410,8 @@ export function SmartBriefForm({
   const payload = {
     ...sel,
     projectName,
-    mode: mode === "AI_AUTO" || sel.autoBriefId ? "AI_AUTO" : "GUIDED",
+    // Stored mode values are unchanged for compatibility (an Auto Brief result keeps "AI_AUTO").
+    mode: sel.autoBriefId ? "AI_AUTO" : "GUIDED",
     customers: { ...sel.customers, ai: modeOfField("customers") === "AUTO" },
     style: { ...sel.style, ai: modeOfField("style") === "AUTO" },
     palette: { ...sel.palette, ai: modeOfField("palette") === "AUTO" },
@@ -380,17 +422,7 @@ export function SmartBriefForm({
 
   return (
     <div className="flex flex-col gap-5" data-testid="smart-brief">
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Cách nhập yêu cầu">
-        {(["GUIDED", "AI_AUTO", "MANUAL"] as const).map((m) => (
-          <Button key={m} type="button" role="tab" aria-selected={mode === m} variant={mode === m ? "default" : "outline"} onClick={() => setMode(m)} data-testid={`brief-mode-${m}`}>
-            {m === "GUIDED" ? "Chọn nhanh" : m === "AI_AUTO" ? "AI đề xuất" : "Nhập thủ công"}
-          </Button>
-        ))}
-      </div>
-
-      {mode === "MANUAL" ? (
-        manualForm
-      ) : (
+      {(
         <form
           onSubmit={(e) => {
             if (!valid || !reviewed) {
@@ -403,22 +435,6 @@ export function SmartBriefForm({
           noValidate
         >
           <input type="hidden" name="selections" value={JSON.stringify(payload)} />
-
-          {mode === "AI_AUTO" ? <AutoBriefPanel productLines={productLines} productLine={sel.productLine} providers={providers} onLine={(l) => changeContext({ productLine: l })} onResult={applyAutoBrief} /> : null}
-
-          {mode === "GUIDED" ? (
-            <div className="flex flex-col gap-2 rounded-[var(--radius-control)] bg-muted p-3 text-sm">
-              <label className="flex items-center gap-2" data-testid="quick-start">
-                <input type="checkbox" checked={quick} onChange={(e) => applyQuick(e.target.checked)} /> <span className="font-medium">Bắt đầu nhanh:</span> chỉ chọn dòng sản phẩm, chủ đề / mục tiêu, loại sản phẩm và quy cách.
-              </label>
-              <div>
-                <Button type="button" size="sm" variant="secondary" onClick={allToAi} data-testid="all-ai">
-                  <Sparkles className="size-4" aria-hidden /> Để AI đề xuất tất cả yếu tố sáng tạo
-                </Button>
-                <span className="ml-2 text-xs text-muted-foreground">Đề xuất trong lượt tạo ý tưởng hiện có, không thêm yêu cầu AI. Quy cách và chữ đã xác nhận giữ nguyên.</span>
-              </div>
-            </div>
-          ) : null}
 
           <Section n={1} title="Dòng sản phẩm" testId="brief-line">
             <div className="flex flex-wrap gap-2">
@@ -488,10 +504,21 @@ export function SmartBriefForm({
             <Input value={sel.objective} onChange={(e) => set("objective", e.target.value)} placeholder="Mô tả thêm (không bắt buộc)" aria-label="Mục tiêu kinh doanh" className="w-full" />
           </Section>
 
-          <details open={!quick} className="flex flex-col gap-4">
-            <summary className="cursor-pointer text-sm font-medium">{quick ? "Tuỳ chỉnh phần AI sẽ đề xuất (không bắt buộc)" : "Lựa chọn sáng tạo"}</summary>
-            <div className="mt-3 flex flex-col gap-4">
-              <Section n={4} title="Khách hàng mục tiêu" hint="Nhóm gợi ý theo dòng sản phẩm và chủ đề (không phải phân khúc đã kiểm chứng)">
+          <section className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-primary/30 bg-primary/5 p-4" data-testid="smart-creative">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold">Sáng tạo thông minh</h3>
+                <p className="text-sm text-muted-foreground">Chỉ lựa chọn những yếu tố bạn muốn kiểm soát. AI sẽ đề xuất các yếu tố còn lại.</p>
+              </div>
+              <div className="flex flex-col items-end gap-1">
+                <Button type="button" size="sm" variant="secondary" onClick={allToAi} data-testid="all-ai">
+                  <Sparkles className="size-4" aria-hidden /> AI đề xuất tất cả
+                </Button>
+                <span className="text-[11px] text-muted-foreground">Không gọi AI khi bấm. Quy cách, chữ đã xác nhận và lựa chọn đã khóa giữ nguyên.</span>
+              </div>
+            </div>
+            <div className="flex flex-col gap-3">
+              <Category n={4} title="Khách hàng mục tiêu" hint="Nhóm gợi ý, không phải phân khúc đã kiểm chứng" status={statusOf(["customers"])} open={openCat.customers} onOpen={(o) => setOpenCat((c) => ({ ...c, customers: o }))} locked={locked.customers} onLock={(l) => setLocked((c) => ({ ...c, customers: l }))} testId="customers">
                 <ChipPicker
                   testId="customers"
                   options={rel("TARGET_CUSTOMER")}
@@ -503,10 +530,13 @@ export function SmartBriefForm({
                   mode={modeOfField("customers")}
                   onMode={(m) => setFieldMode("customers", m)}
                 />
-              </Section>
+              </Category>
 
-              <Section n={5} title="Phong cách" hint="Một phong cách chính, tối đa 3 phong cách phụ">
+              <Section n={5} title="Phong cách" testId="brief-style" hint="Luôn hiển thị · một phong cách chính, tối đa 3 phong cách phụ">
                 <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <label className="flex items-center gap-1">
+                    <input type="checkbox" checked={locked.style} onChange={(e) => setLocked((c) => ({ ...c, style: e.target.checked }))} data-testid="lock-style" /> Khóa lựa chọn
+                  </label>
                   <label className="flex items-center gap-1">
                     <input type="checkbox" checked={modeOfField("style") === "AUTO"} onChange={(e) => setFieldMode("style", e.target.checked ? "AUTO" : "USER_SELECTED")} data-testid="style-ai" /> Để AI đề xuất
                   </label>
@@ -515,8 +545,7 @@ export function SmartBriefForm({
                   </Badge>
                 </div>
                 <div className={cn("grid gap-2 sm:grid-cols-2 lg:grid-cols-4", modeOfField("style") === "AUTO" && "opacity-50")} data-testid="style-cards">
-                  {(moreStyles ? styles : styles.slice(0, VISIBLE)).map((o) => {
-                    const ref = memory.positives.find((m) => m.thumbUrl && [m.style].some((s) => s && optionKey(s) === o.key));
+                  {(moreStyles ? styleCards : styleCards.slice(0, VISIBLE_STYLES)).map(({ o, ref }) => {
                     const primary = sel.style.primary === o.nameVi;
                     const secondary = sel.style.secondary.includes(o.nameVi);
                     const choose = (patch: Partial<Sel["style"]>) => {
@@ -535,7 +564,12 @@ export function SmartBriefForm({
                             <img src={ref.thumbUrl!} alt={ref.title} className="h-20 w-full rounded bg-muted object-contain" data-testid="style-ref-image" />
                             <figcaption className="text-[10px] text-muted-foreground">{ref.imageLabel}</figcaption>
                           </figure>
-                        ) : null}
+                        ) : (
+                          // Never an invented image: say that no confirmed reference exists yet.
+                          <div className="flex h-20 items-center justify-center rounded border border-dashed border-border bg-muted/50 px-2 text-center text-[10px] text-muted-foreground" data-testid="style-no-image">
+                            Chưa có ảnh tham chiếu đã xác nhận cho phong cách này
+                          </div>
+                        )}
                         <span className="text-muted-foreground">{o.description}</span>
                         <div className="flex gap-1">
                           <Button type="button" size="sm" variant={primary ? "default" : "outline"} onClick={() => choose({ primary: primary ? "" : o.nameVi, secondary: sel.style.secondary.filter((x) => x !== o.nameVi) })} data-testid={`style-primary-${o.key}`}>
@@ -551,9 +585,9 @@ export function SmartBriefForm({
                     );
                   })}
                 </div>
-                {styles.length > VISIBLE ? (
+                {styleCards.length > VISIBLE_STYLES ? (
                   <button type="button" className="self-start text-xs text-primary hover:underline" onClick={() => setMoreStyles((m) => !m)} data-testid="styles-more">
-                    {moreStyles ? "Thu gọn" : `Xem thêm (${styles.length - VISIBLE})`}
+                    {moreStyles ? "Thu gọn" : `Xem thêm (${styleCards.length - VISIBLE_STYLES})`}
                   </button>
                 ) : null}
                 <Input
@@ -568,7 +602,7 @@ export function SmartBriefForm({
                 />
               </Section>
 
-              <Section n={6} title="Bảng màu" hint="Theo chủ đề và phong cách; màu từ tham chiếu chỉ lấy bảng màu sản phẩm đã xác nhận">
+              <Category n={6} title="Bảng màu" hint="Theo chủ đề và phong cách" status={statusOf(["palette"])} open={openCat.palette} onOpen={(o) => setOpenCat((c) => ({ ...c, palette: o }))} locked={locked.palette} onLock={(l) => setLocked((c) => ({ ...c, palette: l }))} testId="palette">
                 <div className="flex flex-wrap items-center gap-3 text-xs">
                   <label className="flex items-center gap-1">
                     <input type="checkbox" checked={modeOfField("palette") === "AUTO"} onChange={(e) => setFieldMode("palette", e.target.checked ? "AUTO" : "USER_SELECTED")} data-testid="palette-ai" /> Để AI đề xuất
@@ -608,9 +642,9 @@ export function SmartBriefForm({
                     </Button>
                   ) : null}
                 </div>
-              </Section>
+              </Category>
 
-              <Section n={7} title="Nhân vật và họa tiết" hint="Hai phần độc lập; không bắt buộc có nhân vật">
+              <Category n={7} title="Nhân vật và họa tiết" hint="Hai phần độc lập; không bắt buộc có nhân vật" status={statusOf(["characters", "motifs"])} open={openCat.characters} onOpen={(o) => setOpenCat((c) => ({ ...c, characters: o }))} locked={locked.characters} onLock={(l) => setLocked((c) => ({ ...c, characters: l }))} testId="characters">
                 <span className="text-xs font-medium">A. Nhân vật</span>
                 <ChipPicker
                   testId="characters"
@@ -639,9 +673,9 @@ export function SmartBriefForm({
                   max={10}
                   aiLabel="Để AI đề xuất họa tiết"
                 />
-              </Section>
+              </Category>
             </div>
-          </details>
+          </section>
 
           <Section n={8} title="Ngôn ngữ và nội dung chữ chính xác trên artwork" testId="brief-text" hint="Ngôn ngữ gợi ý theo chủ đề (mặc định, không bắt buộc); chữ đã xác nhận giữ nguyên tuyệt đối">
             {sel.artworks.map((a, i) => (
@@ -870,7 +904,8 @@ export function SmartBriefForm({
 }
 
 /** AI đề xuất toàn bộ yêu cầu: ONE optional structured request (estimate + explicit confirmation), or manual JSON. */
-function AutoBriefPanel({ productLines, productLine, providers, onLine, onResult }: { productLines: Line[]; productLine: string; providers: ProviderStatus[]; onLine: (l: string) => void; onResult: (id: string, r: AutoBrief) => void }) {
+/** Optional AI Auto Brief (one confirmed request or manual JSON). Kept for reuse; not rendered in the unified interface. */
+export function AutoBriefPanel({ productLines, productLine, providers, onLine, onResult }: { productLines: Line[]; productLine: string; providers: ProviderStatus[]; onLine: (l: string) => void; onResult: (id: string, r: AutoBrief) => void }) {
   const ready = providers.filter((p) => p.ready);
   const [provider, setProvider] = useState(ready[0]?.id ?? "MANUAL");
   const [input, setInput] = useState({ objective: "", restrictions: "", creativeFreedom: "AI", positioning: "" });

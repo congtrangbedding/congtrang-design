@@ -6,6 +6,7 @@ test("V1.2.1 theme switch updates options and default language; confirmed text i
   await page.goto("/y-tuong/moi");
   await page.getByTestId("line-SEASONAL").click();
   await page.getByTestId("theme-giang-sinh").click();
+  for (const c of ["customers", "palette", "characters"]) await page.getByTestId(`cat-${c}`).locator("summary").click();
   await expect(page.getByTestId("customers")).toContainText("Người yêu thích Giáng sinh");
   await expect(page.getByTestId("customers")).not.toContainText("Khách trang trí Tết");
   await expect(page.getByTestId("customers")).toContainText("Nhóm gia đình");
@@ -36,7 +37,9 @@ test("V1.2.1 theme switch updates options and default language; confirmed text i
   await page.getByTestId("customers-custom").press("Enter");
   await expect(page.getByTestId("customers-mode")).toHaveText("Giá trị riêng");
 
-  // Primary + secondary style.
+  // Primary + secondary style (6 cards first; the rest under "Xem thêm").
+  await expect(page.getByTestId("style-card")).toHaveCount(6);
+  await page.getByTestId("styles-more").click();
   await page.getByTestId("style-primary-christmas-tartan").click();
   await page.getByTestId("style-secondary-winter-wonderland").click();
   await expect(page.getByTestId("brief-summary-list")).toContainText("Christmas Tartan, Winter Wonderland");
@@ -73,6 +76,7 @@ test("V1.2.1 choosing a value on an AI-proposed field switches it back to the us
   await page.goto("/y-tuong/moi");
   await page.getByTestId("line-SEASONAL").click();
   await page.getByTestId("theme-giang-sinh").click();
+  await page.getByTestId("cat-characters").locator("summary").click();
   await page.getByTestId("motifs-ai").check();
   await expect(page.getByTestId("motifs-mode")).toHaveText("AI đề xuất");
   await page.getByTestId("motifs-chip").filter({ hasText: "Cây thông" }).click();

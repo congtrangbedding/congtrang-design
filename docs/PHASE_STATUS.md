@@ -18,6 +18,24 @@
 | 05.2 refinement (V1.2.1) | Smart Creative Brief: contextual options, per-field AI control, theme-first memory, sticky action bar | ✅ Implemented + verified locally. ✅ Migration `20261210090000` applied to SUPPER-APP 2026-12-03 (backup `cloud-2026-12-03T09-16-16`, check PASS, smoke 39/39, 255 catalog options) | see `git log` ("feat: v1.2.1 …") |
 | 05.2 hotfix (V1.2.2) | Reference image editor & detail UX: editor overlay fix, confirmed product ratio, product-only colours, 5 tabs, changed-only DNA comparison | ✅ Implemented + verified locally (synthetic 1122×1402 portrait photo). No migration. ✅ Pushed with V1.2.1 2026-12-03; ⏳ real-photo check on production pending | see `git log` ("fix: phase 05.2 hotfix …") |
 | 05.3 (V1.3.5) | Smart Artwork Extractor V2.0: round / oval correction (rotated ellipse, crop / affine / concentric-ring perspective), two-group QC, Lean normalization UX, one confirmation | ✅ Implemented + verified locally (synthetic ground-truth fixtures). ✅ Migration `20261211090000` applied to SUPPER-APP 2026-12-04 (backup `cloud-2026-12-04T04-06-16`, check PASS, smoke 39/39); ⏳ real founder photos not tested | see `git log` ("feat: v1.3.5 smart artwork extractor …") |
+| 05.3 Final Lean UX | Unified Creative Mode for Bước 1 (one interface, "Sáng tạo thông minh", AUTO by default) | ✅ Implemented + verified locally. No migration. ⏳ Not deployed | see `git log` ("feat: phase 05.3 unified creative mode …") |
+
+## Phase 05.3 — FINAL LEAN UX: UNIFIED CREATIVE MODE (2026-12-04)
+
+- Bước 1 is one interface: the "Chọn nhanh / AI đề xuất / Nhập thủ công" buttons and "Bắt đầu nhanh" are removed from
+  the UI. Business functions are kept: the detailed manual form is served at `/y-tuong/moi?bieu-mau=thu-cong`; the AI
+  Auto Brief panel and its actions stay in code (unrendered); stored `mode` values (GUIDED / AI_AUTO) are unchanged;
+  Manual Provider Mode (export / import in later steps) is untouched.
+- "Sáng tạo thông minh": creative elements default to AUTO; customers, palette, characters + motifs are collapsible
+  categories with a "Khóa lựa chọn" lock; "AI đề xuất tất cả" sets unlocked fields to AUTO and collapses them (never
+  specifications, confirmed text or locked choices; no request). Style is always visible: 6 cards, those with a
+  confirmed reference image first; a card without one says so (no invented image); primary / secondary kept.
+- No migration, no AI request added, Smart Score V3.0 and Core Rules unchanged. Verification: lint, typecheck,
+  Vitest 492, Playwright 47, build.
+- Gaps against the approved-design text (not implemented here, not redesigned): Vietnamese + international style
+  names (the catalog has one name per style), "Summary Grid bốn cột" and "bố cục sáng tạo hai cột" (the summary is
+  a two-column list and the creative categories are stacked), "danh mục chủ đề mở rộng" beyond the current catalog,
+  and a reference image for every style (depends on confirmed references in Bộ nhớ HOMIES).
 
 ## Phase 05.3 — SMART ARTWORK EXTRACTOR V2.0 (V1.3.5, 2026-12-04)
 

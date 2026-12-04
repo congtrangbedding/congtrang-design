@@ -218,6 +218,8 @@ then `pnpm supabase:reset && pnpm supabase:types`, then tests.
   `components/creative/smart-brief-form.tsx`, `y-tuong/brief-actions.ts`, `bo-nho/danh-muc`.
 - Rules: detection only proposes; never infer shape from the photo frame; no automatic ratio tags; catalog options
   are archived not deleted; project snapshots copy names; NO_TEXT is an explicit empty exact text; no fictional trends.
+- Phase 05.3 Unified Creative Mode: `smart-brief-form.tsx` has no mode buttons; creative fields default to AUTO inside
+  "Sáng tạo thông minh" (collapsible categories + locks); the manual form lives at `/y-tuong/moi?bieu-mau=thu-cong`.
 - V1.2.2 hotfix: reference detail = 5 client tabs (`components/reference-tabs.tsx`, `lib/reference-tabs.ts`; panels stay
   mounted). Region editor: set `vector-effect` on each SVG shape (not inherited), edit only a LOADED image, four-corner
   ratio must be confirmed by the user. Product colours only from the confirmed region (`dna/palette.ts#appliedPaletteOrigin`).

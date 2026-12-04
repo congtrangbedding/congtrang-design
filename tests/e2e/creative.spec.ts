@@ -10,8 +10,9 @@ test("Creative Director: combo 3 project → context → mock concepts → brief
   // Step 1 — project
   await page.goto("/y-tuong");
   await page.getByRole("link", { name: "Dự án mới" }).click();
-  // V1.2: "Chọn nhanh" is the default; the original manual form stays available.
-  await page.getByTestId("brief-mode-MANUAL").click();
+  // Phase 05.3: one unified interface; the original detailed form stays available at ?bieu-mau=thu-cong.
+  await expect(page).toHaveURL(/\/y-tuong\/moi/);
+  await page.goto("/y-tuong/moi?bieu-mau=thu-cong");
   await page.getByLabel("Tên dự án").fill("Combo Tết E2E");
   await page.getByLabel("Dòng sản phẩm").selectOption("SEASONAL");
   await page.getByLabel("Bộ sưu tập").fill("Tết Đinh Mùi 2027");

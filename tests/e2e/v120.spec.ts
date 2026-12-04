@@ -9,15 +9,13 @@ async function roundRugPhoto(seed: number): Promise<Buffer> {
   return sharp(Buffer.from(svg)).jpeg({ quality: 90 }).toBuffer();
 }
 
-test("V1.2 Scenario D: “Giáng Sinh 2027” via Chọn nhanh + Bắt đầu nhanh, English text + no-text combo, per-artwork size → step 2 (no AI call)", async ({ page }) => {
+test("V1.2 Scenario D: “Giáng Sinh 2027” in the unified interface, English text + no-text combo, per-artwork size → step 2 (no AI call)", async ({ page }) => {
   await page.goto("/y-tuong/moi");
-  await expect(page.getByTestId("brief-mode-GUIDED")).toHaveAttribute("aria-selected", "true");
-  await page.getByTestId("quick-start").locator("input").check();
   await page.getByTestId("line-SEASONAL").click();
   await page.getByTestId("theme-giang-sinh").click();
   await page.getByTestId("theme-year").fill("2027");
   // Related options load locally (customers, styles, palettes, characters, motifs, messages).
-  await page.getByText("Tuỳ chỉnh phần AI sẽ đề xuất").click();
+  for (const c of ["customers", "palette", "characters"]) await page.getByTestId(`cat-${c}`).locator("summary").click();
   await page.getByTestId("customers-more").click(); // 6–10 shown first, the rest under "Xem thêm"
   await expect(page.getByTestId("customers")).toContainText("Khách trang trí nhà theo mùa vụ");
   await expect(page.getByTestId("style-cards")).toContainText("Kawaii Christmas");
@@ -50,8 +48,7 @@ test("V1.2 Scenario D: “Giáng Sinh 2027” via Chọn nhanh + Bắt đầu nh
 });
 
 test("V1.2 manual brief mode keeps the original form; catalog management lives in Bộ nhớ HOMIES (no new menu)", async ({ page }) => {
-  await page.goto("/y-tuong/moi");
-  await page.getByTestId("brief-mode-MANUAL").click();
+  await page.goto("/y-tuong/moi?bieu-mau=thu-cong");
   await expect(page.getByLabel(/Nội dung chữ chính xác trên artwork/)).toBeVisible();
   await page.goto("/bo-nho/danh-muc");
   await expect(page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link")).toHaveCount(6);
