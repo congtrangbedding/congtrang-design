@@ -275,3 +275,28 @@ describe("RLS: V1.2 creative catalog and AI Auto Brief", () => {
     expect((await ctx.founder.from("CreativeOption").insert({ category: "DESIGN_THEME", key: "fake-trend", nameVi: "Xu hướng giả", source: "TREND_EVIDENCE" })).error).not.toBeNull();
   });
 });
+
+describe("RLS: Phase 06 Smart Template tables (ST-A … ST-A.3)", () => {
+  it("every Smart Template table has RLS, member read, no DELETE grant, nothing for anon / non-members", async () => {
+    const tables = [
+      "CommercialProject", "ProductDesign", "SourceAsset", "MaterialProfile", "MaterialProfileEvent", "MaterialImage", "MaterialClaim",
+      "MaterialContentSection", "MaterialSpecification", "MaterialContentEvent",
+      "CommercialImagePack", "CommercialImagePackVersion", "CommercialImagePackImage", "CommercialImagePackSlot", "CommercialProjectImagePack",
+    ];
+    const rows = await rawQuery<{ t: string; rls: boolean; del: boolean; anonSel: boolean; read: boolean }>(
+      `SELECT c.relname AS t, c.relrowsecurity AS rls, has_table_privilege('authenticated', c.oid, 'DELETE') AS del,
+              has_table_privilege('anon', c.oid, 'SELECT') AS "anonSel",
+              EXISTS (SELECT 1 FROM pg_policies p WHERE p.tablename = c.relname AND p.cmd = 'SELECT' AND p.qual LIKE '%is_app_member()%') AS read
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relname = ANY($1) ORDER BY 1`,
+      [tables],
+    );
+    expect(rows).toHaveLength(tables.length);
+    for (const r of rows) expect(r, r.t).toMatchObject({ rls: true, del: false, anonSel: false, read: true });
+    for (const t of tables) {
+      expect((await anonClient().from(t as "CommercialProject").select("*").limit(1)).data ?? [], t).toHaveLength(0);
+      expect((await ctx.outsider.from(t as "CommercialProject").select("*").limit(1)).data ?? [], t).toHaveLength(0);
+    }
+    const bucket = await rawQuery<{ public: boolean }>(`SELECT public FROM storage.buckets WHERE id = 'homies-commercial'`);
+    expect(bucket[0]!.public).toBe(false);
+  });
+});

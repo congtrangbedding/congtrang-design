@@ -41,6 +41,25 @@ import {
   type UploadedFile,
 } from "@/modules/commercial/projects";
 import type { ImportOptions } from "@/modules/commercial/material-import";
+import type { ManualQc } from "@/modules/commercial/image-packs";
+import {
+  approveImagePackVersion,
+  approveSlotCopy,
+  archiveImagePack,
+  assignImagePackSlot,
+  confirmProjectImagePack,
+  createImagePack,
+  duplicateImagePack,
+  newImagePackVersion,
+  reviewImagePackImage,
+  saveImageManualQc,
+  saveSlotCopy,
+  setDefaultImagePack,
+  setImagePackCover,
+  updateImagePackMeta,
+  uploadImagePackImage,
+  type CopyOverride,
+} from "@/modules/commercial/image-pack-service";
 import { DomainError, type ActionState } from "@/modules/knowledge/errors";
 
 /** Phase 06 Smart Template ST-A server actions. No AI call in any of them. */
@@ -468,4 +487,113 @@ export async function verifySpecificationAction(code: string, id: string, status
   }
   revalidatePath(materialPath(code));
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// ST-A.3: Commercial Image Packs (no AI call anywhere)
+// ---------------------------------------------------------------------------
+const packPath = (code: string) => `/smart-template/chat-lieu/${code}`;
+async function packAction(code: string, fn: (c: Awaited<ReturnType<typeof requireMember>>) => Promise<unknown>, message?: string): Promise<ActionState> {
+  const member = await requireMember();
+  try {
+    await fn(member);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(packPath(code));
+  return { ok: true, ...(message ? { message } : {}) };
+}
+
+export async function createImagePackAction(code: string, input: { themeCode: string; customTheme?: string | null; name: string }): Promise<ActionState & { id?: string }> {
+  const { supabase } = await requireMember();
+  let id: string;
+  try {
+    id = (await createImagePack(supabase, { materialCode: code, ...input })).id;
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(packPath(code));
+  return { ok: true, id };
+}
+
+export async function updateImagePackMetaAction(code: string, id: string, input: { name?: string; customTheme?: string | null; shapes?: string[]; compatibilityNote?: string | null }, revision?: number): Promise<ActionState & { revision?: number }> {
+  const { supabase } = await requireMember();
+  let rev: number;
+  try {
+    rev = (await updateImagePackMeta(supabase, id, input, revision)).revision;
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(packPath(code));
+  return { ok: true, revision: rev };
+}
+
+export async function setDefaultImagePackAction(code: string, id: string): Promise<ActionState> {
+  return packAction(code, (m) => setDefaultImagePack(m.supabase, id), "Đã đặt làm bộ mặc định.");
+}
+export async function archiveImagePackAction(code: string, id: string, archive: boolean): Promise<ActionState> {
+  return packAction(code, (m) => archiveImagePack(m.supabase, id, archive), archive ? "Đã lưu trữ bộ ảnh (không xóa)." : "Đã khôi phục bộ ảnh.");
+}
+export async function setImagePackCoverAction(code: string, id: string, imageId: string): Promise<ActionState> {
+  return packAction(code, (m) => setImagePackCover(m.supabase, id, imageId));
+}
+export async function newImagePackVersionAction(code: string, id: string): Promise<ActionState> {
+  return packAction(code, (m) => newImagePackVersion(m.supabase, id), "Đã tạo phiên bản nháp mới từ phiên bản trước.");
+}
+export async function approveImagePackVersionAction(code: string, versionId: string, note: string | null): Promise<ActionState> {
+  return packAction(code, (m) => approveImagePackVersion(m.supabase, versionId, note), "Đã duyệt bộ ảnh. Xác minh công năng vẫn là bước riêng.");
+}
+export async function assignImagePackSlotAction(code: string, packId: string, slotCode: string, imageId: string | null): Promise<ActionState> {
+  return packAction(code, (m) => assignImagePackSlot(m.supabase, packId, slotCode, imageId));
+}
+export async function saveImageManualQcAction(code: string, imageId: string, qc: ManualQc): Promise<ActionState> {
+  return packAction(code, (m) => saveImageManualQc(m.supabase, imageId, qc), "Đã lưu QC thủ công.");
+}
+export async function reviewImagePackImageAction(code: string, imageId: string, decision: "APPROVED" | "REJECTED" | "PENDING", note: string | null): Promise<ActionState> {
+  return packAction(code, (m) => reviewImagePackImage(m.supabase, imageId, decision, note));
+}
+export async function saveSlotCopyAction(code: string, slotId: string, copy: CopyOverride | null): Promise<ActionState> {
+  return packAction(code, (m) => saveSlotCopy(m.supabase, slotId, copy));
+}
+export async function approveSlotCopyAction(code: string, slotId: string, approved: boolean): Promise<ActionState> {
+  return packAction(code, (m) => approveSlotCopy(m.supabase, slotId, approved));
+}
+
+export async function duplicateImagePackAction(code: string, id: string, input: { name: string; themeCode: string; customTheme?: string | null }): Promise<ActionState & { id?: string }> {
+  const { supabase } = await requireMember();
+  let newId: string;
+  try {
+    newId = (await duplicateImagePack(supabase, id, input)).id;
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(packPath(code));
+  return { ok: true, id: newId, message: "Đã nhân bản (ảnh dùng lại tệp gốc, chờ duyệt lại)." };
+}
+
+/** One file per call (the client uploads files one by one, shows real progress and can retry a failed file). */
+export async function uploadImagePackImageAction(formData: FormData): Promise<ActionState & { reused?: boolean }> {
+  const { supabase } = await requireMember();
+  const code = str(formData.get("materialCode")) ?? "";
+  let reused = false;
+  try {
+    const file = await readFile(formData);
+    if (!file) throw new DomainError("Chưa chọn ảnh.");
+    reused = (await uploadImagePackImage(supabase, { packId: str(formData.get("packId")) ?? "", slotCode: str(formData.get("slotCode")) ?? "", detectedSlot: str(formData.get("detectedSlot")) || null }, file)).reused;
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(packPath(code));
+  return { ok: true, reused };
+}
+
+export async function confirmProjectImagePackAction(projectId: string, materialCode: string, versionId: string, mode: "DIRECT_REUSE" | "SMART_PATTERN_SYNC", reason: string | null): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await confirmProjectImagePack(supabase, { projectId, materialCode, versionId, productionMode: mode, reason });
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(`/smart-template/du-an/${projectId}`);
+  return { ok: true, message: mode === "DIRECT_REUSE" ? "Đã xác nhận dùng trực tiếp bộ ảnh đã duyệt." : "Đã ghi nhận yêu cầu Smart Pattern Sync (chức năng chưa triển khai; không gọi AI)." };
 }

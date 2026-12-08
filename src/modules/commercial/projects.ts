@@ -28,7 +28,7 @@ function sanitizeFilename(name: string): string {
 }
 
 /** Validates the real image content and stores original + two WebP previews (write-once; rollback on failure). */
-export async function storeCommercialImage(client: HomiesClient, kind: "commercial" | "materials", file: UploadedFile) {
+export async function storeCommercialImage(client: HomiesClient, kind: "commercial" | "materials" | "packs", file: UploadedFile) {
   let image;
   try {
     image = await validateImage(file.data, getMaxUploadBytes());

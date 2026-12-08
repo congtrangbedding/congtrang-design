@@ -4,6 +4,10 @@ import { notFound } from "next/navigation";
 import { ProjectInfoForm } from "@/components/commercial/project-info-form";
 import { DesignBoard, InputModeSwitch, LibraryPicker, MasterArtworkPicker, SourceUploader, type AssetItem } from "@/components/commercial/source-workspace";
 import { PlannedStep } from "@/components/commercial/smart-template-tabs";
+import { ProjectImagePacks, type ProjectPackRow } from "@/components/commercial/project-image-packs";
+import { resolveImagePack, themeCodeOf } from "@/modules/commercial/image-packs";
+import { listImagePacks, listProjectImagePacks, resolverPacks } from "@/modules/commercial/image-pack-service";
+import type { MaterialCode } from "@/modules/commercial/constants";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireMember } from "@/lib/auth";
 import { SOURCE_TYPE_LABEL, projectSizeSchema, type ProjectSize, type SourceType } from "@/modules/commercial/constants";
@@ -53,6 +57,28 @@ export default async function CommercialProjectPage({ params }: { params: Promis
     readOnly ? Promise.resolve([]) : listLibraryAssets(supabase, project.id),
     approvedMaterialSizes(supabase, project.materialCodes),
   ]);
+  // ST-A.3: Smart Image Pack Resolver per material of the project (user confirms; never another material).
+  const confirmedPacks = await listProjectImagePacks(supabase, project.id);
+  const packRows: ProjectPackRow[] = await Promise.all(
+    project.materialCodes.map(async (mc): Promise<ProjectPackRow> => {
+      const [rp, cards] = await Promise.all([resolverPacks(supabase, mc), listImagePacks(supabase, mc, false)]);
+      const r = resolveImagePack(rp, { materialCode: mc, themeCode: themeCodeOf(project.theme), customTheme: project.theme, productShape: project.productShape });
+      const shapeOk = (shapes: string[] | undefined) => !project.productShape || !shapes?.length || shapes.includes(project.productShape);
+      const candidates = cards
+        .filter((c) => c.status === "ACTIVE" && c.approvedVersion && shapeOk(((c.compatibility ?? {}) as { shapes?: string[] }).shapes))
+        .map((c) => ({ packId: c.id, packName: c.name, versionId: c.approvedVersion!.id, versionNumber: c.approvedVersion!.versionNumber }));
+      const conf = confirmedPacks.find((c) => c.materialCode === mc);
+      return {
+        materialCode: mc as MaterialCode,
+        suggestion:
+          r.kind === "SUGGESTED"
+            ? { kind: "SUGGESTED", rank: r.rank, packId: r.pack.id, packName: r.pack.name, versionId: r.pack.approvedVersion!.id, versionNumber: r.pack.approvedVersion!.versionNumber, reason: r.reason }
+            : { kind: r.kind, reason: r.reason },
+        candidates,
+        confirmed: conf ? { packName: conf.pack.name, versionNumber: conf.version.versionNumber, versionStatus: conf.version.status, productionMode: conf.productionMode, patternSyncStatus: conf.patternSyncStatus } : null,
+      };
+    }),
+  );
   const designs = grouping.groups.map((g) => ({
     id: g.design.id,
     sampleName: g.design.sampleName,
@@ -161,6 +187,15 @@ export default async function CommercialProjectPage({ params }: { params: Promis
           </CardContent>
         </Card>
       </div>
+
+      <Card data-testid="project-packs-card">
+        <CardHeader>
+          <CardTitle>03 · Bộ ảnh thương mại (đề xuất theo chất liệu và chủ đề)</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ProjectImagePacks projectId={project.id} rows={packRows} readOnly={readOnly} />
+        </CardContent>
+      </Card>
 
       <PlannedStep
         step="ST-B → ST-E"

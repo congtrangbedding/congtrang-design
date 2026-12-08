@@ -118,19 +118,22 @@ test("Commercial Mode without any Master Artwork: 4 photos → 2 designs (not 4)
   await page.getByTestId("material-card-CUU").click();
   await expect(page.getByTestId("material-missing-list")).toContainText("8/8 nhóm chưa có nội dung");
   await expect(page.getByTestId("section-grid").getByRole("listitem")).toHaveCount(8);
+  await expect(page.getByTestId("material-tabs").getByRole("tab")).toHaveText(["Nội dung", "Ảnh thực tế", "Bộ ảnh thương mại", "Hồ sơ"]);
+  await page.getByTestId("mtab-ho-so").click();
   await page.getByTestId("legacy-texts").locator("summary").click();
   await expect(page.getByLabel("Bề mặt", { exact: true })).toHaveValue("");
   await page.getByLabel("Bề mặt", { exact: true }).fill("Lông mềm (nội dung E2E)");
   await page.getByTestId("material-sizes").fill("60x90, Ø100");
   await page.getByTestId("material-save").click();
   await expect(page.getByText("Đã lưu hồ sơ chất liệu")).toBeVisible();
+  await page.getByTestId("mtab-anh-thuc-te").click();
   await page.getByTestId("material-files").setInputFiles({ name: "be-mat.jpg", mimeType: "image/jpeg", buffer: await photo(seed + 50) });
   await expect(page.getByTestId("material-images-SURFACE").getByTestId("material-image")).toHaveCount(1, { timeout: 30_000 });
   await expect(page.getByTestId("material-image-status")).toHaveText("Chờ duyệt");
   await page.getByTestId("approve-image").click(); // founder
   await expect(page.getByTestId("material-image-status")).toHaveText("Đã duyệt");
   // Another material shows none of it (no fallback).
-  await page.goto("/smart-template/chat-lieu/SILICON");
+  await page.goto("/smart-template/chat-lieu/SILICON?tab=ho-so");
   await page.getByTestId("legacy-texts").locator("summary").click();
   await expect(page.getByLabel("Bề mặt", { exact: true })).toHaveValue("");
   await expect(page.getByTestId("material-image")).toHaveCount(0);

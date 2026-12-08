@@ -688,6 +688,116 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"CommercialImagePack": {
+                  Row: {
+                    "compatibility": NonNullable<Json>,"coverImageId": string | null,"createdAt": string,"createdBy": string | null,"customTheme": string | null,"duplicatedFromId": string | null,"id": string,"isDefault": boolean,"materialCode": string,"name": string,"revision": number,"status": string,"themeCode": string,"updatedAt": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "compatibility"?: NonNullable<Json>,"coverImageId"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"customTheme"?: string | null,"duplicatedFromId"?: string | null,"id"?: string,"isDefault"?: boolean,"materialCode": string,"name": string,"revision"?: number,"status"?: string,"themeCode": string,"updatedAt"?: string
+                  }
+                  Update: {
+                    "compatibility"?: NonNullable<Json>,"coverImageId"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"customTheme"?: string | null,"duplicatedFromId"?: string | null,"id"?: string,"isDefault"?: boolean,"materialCode"?: string,"name"?: string,"revision"?: number,"status"?: string,"themeCode"?: string,"updatedAt"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "CommercialImagePack_coverImageId_fkey"
+      columns: ["coverImageId"]
+isOneToOne: false
+      referencedRelation: "CommercialImagePackImage"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "CommercialImagePack_duplicatedFromId_fkey"
+      columns: ["duplicatedFromId"]
+isOneToOne: false
+      referencedRelation: "CommercialImagePack"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "CommercialImagePack_materialCode_fkey"
+      columns: ["materialCode"]
+isOneToOne: false
+      referencedRelation: "MaterialProfile"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"CommercialImagePackImage": {
+                  Row: {
+                    "approvalStatus": string,"autoQc": NonNullable<Json>,"createdAt": string,"createdBy": string | null,"detectedSlot": string | null,"fileSizeBytes": number,"height": number,"id": string,"manualQc": NonNullable<Json>,"manualQcAt": string | null,"manualQcBy": string | null,"materialCode": string,"mimeType": string,"originalFilename": string | null,"packId": string,"previewKey": string,"reviewedAt": string | null,"reviewedBy": string | null,"reviewNote": string | null,"sha256": string,"standardKey": string | null,"storageKey": string,"thumbKey": string,"width": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approvalStatus"?: string,"autoQc"?: NonNullable<Json>,"createdAt"?: string,"createdBy"?: string | null,"detectedSlot"?: string | null,"fileSizeBytes": number,"height": number,"id"?: string,"manualQc"?: NonNullable<Json>,"manualQcAt"?: string | null,"manualQcBy"?: string | null,"materialCode": string,"mimeType": string,"originalFilename"?: string | null,"packId": string,"previewKey": string,"reviewedAt"?: string | null,"reviewedBy"?: string | null,"reviewNote"?: string | null,"sha256": string,"standardKey"?: string | null,"storageKey": string,"thumbKey": string,"width": number
+                  }
+                  Update: {
+                    "approvalStatus"?: string,"autoQc"?: NonNullable<Json>,"createdAt"?: string,"createdBy"?: string | null,"detectedSlot"?: string | null,"fileSizeBytes"?: number,"height"?: number,"id"?: string,"manualQc"?: NonNullable<Json>,"manualQcAt"?: string | null,"manualQcBy"?: string | null,"materialCode"?: string,"mimeType"?: string,"originalFilename"?: string | null,"packId"?: string,"previewKey"?: string,"reviewedAt"?: string | null,"reviewedBy"?: string | null,"reviewNote"?: string | null,"sha256"?: string,"standardKey"?: string | null,"storageKey"?: string,"thumbKey"?: string,"width"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "CommercialImagePackImage_materialCode_fkey"
+      columns: ["materialCode"]
+isOneToOne: false
+      referencedRelation: "MaterialProfile"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "CommercialImagePackImage_packId_fkey"
+      columns: ["packId"]
+isOneToOne: false
+      referencedRelation: "CommercialImagePack"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"CommercialImagePackSlot": {
+                  Row: {
+                    "copyApproval": string,"copyApprovedAt": string | null,"copyApprovedBy": string | null,"copyOverride": Json | null,"id": string,"imageId": string | null,"slotCode": string,"updatedAt": string,"versionId": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "copyApproval"?: string,"copyApprovedAt"?: string | null,"copyApprovedBy"?: string | null,"copyOverride"?: Json | null,"id"?: string,"imageId"?: string | null,"slotCode": string,"updatedAt"?: string,"versionId": string
+                  }
+                  Update: {
+                    "copyApproval"?: string,"copyApprovedAt"?: string | null,"copyApprovedBy"?: string | null,"copyOverride"?: Json | null,"id"?: string,"imageId"?: string | null,"slotCode"?: string,"updatedAt"?: string,"versionId"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "CommercialImagePackSlot_imageId_fkey"
+      columns: ["imageId"]
+isOneToOne: false
+      referencedRelation: "CommercialImagePackImage"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "CommercialImagePackSlot_versionId_fkey"
+      columns: ["versionId"]
+isOneToOne: false
+      referencedRelation: "CommercialImagePackVersion"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"CommercialImagePackVersion": {
+                  Row: {
+                    "approvalNote": string | null,"approvedAt": string | null,"approvedBy": string | null,"basedOnVersionId": string | null,"createdAt": string,"createdBy": string | null,"id": string,"packId": string,"status": string,"versionNumber": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approvalNote"?: string | null,"approvedAt"?: string | null,"approvedBy"?: string | null,"basedOnVersionId"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"packId": string,"status"?: string,"versionNumber": number
+                  }
+                  Update: {
+                    "approvalNote"?: string | null,"approvedAt"?: string | null,"approvedBy"?: string | null,"basedOnVersionId"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"packId"?: string,"status"?: string,"versionNumber"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "CommercialImagePackVersion_basedOnVersionId_fkey"
+      columns: ["basedOnVersionId"]
+isOneToOne: false
+      referencedRelation: "CommercialImagePackVersion"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "CommercialImagePackVersion_packId_fkey"
+      columns: ["packId"]
+isOneToOne: false
+      referencedRelation: "CommercialImagePack"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"CommercialProject": {
                   Row: {
                     "collectionName": string,"createdAt": string,"createdBy": string | null,"heightCm": number | null,"id": string,"inputMode": string,"materialCodes": (string)[],"productShape": string | null,"revision": number,"sizeNote": string | null,"sizes": NonNullable<Json>,"status": string,"theme": string | null,"updatedAt": string,"widthCm": number | null
@@ -701,6 +811,38 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"CommercialProjectImagePack": {
+                  Row: {
+                    "confirmedAt": string,"confirmedBy": string | null,"id": string,"materialCode": string,"patternSyncStatus": string,"productionMode": string,"projectId": string,"selectionReason": string | null,"versionId": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "confirmedAt"?: string,"confirmedBy"?: string | null,"id"?: string,"materialCode": string,"patternSyncStatus"?: string,"productionMode"?: string,"projectId": string,"selectionReason"?: string | null,"versionId": string
+                  }
+                  Update: {
+                    "confirmedAt"?: string,"confirmedBy"?: string | null,"id"?: string,"materialCode"?: string,"patternSyncStatus"?: string,"productionMode"?: string,"projectId"?: string,"selectionReason"?: string | null,"versionId"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "CommercialProjectImagePack_materialCode_fkey"
+      columns: ["materialCode"]
+isOneToOne: false
+      referencedRelation: "MaterialProfile"
+      referencedColumns: ["code"]
+    },{
+      foreignKeyName: "CommercialProjectImagePack_projectId_fkey"
+      columns: ["projectId"]
+isOneToOne: false
+      referencedRelation: "CommercialProject"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "CommercialProjectImagePack_versionId_fkey"
+      columns: ["versionId"]
+isOneToOne: false
+      referencedRelation: "CommercialImagePackVersion"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"CoreRuleVersion": {
                   Row: {
@@ -1879,6 +2021,29 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"create_commercial_image_pack":
+{ Args: { "p_custom": string,"p_material": string,"p_name": string,"p_theme": string }; Returns: {
+              "compatibility": NonNullable<Json>,
+"coverImageId": string | null,
+"createdAt": string,
+"createdBy": string | null,
+"customTheme": string | null,
+"duplicatedFromId": string | null,
+"id": string,
+"isDefault": boolean,
+"materialCode": string,
+"name": string,
+"revision": number,
+"status": string,
+"themeCode": string,
+"updatedAt": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "CommercialImagePack"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "create_founder_evaluation":
 { Args: { "p_aesthetic_score": number,"p_comment"?: string,"p_commercial_score": number,"p_confidence": Database["public"]['Enums']["Confidence"],"p_negative_signals"?: (string)[],"p_positive_signals"?: (string)[],"p_reference_id": string }; Returns: {
               "aestheticScore": number | null,
@@ -1982,6 +2147,29 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"duplicate_commercial_image_pack":
+{ Args: { "p_custom": string,"p_name": string,"p_pack": string,"p_theme": string }; Returns: {
+              "compatibility": NonNullable<Json>,
+"coverImageId": string | null,
+"createdAt": string,
+"createdBy": string | null,
+"customTheme": string | null,
+"duplicatedFromId": string | null,
+"id": string,
+"isDefault": boolean,
+"materialCode": string,
+"name": string,
+"revision": number,
+"status": string,
+"themeCode": string,
+"updatedAt": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "CommercialImagePack"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "finish_artwork_attempt":
 { Args: { "p_actual_cost_vnd"?: number,"p_attempt_id": string,"p_error_code"?: string,"p_error_message"?: string,"p_input_tokens"?: number,"p_model"?: string,"p_output_tokens"?: number,"p_possibly_charged"?: boolean,"p_recovery_ref"?: string,"p_request_id"?: string,"p_status": Database["public"]['Enums']["ArtworkAttemptStatus"] }; Returns: {
               "artworkPlanId": string,
@@ -2074,6 +2262,25 @@ isOneToOne: false
 "mark_stale_artwork_attempts":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"new_commercial_pack_version":
+{ Args: { "p_pack": string }; Returns: {
+              "approvalNote": string | null,
+"approvedAt": string | null,
+"approvedBy": string | null,
+"basedOnVersionId": string | null,
+"createdAt": string,
+"createdBy": string | null,
+"id": string,
+"packId": string,
+"status": string,
+"versionNumber": number
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "CommercialImagePackVersion"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "promote_to_golden":
 { Args: { "p_image": Json,"p_meets_suggestion": boolean,"p_reason": string,"p_style": string,"p_title": string,"p_version_id": string }; Returns: {
               "approvalId": string,
@@ -2567,6 +2774,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"set_default_commercial_image_pack":
+{ Args: { "p_pack": string }; Returns: undefined
+                           },
 "set_master_print_status":
 { Args: { "p_detail"?: Json,"p_id": string,"p_note": string,"p_status": string }; Returns: {
               "artworkPlanId": string,

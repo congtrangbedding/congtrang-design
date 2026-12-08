@@ -9,6 +9,7 @@ commercial image production in this app, start with **ST-A only**.
 | **ST-A** | Foundation & data model (U01 + U03 data) | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · code pushed after the migration |
 | **ST-A.1** | Lean Premium UX refinement (two columns, mode at the top, grouping A / B, asset library, several sizes) + Material Library JSON import | ✅ COMPLETE · migrations applied to SUPPER-APP 2026-12-04 · pushed |
 | **ST-A.2 FINAL** | Material Library V2.0: 24 content groups, two independent approvals, V1.0 / V2.0 import (3 modes), specifications | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · pushed |
+| **ST-A.3** | Commercial Image Packs V1.0 (layer C: concepts per material, 8 slots, bulk upload, QC, versions, approvals, resolver, two production modes) | ✅ COMPLETE locally · ⏳ migration `20261216090000` awaiting approval · not pushed |
 | ST-B | Visual Theme DNA & Theme Sync (U02) | NOT_STARTED |
 | ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | NOT_STARTED |
 | ST-D | Production workspace, editor, autosave (U07 + U09) | NOT_STARTED |
@@ -329,3 +330,49 @@ panel reset the success message on every re-check.
 wording · identical but not approved · different from approved · re-import · 24 / 24 selected · images, sizes and
 verified specifications preserved; E2E re-import / selection tools. Production needs **no migration**: deploy the code
 only (after approval).
+
+## ST-A.3 — Commercial Image Packs V1.0 (2026-12-08)
+
+### Checked first
+Production baseline accepted by the founder (24 / 24 groups, content approved, technical pending, real-photo and
+specification management present). Local schema had no table for finished commercial images: `MaterialImage` is the
+real-photo reference layer (B, used for verification) and must stay separate; `MaterialContentSection` is the wording
+layer (A). So one additive migration was needed for layer C.
+
+### Material Library architecture
+- **A — Material Content**: `MaterialContentSection` (unchanged). Slots reference it by code F01–F08 (no copy).
+- **B — Real Material Reference**: `MaterialImage` (unchanged; "Ảnh thực tế" tab).
+- **C — Commercial Image Packs** (new): may contain AI-made images; never verifies functions.
+
+### Data (migration `20261216090000_v144_commercial_image_packs.sql`, applied LOCAL only)
+| Table | Purpose |
+|---|---|
+| `CommercialImagePack` | concept per material (NEUTRAL / CHRISTMAS / TET / CUSTOM + name), cover image, default (≤ 1 per material), ACTIVE / ARCHIVED, compatibility (shapes), revision (autosave) |
+| `CommercialImagePackVersion` | v1, v2… DRAFT → APPROVED (founder; 8 approved images + approved own wording) → SUPERSEDED; ≤ 1 draft per pack; approved versions immutable |
+| `CommercialImagePackImage` | original (byte-for-byte) + previews + 800 × 800 PNG derivative for square originals of another size; automatic QC; manual QC (8 criteria); approval (founder, only after a complete manual QC and no automatic FAIL; locked once in an approved version) |
+| `CommercialImagePackSlot` | F01–F08 of a version → image; optional own wording (DRAFT until the founder approves it) |
+| `CommercialProjectImagePack` | the approved pack version a project confirmed per material + production mode (DIRECT_REUSE / SMART_PATTERN_SYNC = request recorded, NOT_STARTED) |
+Functions: `create_commercial_image_pack`, `new_commercial_pack_version`, `duplicate_commercial_image_pack` (same files,
+new rows, review again), `set_default_commercial_image_pack`. RLS on all 5 (member read, writer write, no DELETE, anon
+nothing). Storage: existing private bucket `homies-commercial` (`packs/…` keys); its delete policy now also protects
+pack files. `app_health.smartTemplateA3`.
+
+### UI
+Smart Template → Thư viện chất liệu → material → tabs **Nội dung · Ảnh thực tế · Bộ ảnh thương mại · Hồ sơ**.
+Bộ ảnh thương mại: concept cards (cover, name, version status, x/8 uploaded · x/8 approved) + create form; workspace
+with autosaved name / custom theme / compatible shapes ("Đang lưu… / Đã lưu / Lỗi lưu"), versions, default, duplicate,
+archive; six separate statuses (uploaded, images approved, wording approved, functions verified, pack approval,
+publishable); bulk upload (≤ 8, drag & drop, name detection F/B/C/S01–08, unknown names unassigned → choose or drag onto
+a slot, duplicate / wrong prefix / replacement need confirmation, preview, one request per file, real progress, retry
+failed file); 4 × 2 grid (lightbox with original / 800 × 800 links, semantic expectation per slot, automatic QC
+details, manual QC checklist, replace, cover, approve / reject / reopen, own wording); resolver hint. Project page:
+"03 · Bộ ảnh thương mại" per material — suggestion + confirm "Dùng trực tiếp" or record "Smart Pattern Sync".
+
+### Rules kept
+Automatic QC only checks measurable facts (format, pixel size, file size, duplicate, slot code); visual criteria are
+manual. Never cropped / stretched; non-square = FAIL. Publishable only when the pack is approved AND all 8 linked groups
+are technically verified (today 0 / 8 → nothing publishable; honest). Resolver: same material + theme → default →
+NEUTRAL → manual → missing; never another material / draft / archived / shape-incompatible pack. No AI call.
+
+### Not in ST-A.3
+Pattern Sync (only the request is recorded), render engine / logo compositing, export.

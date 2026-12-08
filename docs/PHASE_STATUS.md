@@ -19,9 +19,17 @@
 | 05.2 hotfix (V1.2.2) | Reference image editor & detail UX: editor overlay fix, confirmed product ratio, product-only colours, 5 tabs, changed-only DNA comparison | ✅ Implemented + verified locally (synthetic 1122×1402 portrait photo). No migration. ✅ Pushed with V1.2.1 2026-12-03; ⏳ real-photo check on production pending | see `git log` ("fix: phase 05.2 hotfix …") |
 | 05.3 (V1.3.5) | Smart Artwork Extractor V2.0: round / oval correction (rotated ellipse, crop / affine / concentric-ring perspective), two-group QC, Lean normalization UX, one confirmation | ✅ Implemented + verified locally (synthetic ground-truth fixtures). ✅ Migration `20261211090000` applied to SUPPER-APP 2026-12-04 (backup `cloud-2026-12-04T04-06-16`, check PASS, smoke 39/39); ⏳ real founder photos not tested | see `git log` ("feat: v1.3.5 smart artwork extractor …") |
 | 05.3 Final Lean UX | Unified Creative Mode for Bước 1 (one interface, "Sáng tạo thông minh", AUTO by default) | ✅ Implemented + verified locally. No migration. ✅ Pushed `9c37b96` 2026-12-04 (Vercel deployment completed) | see `git log` ("feat: phase 05.3 unified creative mode …") |
+| 06 (ST-A.3) | Commercial Image Packs V1.0 | ✅ Implemented + verified locally. ⏳ Migration `20261216090000` NOT applied to SUPPER-APP; not pushed | see `git log` ("feat: phase 06 smart template st-a.3 …") |
 | 06 (ST-A.2 FINAL) | HOMIES Material Library V2.0: 24 content groups (3 × F01–F08), content approval ≠ technical verification, V1.0 / V2.0 import with 3 modes, specifications | ✅ Implemented + verified locally. ✅ Migrations `20261213090000`, `20261214090000`, `20261215090000` applied to SUPPER-APP 2026-12-04 (backup `cloud-2026-12-04T11-10-16` incl. homies-commercial, check PASS, smoke 39/39, existing data unchanged); code pushed after the migrations | see `git log` ("feat: phase 06 smart template st-a.2 …") |
 | 06 (ST-A.1) | Smart Template Lean Premium UX refinement: two columns, mode at the top, grouping A / B, asset library re-use, several sizes per product | ✅ Implemented + verified locally (+ Material Library JSON import). ✅ Migrations applied to SUPPER-APP 2026-12-04 together with ST-A.2; pushed | see `git log` ("feat: phase 06 smart template st-a.1 …") |
 | 06 (ST-A) | Smart Template V1.3 FINAL — foundation & data model: commercial projects without Master Artwork, designs vs images, material library foundation | ✅ Implemented + verified locally. ✅ Migration `20261212090000` applied to SUPPER-APP 2026-12-04 (backup `cloud-2026-12-04T08-47-09`, check PASS, smoke 39/39, existing row counts unchanged); code pushed after the migration. ST-B…ST-G not started | see `git log` ("feat: phase 06 smart template st-a …") |
+
+## Phase 06 — ST-A.3 Commercial Image Packs V1.0 (2026-12-08)
+
+- Layer C of the Material Library: packs per material and concept, 8 fixed slots F01–F08 (linked to the V2.0 groups),
+  smart bulk upload, automatic + manual QC, image / own-wording / pack approvals, immutable approved versions, duplicate,
+  default, archive, resolver + project confirmation (Direct Reuse; Smart Pattern Sync recorded only). Material page now
+  has 4 tabs. Migration `20261216090000` applied LOCAL only (awaiting approval). Details: IMPLEMENTATION_STATUS.md.
 
 ## HOTFIX ST-A.2 — Material Library import preview (2026-12-08)
 

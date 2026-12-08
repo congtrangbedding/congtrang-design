@@ -256,6 +256,14 @@ Plan / status: `docs/smart-template/V1.3_UPGRADE_PLAN.md`, `V1.3_FEATURE_MATRIX.
   mapping, `sectionStatus` — ready = content ∧ image ∧ technical; exports must use it). Import adapters V1.0 / V2.0 in
   `material-import.ts` (modes FILL_MISSING default / UPDATE_SELECTED / REPLACE_MATERIAL). Migration `20261215090000_v143_material_content_sections.sql`.
 
+- ST-A.3 (Commercial Image Packs, layer C): `image-packs.ts` (pure: themes, slots, filename detection, bulk plan,
+  automatic QC, slot / pack status, resolver), `image-pack-service.ts`, `components/commercial/image-packs-panel.tsx`,
+  `material-tabs.tsx` (+ `lib/material-tabs.ts`), `project-image-packs.tsx`. Migration `20261216090000_v144_commercial_image_packs.sql`.
+  Rules: packs independent from real photos (layer B) and wording (layer A, referenced by slot code); approved versions
+  immutable (edit = new version); image approval = founder after complete manual QC; approving images / packs never
+  verifies functions; publishable = approved pack ∧ 8 groups technically verified; resolver never crosses materials;
+  Pattern Sync only recorded; no AI call.
+
 ## Code map (V1.3.5 Smart Artwork Extractor V2.0)
 
 - `src/modules/normalize/ellipse.ts` (pure: conics, rotated-ellipse fits, affine / concentric-ring perspective plans),
