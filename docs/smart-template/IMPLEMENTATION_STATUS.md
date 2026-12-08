@@ -9,7 +9,7 @@ commercial image production in this app, start with **ST-A only**.
 | **ST-A** | Foundation & data model (U01 + U03 data) | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · code pushed after the migration |
 | **ST-A.1** | Lean Premium UX refinement (two columns, mode at the top, grouping A / B, asset library, several sizes) + Material Library JSON import | ✅ COMPLETE · migrations applied to SUPPER-APP 2026-12-04 · pushed |
 | **ST-A.2 FINAL** | Material Library V2.0: 24 content groups, two independent approvals, V1.0 / V2.0 import (3 modes), specifications | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · pushed |
-| **ST-A.3** | Commercial Image Packs V1.0 (layer C: concepts per material, 8 slots, bulk upload, QC, versions, approvals, resolver, two production modes) | ✅ COMPLETE locally · ⏳ migration `20261216090000` awaiting approval · not pushed |
+| **ST-A.3** | Commercial Image Packs V1.0 (layer C: concepts per material, 8 slots, bulk upload, QC, versions, approvals, resolver, two production modes) | ✅ COMPLETE · migration `20261216090000` applied to SUPPER-APP 2026-12-08 (founder approval) · pushed |
 | ST-B | Visual Theme DNA & Theme Sync (U02) | NOT_STARTED |
 | ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | NOT_STARTED |
 | ST-D | Production workspace, editor, autosave (U07 + U09) | NOT_STARTED |
@@ -249,7 +249,7 @@ Sẵn sàng sản xuất = all three OK (`sectionStatus().ready`). ST-E export m
 unverified technical claim can never be exported. 9 + 6 mapping: F01→M03/M09/D02, F02→D02, F03→M05/D03, F04→M04/D03,
 F05→D02/D03, F06→M07/D04, F07→D05, F08→M06/D06 (M01, M02, M08, D01 use project content).
 
-### 5. Migrations awaiting approval (none applied to SUPPER-APP)
+### 5. Migrations (ST-A.1 / ST-A.2, applied to SUPPER-APP after founder approval)
 
 | File | Change |
 |---|---|
@@ -344,7 +344,7 @@ layer (A). So one additive migration was needed for layer C.
 - **B — Real Material Reference**: `MaterialImage` (unchanged; "Ảnh thực tế" tab).
 - **C — Commercial Image Packs** (new): may contain AI-made images; never verifies functions.
 
-### Data (migration `20261216090000_v144_commercial_image_packs.sql`, applied LOCAL only)
+### Data (migration `20261216090000_v144_commercial_image_packs.sql`, applied to SUPPER-APP 2026-12-08: backup `backups/cloud-2026-12-08T08-46-28` → dry run listed only this file → push → `supabase:check` all PASS → read-only check 24/24 groups approved, 0 verified, 5 new tables with RLS and empty → `smoke-cloud` 39/39, cloud data identical)
 | Table | Purpose |
 |---|---|
 | `CommercialImagePack` | concept per material (NEUTRAL / CHRISTMAS / TET / CUSTOM + name), cover image, default (≤ 1 per material), ACTIVE / ARCHIVED, compatibility (shapes), revision (autosave) |
