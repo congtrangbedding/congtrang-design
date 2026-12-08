@@ -280,3 +280,52 @@ drop the 3 new tables / functions and re-create the previous `app_health()`; oth
   ReferenceNormalization 1, DesignProject 5, homies-commercial objects 33); BALI / CUU profiles still APPROVED.
 - Cloud smoke 39 / 39 with cleanup verified (now including homies-commercial).
 - The V2.0 FINAL content is NOT imported automatically: the founder imports it on production (guide in §6 above).
+
+## HOTFIX ST-A.2 — Material Library V2.0 JSON import preview (2026-12-08)
+
+### Production report
+Founder: after importing `HOMIES_MATERIAL_LIBRARY_V2.0_FINAL.json` (FILL_MISSING and UPDATE_SELECTED 24 / 24, "Ghi nhận
+duyệt câu chữ" ticked) the preview said "0 nhóm thay đổi · 0 trường · 0 ghi nhận duyệt · 24 không đổi · 0 giữ bản đã
+duyệt", while the library had shown "Câu chữ đã duyệt 0/8" before importing.
+
+### Investigation (SUPPER-APP read-only + local reproduction with the founder's file)
+- The file used (repository root and Downloads copy) is byte-identical to the fixture: SHA-256
+  `32fa956d16da4022a6b33c6003607e74569217fbbd71749f166fc1572f1a031f`.
+- SUPPER-APP state: all 24 groups hold the complete wording of the file (headline, emphasis, short / detailed
+  description, required image, Pattern Sync, verification list, legacy code), `contentApproval = APPROVED` with source
+  IMPORT_FILE and reference "HOMIES MATERIAL LIBRARY 2.0 · duyệt 2026-12-04", approved 2026-12-08 04:02 UTC;
+  `technicalVerification = PENDING` for all 24; history: 24 EDITED + 24 CONTENT_APPROVED at 04:02 UTC (one import).
+  The only AppMember is FOUNDER; migrations `20261213…`–`20261215…` applied; RLS on.
+- So the import itself succeeded once. Every later preview was **correct in data but unexplained**: an identical, already
+  approved group was reported as generic "Không đổi"; "0 ghi nhận duyệt" looked like a failure although approval had
+  already been recorded; re-checking also cleared the success message. There was no data loss, no duplicate.
+
+### Root cause
+Preview Diff Engine (`planMaterialImport`) collapsed four different situations into one action `NONE` with no reason:
+identical + already approved, identical + not approved (approval blocked by the tick / role), different + kept by
+FILL_MISSING, and a group without file content. The summary had no view of what the library already contains, and the
+panel reset the success message on every re-check.
+
+### Fix (no migration, no data change)
+- `src/modules/commercial/material-import.ts`: actions `MATCH_APPROVED`, `MATCH_DRAFT`, `DIFFERENT_KEPT`, `NONE`
+  (= nothing in the file), each with a Vietnamese `reason`; `approvalNote` = exact reason the content approval cannot be
+  recorded (file not approved, not a founder, box not ticked, stored wording would differ in fields X, missing
+  headline / short description); `differences` = stored vs file per field; `current` = groups with content / approved /
+  matching the file (judged on the wording, never on the mere existence of F01–F08 rows); summary counts per action.
+- `src/app/(studio)/smart-template/actions.ts`, `src/modules/commercial/materials.ts`: pass `canApprove` (FOUNDER).
+- `src/components/commercial/material-import-panel.tsx`: current-library banner, "all groups already identical and
+  approved" notice, reason + approval note + differences per row, "Chọn tất cả 24 / Bỏ chọn tất cả / Chọn tất cả
+  <chất liệu> (8)", selected count, success message kept when re-checking.
+- Unchanged: parser, adapter, approval logic, transaction, RLS, guards.
+
+### Preview before → after (production state, same file)
+- Before: "0 nhóm thay đổi (0 trường) · 0 ghi nhận duyệt câu chữ · 24 không đổi · 0 giữ bản đã duyệt" — no reason.
+- After: "Thư viện hiện tại: 24/24 nhóm có nội dung · 24/24 đã duyệt câu chữ · 24/24 trùng khớp tệp" + notice "Tất cả 24
+  nhóm … đã được duyệt câu chữ. Không cần nhập lại." + per group "Đã trùng khớp · đã duyệt — … (ghi nhận theo tệp
+  “HOMIES MATERIAL LIBRARY 2.0 · duyệt 2026-12-04” ngày 2026-12-08)".
+
+### Tests
+`tests/integration/material-import-hotfix.test.ts` (founder file, SHA-256 checked): empty library · library with other
+wording · identical but not approved · different from approved · re-import · 24 / 24 selected · images, sizes and
+verified specifications preserved; E2E re-import / selection tools. Production needs **no migration**: deploy the code
+only (after approval).

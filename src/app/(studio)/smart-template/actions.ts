@@ -363,7 +363,8 @@ export async function setMaterialClaimStatusAction(code: string, id: string, sta
 // Material Library JSON import V1.0 / V2.0 (preview first; the server recomputes the plan when applying).
 export async function previewMaterialImportAction(raw: string, opt: ImportOptions) {
   const { supabase, role } = await requireMember();
-  return previewMaterialImport(supabase, raw, { ...opt, approveContent: Boolean(opt.approveContent) && role === "FOUNDER" });
+  const isFounder = role === "FOUNDER";
+  return previewMaterialImport(supabase, raw, { ...opt, canApprove: isFounder, approveContent: Boolean(opt.approveContent) && isFounder });
 }
 
 export async function applyMaterialImportAction(raw: string, opt: ImportOptions & { confirmReplace?: boolean }): Promise<ActionState> {

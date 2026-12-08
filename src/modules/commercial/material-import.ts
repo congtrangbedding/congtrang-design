@@ -211,13 +211,37 @@ export const IMPORT_MODE_LABEL: Record<ImportMode, string> = {
   UPDATE_SELECTED: "Cập nhật đầu mục được chọn",
   REPLACE_MATERIAL: "Thay thế nội dung thương mại của chất liệu được chọn",
 };
-export type ImportOptions = { mode: ImportMode; selectedSections?: string[]; selectedMaterials?: string[]; approveContent?: boolean };
+export type ImportOptions = {
+  mode: ImportMode;
+  selectedSections?: string[];
+  selectedMaterials?: string[];
+  /** The user ticked "Ghi nhận duyệt câu chữ theo tệp" (only effective for a founder). */
+  approveContent?: boolean;
+  /** The signed-in user may record a content approval (FOUNDER). Used for the explanation shown to the user. */
+  canApprove?: boolean;
+};
 
-export type CurrentSection = { id: string; materialCode: string; code: string; contentApproval: string; technicalVerification: string } & Record<ContentField, string | string[] | null>;
+export type CurrentSection = {
+  id: string;
+  materialCode: string;
+  code: string;
+  contentApproval: string;
+  technicalVerification: string;
+  contentApprovalSource?: string | null;
+  contentApprovalRef?: string | null;
+  contentApprovedAt?: string | null;
+} & Record<ContentField, string | string[] | null>;
 export type CurrentSpec = { materialCode: string; kind: string; key: string; value: unknown; status: string };
 export type CurrentClaim = { materialCode: string; kind: string; section: string | null; text: string; status: string };
 
-export type SectionAction = "NONE" | "FILL" | "UPDATE" | "APPROVE_ONLY" | "SKIP_APPROVED" | "NOT_SELECTED";
+/**
+ * FILL / UPDATE = wording will be written · APPROVE_ONLY = wording already identical, only the founder's approval is
+ * recorded · MATCH_APPROVED = identical and already approved (nothing to do) · MATCH_DRAFT = identical but not approved
+ * (see approvalNote) · DIFFERENT_KEPT = stored wording differs and this mode keeps it · SKIP_APPROVED = approved group
+ * not modified by "fill missing" · NOT_SELECTED = outside the chosen scope · NONE = the file has nothing for this group.
+ */
+export type SectionAction = "FILL" | "UPDATE" | "APPROVE_ONLY" | "MATCH_APPROVED" | "MATCH_DRAFT" | "DIFFERENT_KEPT" | "SKIP_APPROVED" | "NOT_SELECTED" | "NONE";
+export type FieldDiff = { field: ContentField; label: string; current: string | null; file: string };
 export type SectionPlan = {
   key: string;
   id: string;
@@ -225,7 +249,13 @@ export type SectionPlan = {
   code: SectionCode;
   name: string;
   action: SectionAction;
+  /** Why this action (always set, Vietnamese). */
+  reason: string;
+  /** Why the founder's content approval cannot be recorded for this group (null = not relevant / possible). */
+  approvalNote: string | null;
   changes: { field: ContentField; label: string; from: string | null; to: string }[];
+  /** Stored wording vs the file, field by field (only differing fields). */
+  differences: FieldDiff[];
   /** Fields to send (only changed ones). */
   write: Partial<Record<ContentField, string | string[]>>;
   approveAfter: boolean;
@@ -243,48 +273,110 @@ export type ImportPlan = {
   specs: SpecPlan[];
   unknownSpecs: number;
   taglines: { materialCode: MaterialCode; text: string }[];
-  summary: { changedSections: number; changedFields: number; approvals: number; skippedApproved: number; notSelected: number; unchanged: number; specsSet: number; specsSkippedVerified: number };
+  /** What the database holds now for the groups in the file (before this import). */
+  current: { total: number; withContent: number; approved: number; matchingFile: number };
+  summary: {
+    changedSections: number;
+    changedFields: number;
+    approvals: number;
+    alreadyApproved: number;
+    matchDraft: number;
+    differentKept: number;
+    skippedApproved: number;
+    notSelected: number;
+    specsSet: number;
+    specsSkippedVerified: number;
+  };
 };
 
 const isEmpty = (v: unknown) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
 const same = (a: unknown, b: unknown) => (Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a ?? []) === JSON.stringify(b ?? []) : (a ?? null) === (b ?? null));
 const show = (v: unknown) => (isEmpty(v) ? null : Array.isArray(v) ? v.join(", ") : String(v));
+const labels = (fs: ContentField[]) => fs.map((f) => CONTENT_FIELD_LABEL[f]).join(", ");
+
+function approvedSince(cur: CurrentSection) {
+  const day = cur.contentApprovedAt ? ` ngày ${String(cur.contentApprovedAt).slice(0, 10)}` : "";
+  return cur.contentApprovalSource === "IMPORT_FILE" ? ` (ghi nhận theo tệp “${cur.contentApprovalRef ?? ""}”${day})` : ` (duyệt trong ứng dụng${day})`;
+}
 
 export function planMaterialImport(lib: CanonicalLibrary, current: { sections: CurrentSection[]; specs: CurrentSpec[]; claims: CurrentClaim[] }, opt: ImportOptions): ImportPlan {
   const sections: SectionPlan[] = [];
   const specs: SpecPlan[] = [];
   const taglines: ImportPlan["taglines"] = [];
+  const cur0 = { total: 0, withContent: 0, approved: 0, matchingFile: 0 };
   let unknownSpecs = 0;
   for (const m of lib.materials) {
     for (const s of m.sections) {
       const cur = current.sections.find((c) => c.materialCode === m.code && c.code === s.code);
       if (!cur) continue; // the 24 groups are seeded; a missing row is reported by the caller
       const key = `${m.code}:${s.code}`;
+      const fileFields = Object.entries(s.fields) as [ContentField, string | string[]][];
+      // Content is judged on the wording itself, never on the mere existence of the F01–F08 row.
+      const hasContent = !isEmpty(cur.headline) || !isEmpty(cur.shortDescription);
+      const differences: FieldDiff[] = fileFields.filter(([f, v]) => !same(cur[f], v)).map(([f, v]) => ({ field: f, label: CONTENT_FIELD_LABEL[f], current: show(cur[f]), file: show(v)! }));
+      cur0.total++;
+      if (hasContent) cur0.withContent++;
+      if (cur.contentApproval === "APPROVED") cur0.approved++;
+      if (fileFields.length && !differences.length) cur0.matchingFile++;
+
       const inScope =
         opt.mode === "FILL_MISSING" ? true : opt.mode === "UPDATE_SELECTED" ? (opt.selectedSections ?? []).includes(key) : (opt.selectedMaterials ?? []).includes(m.code);
-      const base = { key, id: cur.id, materialCode: m.code, code: s.code, name: (cur.name as string) ?? sectionDef(s.code)!.name, currentApproval: cur.contentApproval };
+      const base = { key, id: cur.id, materialCode: m.code, code: s.code, name: (cur.name as string) ?? sectionDef(s.code)!.name, currentApproval: cur.contentApproval, differences };
+      const skip = (action: SectionAction, reason: string, approvalNote: string | null = null): SectionPlan => ({
+        ...base, action, reason, approvalNote, changes: [], write: {}, approveAfter: false, resetsTechnical: false,
+      });
+      if (!fileFields.length) {
+        sections.push(skip("NONE", "Tệp không có nội dung cho nhóm này."));
+        continue;
+      }
       if (!inScope) {
-        sections.push({ ...base, action: "NOT_SELECTED", changes: [], write: {}, approveAfter: false, resetsTechnical: false });
+        sections.push(skip("NOT_SELECTED", opt.mode === "UPDATE_SELECTED" ? "Chưa được chọn để cập nhật." : "Chất liệu này không nằm trong phạm vi thay thế."));
         continue;
       }
       const write: SectionPlan["write"] = {};
-      for (const [field, value] of Object.entries(s.fields) as [ContentField, string | string[]][]) {
-        const from = cur[field];
-        if (opt.mode === "FILL_MISSING" ? isEmpty(from) : !same(from, value)) write[field] = value;
+      for (const [field, value] of fileFields) {
+        if (opt.mode === "FILL_MISSING" ? isEmpty(cur[field]) : !same(cur[field], value)) write[field] = value;
       }
-      const hasContent = !isEmpty(cur.headline) || !isEmpty(cur.shortDescription);
       if (opt.mode === "FILL_MISSING" && cur.contentApproval === "APPROVED" && hasContent && Object.keys(write).length) {
-        sections.push({ ...base, action: "SKIP_APPROVED", changes: [], write: {}, approveAfter: false, resetsTechnical: false });
+        sections.push(
+          skip("SKIP_APPROVED", `Nhóm đã duyệt câu chữ${approvedSince(cur)}; “Chỉ bổ sung” không sửa nhóm đã duyệt. Dùng “Cập nhật đầu mục được chọn” nếu muốn thay.`),
+        );
         continue;
       }
       const after = { ...cur, ...write } as Record<string, unknown>;
-      const matchesFile = Object.entries(s.fields).every(([f, v]) => same(after[f], v));
-      const approveAfter =
-        Boolean(opt.approveContent) && lib.fileContentApproved && s.fileApproved && matchesFile && !isEmpty(after.headline) && !isEmpty(after.shortDescription) &&
-        (Object.keys(write).length > 0 || cur.contentApproval !== "APPROVED");
+      const keptDifferent = fileFields.filter(([f, v]) => !same(after[f], v)).map(([f]) => f);
+      let blocker: string | null = null;
+      if (!lib.fileContentApproved || !s.fileApproved) blocker = "Tệp không ghi duyệt câu chữ (contentApproval = APPROVED) cho nhóm này.";
+      else if (opt.canApprove === false) blocker = "Chỉ tài khoản nhà sáng lập được ghi nhận duyệt câu chữ.";
+      else if (!opt.approveContent) blocker = "Chưa tích “Ghi nhận duyệt câu chữ theo tệp”.";
+      else if (keptDifferent.length) blocker = `Nội dung lưu sẽ khác tệp ở: ${labels(keptDifferent)} (chế độ hiện tại giữ nguyên các trường này).`;
+      else if (isEmpty(after.headline) || isEmpty(after.shortDescription)) blocker = "Thiếu tiêu đề chính hoặc mô tả ngắn.";
+      const writes = Object.keys(write).length > 0;
+      const approveAfter = blocker === null && (writes || cur.contentApproval !== "APPROVED");
       const changes = (Object.keys(write) as ContentField[]).map((f) => ({ field: f, label: CONTENT_FIELD_LABEL[f], from: show(cur[f]), to: show(write[f])! }));
-      const action: SectionAction = changes.length ? (opt.mode === "FILL_MISSING" ? "FILL" : "UPDATE") : approveAfter ? "APPROVE_ONLY" : "NONE";
-      sections.push({ ...base, action, changes, write, approveAfter, resetsTechnical: changes.length > 0 && cur.technicalVerification !== "PENDING" });
+      const resetsTechnical = changes.length > 0 && cur.technicalVerification !== "PENDING";
+      // An approval note only matters when the group will not end up approved.
+      const approvalNote = !approveAfter && (writes || cur.contentApproval !== "APPROVED") ? blocker : null;
+      let action: SectionAction;
+      let reason: string;
+      if (writes) {
+        action = opt.mode === "FILL_MISSING" ? "FILL" : "UPDATE";
+        reason = opt.mode === "FILL_MISSING" ? `Bổ sung ${changes.length} trường đang trống.` : `Cập nhật ${changes.length} trường khác tệp.`;
+        if (writes && cur.contentApproval === "APPROVED" && !approveAfter) reason += " Nhóm sẽ trở về Nháp.";
+      } else if (approveAfter) {
+        action = "APPROVE_ONLY";
+        reason = "Nội dung đã trùng khớp tệp; chỉ ghi nhận duyệt câu chữ, không ghi lại nội dung.";
+      } else if (!differences.length && cur.contentApproval === "APPROVED") {
+        action = "MATCH_APPROVED";
+        reason = `Nội dung đã trùng khớp tệp và đã được duyệt câu chữ${approvedSince(cur)}. Không cần nhập lại.`;
+      } else if (!differences.length) {
+        action = "MATCH_DRAFT";
+        reason = "Nội dung đã trùng khớp tệp nhưng chưa được duyệt câu chữ.";
+      } else {
+        action = "DIFFERENT_KEPT";
+        reason = `Nội dung hiện có khác tệp ở: ${labels(differences.map((d) => d.field))}. “Chỉ bổ sung” giữ nguyên nội dung đang có.`;
+      }
+      sections.push({ ...base, action, reason, approvalNote, changes, write, approveAfter, resetsTechnical });
     }
     unknownSpecs += m.unknownSpecs;
     for (const sp of m.specs) {
@@ -296,6 +388,7 @@ export function planMaterialImport(lib: CanonicalLibrary, current: { sections: C
     }
   }
   const changed = sections.filter((s) => s.changes.length);
+  const count = (a: SectionAction) => sections.filter((s) => s.action === a).length;
   return {
     format: lib.format,
     label: lib.label,
@@ -306,13 +399,16 @@ export function planMaterialImport(lib: CanonicalLibrary, current: { sections: C
     specs,
     unknownSpecs,
     taglines,
+    current: cur0,
     summary: {
       changedSections: changed.length,
       changedFields: changed.reduce((n, s) => n + s.changes.length, 0),
       approvals: sections.filter((s) => s.approveAfter).length,
-      skippedApproved: sections.filter((s) => s.action === "SKIP_APPROVED").length,
-      notSelected: sections.filter((s) => s.action === "NOT_SELECTED").length,
-      unchanged: sections.filter((s) => s.action === "NONE").length,
+      alreadyApproved: count("MATCH_APPROVED"),
+      matchDraft: count("MATCH_DRAFT"),
+      differentKept: count("DIFFERENT_KEPT"),
+      skippedApproved: count("SKIP_APPROVED"),
+      notSelected: count("NOT_SELECTED"),
       specsSet: specs.filter((s) => s.action === "SET").length,
       specsSkippedVerified: specs.filter((s) => s.action === "SKIP_VERIFIED").length,
     },

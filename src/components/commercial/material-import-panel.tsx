@@ -18,9 +18,12 @@ const ACTION: Record<SectionAction, { label: string; variant: "success" | "warni
   FILL: { label: "Bổ sung", variant: "success" },
   UPDATE: { label: "Cập nhật", variant: "warning" },
   APPROVE_ONLY: { label: "Ghi nhận duyệt", variant: "success" },
-  NONE: { label: "Không đổi", variant: "outline" },
+  MATCH_APPROVED: { label: "Đã trùng khớp · đã duyệt", variant: "default" },
+  MATCH_DRAFT: { label: "Trùng khớp · chưa duyệt", variant: "warning" },
+  DIFFERENT_KEPT: { label: "Khác tệp · giữ nguyên", variant: "warning" },
   SKIP_APPROVED: { label: "Giữ bản đã duyệt", variant: "default" },
   NOT_SELECTED: { label: "Không chọn", variant: "outline" },
+  NONE: { label: "Không có trong tệp", variant: "outline" },
 };
 
 /** Material Library JSON import (V1.0 / V2.0): preview every change, choose the scope, confirm, import. */
@@ -45,7 +48,6 @@ export function MaterialImportPanel({ isFounder }: { isFounder: boolean }) {
   });
   const check = (o?: Parameters<typeof opts>[0]) =>
     startCheck(async () => {
-      setResult(null);
       setPreview((await previewMaterialImportAction(raw, opts(o))) as Preview);
     });
   const change = (o: Parameters<typeof opts>[0]) => {
@@ -99,6 +101,7 @@ export function MaterialImportPanel({ isFounder }: { isFounder: boolean }) {
           onChange={(e) => {
             setRaw(e.target.value);
             setPreview(null);
+            setResult(null);
           }}
           className="min-h-32 font-mono text-xs"
           placeholder='{ "version": "2.0", "materials": [ { "code": "BALI", "sections": [ … ] } ] }'
@@ -152,11 +155,42 @@ export function MaterialImportPanel({ isFounder }: { isFounder: boolean }) {
         ) : null}
         {plan ? (
           <div className="grid gap-3" data-testid="import-preview">
+            <div className="rounded-md bg-muted/60 px-3 py-2 text-sm" data-testid="import-current">
+              Thư viện hiện tại (trước khi nhập): <strong>{plan.current.withContent}/{plan.current.total}</strong> nhóm có nội dung ·{" "}
+              <strong>{plan.current.approved}/{plan.current.total}</strong> đã duyệt câu chữ · <strong>{plan.current.matchingFile}/{plan.current.total}</strong> trùng khớp tệp
+            </div>
             <p className="text-sm" data-testid="import-summary">
               <Badge variant="outline">{plan.format}</Badge> {plan.label} · {plan.summary.changedSections} nhóm thay đổi ({plan.summary.changedFields} trường) ·{" "}
-              {plan.summary.approvals} ghi nhận duyệt câu chữ · {plan.summary.unchanged} không đổi · {plan.summary.skippedApproved} giữ bản đã duyệt
+              {plan.summary.approvals} ghi nhận duyệt câu chữ · {plan.summary.alreadyApproved} đã trùng khớp và đã duyệt · {plan.summary.matchDraft} trùng khớp chưa duyệt ·{" "}
+              {plan.summary.differentKept} khác tệp (giữ nguyên) · {plan.summary.skippedApproved} giữ bản đã duyệt
               {plan.summary.notSelected ? ` · ${plan.summary.notSelected} không chọn` : ""} · thông số: {plan.summary.specsSet} ghi, {plan.unknownSpecs} chưa có dữ liệu (giữ nguyên)
             </p>
+            {plan.current.total > 0 && plan.summary.alreadyApproved === plan.current.total ? (
+              <Alert variant="success" data-testid="import-already-done">
+                Tất cả {plan.current.total} nhóm trong tệp đã có trong thư viện với nội dung trùng khớp và đã được duyệt câu chữ. Không cần nhập lại. Xác minh kỹ thuật vẫn là bước riêng.
+              </Alert>
+            ) : null}
+            {mode === "UPDATE_SELECTED" ? (
+              <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="import-selection">
+                <span>
+                  Đã chọn <strong data-testid="import-selected-count">{sel.length}</strong>/{plan.sections.length} đầu mục
+                </span>
+                <Button type="button" size="sm" variant="outline" onClick={() => change({ sel: plan.sections.map((x) => x.key) })} data-testid="import-select-all">
+                  Chọn tất cả {plan.sections.length}
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => change({ sel: [] })} data-testid="import-select-none">
+                  Bỏ chọn tất cả
+                </Button>
+                {MATERIAL_CODES.filter((c) => plan.sections.some((x) => x.materialCode === c)).map((c) => {
+                  const keys = plan.sections.filter((x) => x.materialCode === c).map((x) => x.key);
+                  return (
+                    <Button key={c} type="button" size="sm" variant="ghost" onClick={() => change({ sel: Array.from(new Set([...sel, ...keys])) })} data-testid={`import-select-${c}`}>
+                      Chọn tất cả {MATERIAL_LABEL[c]} ({keys.length})
+                    </Button>
+                  );
+                })}
+              </div>
+            ) : null}
             {preview?.ok ? preview.warnings.map((w, i) => <Alert key={i} variant="warning">{w}</Alert>) : null}
             {plan.fileContentApproved && !approve ? (
               <p className="text-xs text-muted-foreground">Tệp ghi nhà sáng lập đã duyệt câu chữ. Nội dung sẽ được nhập ở trạng thái Nháp nếu chưa ghi nhận duyệt.</p>
@@ -183,6 +217,27 @@ export function MaterialImportPanel({ isFounder }: { isFounder: boolean }) {
                           {s.approveAfter ? <Badge variant="success">→ Câu chữ đã duyệt</Badge> : null}
                           {s.resetsTechnical ? <Badge variant="warning">Xác minh kỹ thuật sẽ mở lại</Badge> : null}
                         </div>
+                        <p className="pl-2 text-xs text-muted-foreground" data-testid="import-reason">
+                          {s.reason}
+                        </p>
+                        {s.approvalNote ? (
+                          <p className="pl-2 text-xs text-warning" data-testid="import-approval-note">
+                            Chưa ghi nhận duyệt câu chữ: {s.approvalNote}
+                          </p>
+                        ) : null}
+                        {!s.changes.length && s.differences.length && s.action !== "NOT_SELECTED" ? (
+                          <dl className="grid gap-0.5 pl-2 text-xs" data-testid="import-differences">
+                            {s.differences.map((d) => (
+                              <div key={d.field} className="grid gap-1 sm:grid-cols-[9rem_1fr]">
+                                <dt className="text-muted-foreground">{d.label}</dt>
+                                <dd>
+                                  <span className="mr-1">Đang lưu: {d.current ?? "(trống)"}</span>
+                                  <span className="text-muted-foreground">· Tệp: {d.file}</span>
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        ) : null}
                         {s.changes.length ? (
                           <dl className="grid gap-0.5 pl-2 text-xs">
                             {s.changes.map((ch) => (

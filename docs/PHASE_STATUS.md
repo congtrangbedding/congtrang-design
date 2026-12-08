@@ -23,6 +23,13 @@
 | 06 (ST-A.1) | Smart Template Lean Premium UX refinement: two columns, mode at the top, grouping A / B, asset library re-use, several sizes per product | ✅ Implemented + verified locally (+ Material Library JSON import). ✅ Migrations applied to SUPPER-APP 2026-12-04 together with ST-A.2; pushed | see `git log` ("feat: phase 06 smart template st-a.1 …") |
 | 06 (ST-A) | Smart Template V1.3 FINAL — foundation & data model: commercial projects without Master Artwork, designs vs images, material library foundation | ✅ Implemented + verified locally. ✅ Migration `20261212090000` applied to SUPPER-APP 2026-12-04 (backup `cloud-2026-12-04T08-47-09`, check PASS, smoke 39/39, existing row counts unchanged); code pushed after the migration. ST-B…ST-G not started | see `git log` ("feat: phase 06 smart template st-a …") |
 
+## HOTFIX ST-A.2 — Material Library import preview (2026-12-08)
+
+- Production data was correct (24 / 24 groups imported and content-approved 2026-12-08 04:02 UTC, technical pending);
+  the preview reported every later re-check as an unexplained "24 không đổi". Fixed: per-group reasons, approval notes,
+  differences, current-library banner, selection tools, success message kept. No migration. Details:
+  `docs/smart-template/IMPLEMENTATION_STATUS.md` ("HOTFIX ST-A.2"). Not pushed (awaiting founder approval).
+
 ## Phase 06 — SMART TEMPLATE · ST-A.2 FINAL Material Library V2.0 (2026-12-04)
 
 - `MaterialContentSection` (24 groups), `MaterialSpecification`, `MaterialContentEvent` (migration `20261215090000`).

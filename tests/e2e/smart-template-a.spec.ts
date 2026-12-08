@@ -188,9 +188,26 @@ test("Commercial Mode without any Master Artwork: 4 photos → 2 designs (not 4)
   await page.getByTestId("import-apply").click();
   await expect(page.getByTestId("import-result")).toContainText("24 nhóm nội dung được cập nhật");
   await expect(page.getByTestId("material-card-CUU").getByTestId("material-counts")).toContainText("Câu chữ đã duyệt 8/8 · Thông số đã xác minh 0/8");
-  // Re-import: nothing new.
+  // Re-import (the production situation of 2026-12-08): the success message stays, the preview explains why nothing
+  // changes — every group is identical to the file and already approved — instead of an unexplained "24 không đổi".
   await page.getByTestId("import-check").click();
   await expect(page.getByTestId("import-nothing")).toBeVisible();
+  await expect(page.getByTestId("import-result")).toContainText("24 nhóm nội dung được cập nhật");
+  await expect(page.getByTestId("import-current")).toContainText("24/24 nhóm có nội dung · 24/24 đã duyệt câu chữ · 24/24 trùng khớp tệp");
+  await expect(page.getByTestId("import-already-done")).toBeVisible();
+  await expect(page.getByTestId("import-row-BALI:F01").getByTestId("import-action")).toHaveText("Đã trùng khớp · đã duyệt");
+  await expect(page.getByTestId("import-row-BALI:F01").getByTestId("import-reason")).toContainText("đã được duyệt câu chữ (ghi nhận theo tệp “HOMIES MATERIAL LIBRARY 2.0 · duyệt 2026-12-04”");
+  // Selection tools (UPDATE_SELECTED): all 24, none, per material, with the selected count.
+  await page.getByTestId("import-mode-UPDATE_SELECTED").check();
+  await expect(page.getByTestId("import-selected-count")).toHaveText("0");
+  await page.getByTestId("import-select-all").click();
+  await expect(page.getByTestId("import-selected-count")).toHaveText("24");
+  await expect(page.getByTestId("import-summary")).toContainText("24 đã trùng khớp và đã duyệt");
+  await page.getByTestId("import-select-none").click();
+  await expect(page.getByTestId("import-selected-count")).toHaveText("0");
+  await page.getByTestId("import-select-CUU").click();
+  await expect(page.getByTestId("import-selected-count")).toHaveText("8");
+  await expect(page.getByTestId("import-row-BALI:F02").getByTestId("import-reason")).toHaveText("Chưa được chọn để cập nhật.");
 
   await page.goto("/smart-template/chat-lieu/SILICON");
   const f04 = page.getByTestId("section-card-F04");

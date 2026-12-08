@@ -267,7 +267,7 @@ export async function applyMaterialImport(client: HomiesClient, raw: string, opt
   }
   if (opt.approveContent && !opt.isFounder) throw new DomainError("Chỉ nhà sáng lập được ghi nhận duyệt câu chữ theo tệp.");
   const cur = await currentForImport(client);
-  const plan = planMaterialImport(parsed.data, cur, opt);
+  const plan = planMaterialImport(parsed.data, cur, { ...opt, canApprove: opt.isFounder });
   let sections = 0;
   let approvals = 0;
   for (const s of plan.sections) {
