@@ -206,7 +206,8 @@ export default async function CommercialProjectPage({ params }: { params: Promis
 
       <Card data-testid="sync-card" id="buoc-03">
         <CardHeader>
-          <CardTitle>03 · Đồng bộ hình ảnh — chủ đề, bảng màu và bộ ảnh chất liệu</CardTitle>
+          <CardTitle>03 · Đồng bộ hình ảnh — chủ đề (tùy chọn), bảng màu và bộ ảnh chất liệu</CardTitle>
+          <p className="text-xs text-muted-foreground">V1.4: Smart Theme Sync là tùy chọn; bộ Neutral dùng được mà không cần phân tích chủ đề. Thay họa tiết vào ảnh có sẵn: Master Template.</p>
         </CardHeader>
         <CardContent className="grid gap-6">
           <ThemeSyncPanel

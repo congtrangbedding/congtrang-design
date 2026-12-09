@@ -10,10 +10,11 @@ commercial image production in this app, start with **ST-A only**.
 | **ST-A.1** | Lean Premium UX refinement (two columns, mode at the top, grouping A / B, asset library, several sizes) + Material Library JSON import | ✅ COMPLETE · migrations applied to SUPPER-APP 2026-12-04 · pushed |
 | **ST-A.2 FINAL** | Material Library V2.0: 24 content groups, two independent approvals, V1.0 / V2.0 import (3 modes), specifications | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · pushed |
 | **ST-A.3** | Commercial Image Packs V1.0 (layer C: concepts per material, 8 slots, bulk upload, QC, versions, approvals, resolver, two production modes) | ✅ DEPLOYED · migration `20261216090000` applied to SUPPER-APP 2026-12-08 · pushed · founder test 2026-12-09: upload / detection / 800 × 800 derivative / QC saved OK; **approval flow not yet accepted** (blocked by technical verification, by design) |
-| **ST-B** | Smart Theme Sync (U02): Theme DNA versions, 7 presets, local palette, Manual AI JSON, readability, resolver by concept / shape, draft packs for preview only | ✅ COMPLETE locally · ⏳ migration `20261217090000` awaiting approval · not pushed |
-| ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | NOT_STARTED |
+| **ST-B** | Smart Theme Sync (U02): Theme DNA versions, 7 presets, local palette, Manual AI JSON, readability, resolver by concept / shape, draft packs for preview only | ✅ COMPLETE locally (committed `585b231`) · ⏳ migration `20261217090000` awaiting approval · not pushed · **V1.4: optional feature** |
+| **V1.4 PT-01** | Artwork Transfer Edition — Template Editor MVP (see `V1.4_ARTWORK_TRANSFER_PLAN.md`) | ✅ COMPLETE locally · ⏳ founder acceptance · migration `20261218090000` awaiting approval · not pushed |
+| ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | POSTPONED (V1.4) |
 | ST-D | Production workspace, editor, autosave (U07 + U09) | NOT_STARTED |
-| ST-E | QC, approval invalidation, export ZIP (U08 + U10) + backlog from ST-A.3 (see "ST-E backlog") | NOT_STARTED |
+| ST-E | QC, approval invalidation, export ZIP (U08 + U10) + backlog from ST-A.3 | MOVED into V1.4 PT-04 |
 | ST-F | Pattern Sync / Material Transfer, Style Learning (U04 + U05) | NOT_STARTED |
 | ST-G | Final testing & release (U11) | NOT_STARTED |
 
@@ -476,3 +477,61 @@ overwritten), then "Bộ ảnh chất liệu đề xuất" per material. Seven n
 
 ST-C renderer / templates, ST-D editor, ST-E QC / export (backlog above), Pattern Sync, any AI provider call, any change
 to product pixels or artwork.
+
+## V1.4 — direction change and PT-01 Template Editor MVP (2026-12-09)
+
+Product direction: `V1.4_ARTWORK_TRANSFER_PLAN.md`. ST-B status before the change: complete locally, all tests green
+(lint 0 · typecheck 0 · Vitest 571/571 · Playwright 51/51 baseline, re-run 2026-12-09 before PT-01), committed
+`585b231`, migration `20261217090000` not applied to SUPPER-APP. ST-B code kept; step 03 of a project now says the theme
+is optional.
+
+### Audit (source code, 2026-12-09)
+
+| Area | Found | Used by PT-01 |
+|---|---|---|
+| Commercial Image Packs (ST-A.3) | packs / versions / immutable image rows (SHA-256, 800 × 800 standard copy), slots F01–F08 | template = metadata on an image row |
+| Image processing | Sharp (decode / resize / encode), `normalize/geometry.ts` (homography, bilinear sampling), `dna/image-dna.ts` palette | homography re-used; Sharp for I/O |
+| Render libraries | none for perspective (no Canvas / WebGL / OpenCV on the server) | own inverse mapping in TypeScript |
+| Global Loading / LoadingButton | yes | yes |
+| Manual AI provider | prompt + JSON import helpers (`dna/manual-json.ts`) | not needed in PT-01 (fallback planned in PT-02) |
+| Auto Save | `useAutoSave` (pack metadata) | not used: template versions are explicit and immutable |
+| ZIP export | `library/zip.ts` (Phase 05 STORE zip) | not in PT-01 (PT-04) |
+
+### Pilot on the real "Silicon Living Premium" images (read-only copy from the 2026-12-09 backup; local only)
+
+| | F06 Kích thước (frontal) | F01 Chất liệu bề mặt (angled, right side out of frame) |
+|---|---|---|
+| Corners | measured from the black edge: (100, 528) – (1120, 1073) px | least squares from 5 correspondences with F06 (pattern transitions + corners), residuals 3–8 px; TR / BR outside the image |
+| Physical ratio | 1020 ÷ 545 = 1.872 (from F06, confirmed for F01) | same |
+| Edge band / corner radius | 0.85 % / 6.5 % of the short side | same; corners on the **top surface** (the 13 px black side thickness at the near edge is kept) |
+| Pixels changed outside the mask | **0** | **0** |
+| Render time (1254 × 1254, laptop) | ≈ 2.3 s | ≈ 2.4 s |
+
+Findings: sun streaks and the Silicon grain are preserved on the new artwork; typography and scene are byte-identical;
+text of the artwork stays sharp. Limitations seen: (1) with a very light artwork faint arcs of the old rings remain
+visible (low-frequency light map; ≈ a few % of luminance) — the "Cường độ ánh sáng / vân" slider reduces it; PT-02 to
+improve; (2) the edge band must be tuned to ±1 px per image (zoom + slider); (3) F01 corners off-frame are estimated,
+so a person checks the result. Mesh Warp, brush masks and Bali / Cừu textures are not addressed.
+
+### Data (migration `20261218090000_v146_pack_templates.sql`, applied LOCAL only — awaiting approval)
+
+`CommercialPackTemplate` (insert-only versions; config immutable; version number, source SHA-256 and size set by the
+database; render check only after a stored test render; test render written once; RLS member read / writer write, no
+DELETE); storage delete policy recreated so stored test renders cannot be removed; `app_health.v14Pt01`. No existing
+row modified.
+
+### Code
+
+`modules/commercial/pack-template.ts` (pure: schema `pack-template-1.0`, geometry, placement COVER / CONTAIN never
+stretching, warnings, readiness), `artwork-transfer.ts` (pure engine), `pack-template-service.ts` (server: workspace,
+overview, save version, preview 800 px, stored full-size test render, render check), `components/commercial/template-editor.tsx`,
+pages `smart-template/master-template` (overview, replaces the placeholder tab) and `master-template/[imageId]` (editor).
+
+### Tests
+
+Unit `artwork-transfer.test.ts` (8: schema, geometry, no stretching, warnings, readiness, 0 pixels changed outside,
+ghost < 10 % of the old contrast, grain kept, same mask at 1254 and 800 px ≥ 99.5 %, locks never painted); integration
+`pack-templates.test.ts` (3: immutable versions, render check rules, stored render, original bytes unchanged, viewer /
+anon refused, replaced image offers the old template, health); security test includes the new table; E2E
+`template-editor.spec.ts` (corners by drag → preview before / after → save → reload restores → stored render → Đạt →
+restore earlier version → overview statuses).

@@ -272,6 +272,18 @@ Plan / status: `docs/smart-template/V1.3_UPGRADE_PLAN.md`, `V1.3_FEATURE_MATRIX.
   specification in a theme (strict schema + number-unit refusal); versions immutable; drafts = preview only, never
   publishable or suggested; no AI provider call.
 
+## Code map (V1.4 Artwork Transfer Edition — PT-01 Template Editor)
+
+- Plan: `docs/smart-template/V1.4_ARTWORK_TRANSFER_PLAN.md` (PT-01 … PT-04; one phase at a time, PT-02 only after PT-01 acceptance).
+- `src/modules/commercial/pack-template.ts` (pure: `pack-template-1.0` schema with normalised coordinates, perspective quad
+  that may lie outside the frame, surface FROM_QUAD / POLYGON, locks, shading; `artworkWindow` never stretches;
+  `templateReadiness`), `artwork-transfer.ts` (pure engine: homography inverse mapping, supersampled coverage, flat-region
+  lighting / grain layer; pixels outside the mask byte-identical, refused otherwise), `pack-template-service.ts`
+  (server), `components/commercial/template-editor.tsx`, pages `smart-template/master-template` + `[imageId]`.
+  Migration `20261218090000_v146_pack_templates.sql` (`CommercialPackTemplate`, insert-only, render check after a stored test render).
+- Rules: never modify the pack image; never AI-redraw text / characters; never stretch an artwork; template versions
+  immutable; a replaced source never inherits a template silently; drafts may be used for test renders only; no AI call.
+
 ## Code map (V1.3.5 Smart Artwork Extractor V2.0)
 
 - `src/modules/normalize/ellipse.ts` (pure: conics, rotated-ellipse fits, affine / concentric-ring perspective plans),

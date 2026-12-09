@@ -1,0 +1,499 @@
+"use client";
+
+import { Minus, Plus, RotateCcw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input, Select, Textarea } from "@/components/ui/form-controls";
+import { LoadingButton } from "@/components/ui/loading";
+import {
+  FIT_MODES,
+  FIT_MODE_LABEL,
+  LOGO_SAFE_ZONE,
+  defaultTemplate,
+  frontalAspect,
+  packTemplateSchema,
+  surfaceOutline,
+  templateWarnings,
+  type FitMode,
+  type PackTemplate,
+} from "@/modules/commercial/pack-template";
+import type { ActionState } from "@/modules/knowledge/errors";
+import { previewTemplateAction, saveTemplateVersionAction, setRenderCheckAction, storeTestRenderAction } from "@/app/(studio)/smart-template/actions";
+
+type Pt = { x: number; y: number };
+export type TemplateVersionView = {
+  id: string;
+  versionNumber: number;
+  createdAt: string;
+  config: unknown;
+  note: string | null;
+  renderCheck: string;
+  renderCheckNote: string | null;
+  testRenderUrl: string | null;
+  basedOnId: string | null;
+};
+type Props = {
+  imageId: string;
+  readOnly: boolean;
+  image: { url: string; width: number; height: number; filename: string | null };
+  versions: TemplateVersionView[];
+  previous: { id: string; versionNumber: number; imageFilename: string | null; config: unknown }[];
+};
+type Tool = "QUAD" | "POLYGON" | "LOCK" | "PAN";
+const TOOL_LABEL: Record<Tool, string> = { QUAD: "4 góc sản phẩm", POLYGON: "Vùng bề mặt tự vẽ", LOCK: "Vùng khóa (che khuất)", PAN: "Di chuyển" };
+const CORNER = ["TL", "TR", "BR", "BL"];
+const RENDER_LABEL: Record<string, string> = { NOT_CHECKED: "Chưa kiểm tra render", PASS: "Render Đạt", FAIL: "Render Chưa đạt" };
+
+const parse = (raw: unknown): PackTemplate | null => {
+  const r = packTemplateSchema.safeParse(raw);
+  return r.success ? r.data : null;
+};
+
+/** V1.4 PT-01 — Template Editor: surface + perspective metadata on an existing pack image (the file is never changed). */
+export function TemplateEditor({ imageId, readOnly, image, versions, previous }: Props) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const latest = versions[0] ?? null;
+  const [t, setT] = useState<PackTemplate>(parse(latest?.config) ?? defaultTemplate());
+  const [baseId, setBaseId] = useState<string | null>(latest?.id ?? null);
+  const [dirty, setDirty] = useState(!latest);
+  const [tool, setTool] = useState<Tool>("QUAD");
+  const [zoom, setZoom] = useState(1);
+  const [drag, setDrag] = useState<{ kind: "quad" | "poly" | "lock"; i: number; j?: number } | null>(null);
+  const [lockDraft, setLockDraft] = useState<Pt[]>([]);
+  const [artFile, setArtFile] = useState<File | null>(null);
+  const [artUrl, setArtUrl] = useState<string | null>(null);
+  const [fit, setFit] = useState<FitMode>("COVER");
+  const [offset, setOffset] = useState({ x: 0.5, y: 0.5 });
+  const [bg, setBg] = useState("#FFFFFF");
+  const [result, setResult] = useState<string | null>(null);
+  const [showAfter, setShowAfter] = useState(true);
+  const [note, setNote] = useState("");
+  const [msg, setMsg] = useState<ActionState | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const panRef = useRef<{ x: number; y: number; sl: number; st: number } | null>(null);
+  const W = image.width;
+  const H = image.height;
+  const pad = Math.round(Math.max(W, H) * 0.15);
+
+  const pickArtwork = (f: File | null) => {
+    setArtFile(f);
+    setResult(null);
+    setArtUrl((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return f ? URL.createObjectURL(f) : null;
+    });
+  };
+
+  const change = (patch: Partial<PackTemplate>) => {
+    setT((x) => ({ ...x, ...patch }));
+    setDirty(true);
+    setResult(null);
+  };
+  const valid = packTemplateSchema.safeParse(t);
+  const outline = useMemo(() => {
+    try {
+      return surfaceOutline(t, W, H);
+    } catch {
+      return [];
+    }
+  }, [t, W, H]);
+  const warnings = useMemo(() => {
+    try {
+      return templateWarnings(t, W, H);
+    } catch {
+      return ["Bốn góc không hợp lệ (thẳng hàng hoặc trùng nhau)."];
+    }
+  }, [t, W, H]);
+
+  const toNorm = (e: { clientX: number; clientY: number }): Pt => {
+    const svg = svgRef.current!;
+    const p = svg.createSVGPoint();
+    p.x = e.clientX;
+    p.y = e.clientY;
+    const q = p.matrixTransform(svg.getScreenCTM()!.inverse());
+    return { x: q.x / W, y: q.y / H };
+  };
+  const clamp01 = (p: Pt) => ({ x: Math.max(0, Math.min(1, p.x)), y: Math.max(0, Math.min(1, p.y)) });
+  const round = (p: Pt) => ({ x: Math.round(p.x * 10000) / 10000, y: Math.round(p.y * 10000) / 10000 });
+
+  const onMove = (e: ReactPointerEvent) => {
+    if (panRef.current && scrollRef.current) {
+      scrollRef.current.scrollLeft = panRef.current.sl - (e.clientX - panRef.current.x);
+      scrollRef.current.scrollTop = panRef.current.st - (e.clientY - panRef.current.y);
+      return;
+    }
+    if (!drag || readOnly) return;
+    const p = round(toNorm(e));
+    if (drag.kind === "quad") {
+      const q = [...t.quad] as PackTemplate["quad"];
+      q[drag.i] = { x: Math.max(-0.5, Math.min(1.5, p.x)), y: Math.max(-0.5, Math.min(1.5, p.y)) };
+      change({ quad: q });
+    } else if (drag.kind === "poly") {
+      change({ polygon: t.polygon.map((x, i) => (i === drag.i ? clamp01(p) : x)) });
+    } else if (drag.kind === "lock") {
+      change({ locks: t.locks.map((l, li) => (li === drag.i ? l.map((x, i) => (i === drag.j ? clamp01(p) : x)) : l)) });
+    }
+  };
+  const onBackground = (e: ReactPointerEvent) => {
+    if (tool === "PAN" && scrollRef.current) {
+      panRef.current = { x: e.clientX, y: e.clientY, sl: scrollRef.current.scrollLeft, st: scrollRef.current.scrollTop };
+      return;
+    }
+    if (readOnly) return;
+    const p = round(clamp01(toNorm(e)));
+    if (tool === "POLYGON") change({ polygon: [...t.polygon, p], surfaceMode: "POLYGON" });
+    if (tool === "LOCK") setLockDraft((d) => [...d, p]);
+  };
+  const endDrag = () => {
+    setDrag(null);
+    panRef.current = null;
+  };
+
+  const loadConfig = (raw: unknown, id: string | null, label: string) => {
+    const c = parse(raw);
+    if (!c) return setMsg({ ok: false, message: "Cấu hình này không đọc được." });
+    setT(c);
+    setBaseId(id);
+    setDirty(id === null || label.startsWith("Sao chép"));
+    setResult(null);
+    setMsg({ ok: true, message: `${label}. Chưa có gì thay đổi trên máy chủ.` });
+  };
+
+  const formWith = () => {
+    const fd = new FormData();
+    fd.set("imageId", imageId);
+    fd.set("artwork", artFile!);
+    fd.set("placement", JSON.stringify({ fit, offsetX: offset.x, offsetY: offset.y, background: bg }));
+    return fd;
+  };
+  const preview = () =>
+    start(async () => {
+      const fd = formWith();
+      fd.set("config", JSON.stringify(t));
+      const r = await previewTemplateAction(fd);
+      setMsg(r);
+      if (r.ok && r.dataUrl) {
+        setResult(r.dataUrl);
+        setShowAfter(true);
+      }
+    });
+  const save = () =>
+    start(async () => {
+      const r = await saveTemplateVersionAction(imageId, t, baseId, note || null);
+      setMsg(r);
+      if (r.ok && r.id) {
+        setBaseId(r.id);
+        setDirty(false);
+        setNote("");
+        router.refresh();
+      }
+    });
+  const storeRender = (templateId: string) =>
+    start(async () => {
+      const fd = formWith();
+      fd.set("templateId", templateId);
+      const r = await storeTestRenderAction(fd);
+      setMsg(r);
+      if (r.ok) router.refresh();
+    });
+  const check = (templateId: string, result: "PASS" | "FAIL") =>
+    start(async () => {
+      const r = await setRenderCheckAction(imageId, templateId, result, null);
+      setMsg(r);
+      if (r.ok) router.refresh();
+    });
+
+  const P = (p: Pt) => `${p.x * W},${p.y * H}`;
+  const handle = Math.max(W, H) / 90;
+  const savedLatest = versions[0] ?? null;
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]" data-testid="template-editor">
+      {/* Canvas */}
+      <section className="grid content-start gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(Object.keys(TOOL_LABEL) as Tool[]).map((k) => (
+            <Button key={k} type="button" size="sm" variant={tool === k ? "default" : "outline"} onClick={() => setTool(k)} disabled={readOnly && k !== "PAN"} data-testid={`tool-${k}`}>
+              {TOOL_LABEL[k]}
+            </Button>
+          ))}
+          <span className="ml-auto flex items-center gap-1">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setZoom((z) => Math.max(1, z / 1.5))} aria-label="Thu nhỏ">
+              <Minus className="size-3.5" aria-hidden />
+            </Button>
+            <span className="w-12 text-center text-xs" data-testid="zoom-level">
+              {Math.round(zoom * 100)}%
+            </span>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setZoom((z) => Math.min(6, z * 1.5))} aria-label="Phóng to" data-testid="zoom-in">
+              <Plus className="size-3.5" aria-hidden />
+            </Button>
+          </span>
+        </div>
+        <div ref={scrollRef} className="max-h-[75vh] overflow-auto rounded-md border bg-[repeating-conic-gradient(#eee_0_25%,#fff_0_50%)] bg-[length:16px_16px]" data-testid="template-canvas">
+          <div style={{ width: `${zoom * 100}%` }} className="relative">
+            <svg
+              ref={svgRef}
+              viewBox={`${-pad} ${-pad} ${W + 2 * pad} ${H + 2 * pad}`}
+              className={`block w-full touch-none select-none ${tool === "PAN" ? "cursor-grab" : "cursor-crosshair"}`}
+              onPointerMove={onMove}
+              onPointerUp={endDrag}
+              onPointerLeave={endDrag}
+              onPointerDown={(e) => {
+                if (e.target === e.currentTarget || (e.target as Element).tagName === "image") onBackground(e);
+              }}
+              data-testid="template-svg"
+            >
+              <image href={result && showAfter ? result : image.url} x={0} y={0} width={W} height={H} preserveAspectRatio="none" />
+              <rect x={0} y={0} width={W} height={H} fill="none" stroke="#999" strokeDasharray="8 6" vectorEffect="non-scaling-stroke" />
+              {/* Logo safe zone (80 px on 800 × 800) */}
+              <rect x={0} y={0} width={W} height={H * LOGO_SAFE_ZONE} fill="rgba(59,130,246,0.08)" stroke="rgba(59,130,246,0.6)" strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
+              {!(result && showAfter) ? (
+                <>
+                  <polygon points={t.quad.map(P).join(" ")} fill="none" stroke="#f59e0b" strokeWidth={2} strokeDasharray="10 6" vectorEffect="non-scaling-stroke" data-testid="quad-outline" />
+                  {outline.length ? <polygon points={outline.map(P).join(" ")} fill="rgba(34,197,94,0.18)" stroke="#16a34a" strokeWidth={2} vectorEffect="non-scaling-stroke" data-testid="surface-outline" /> : null}
+                  {t.locks.map((l, li) => (
+                    <g key={li}>
+                      <polygon points={l.map(P).join(" ")} fill="rgba(239,68,68,0.25)" stroke="#dc2626" strokeWidth={2} vectorEffect="non-scaling-stroke" data-testid="lock-outline" />
+                      {!readOnly && tool === "LOCK"
+                        ? l.map((p, i) => <circle key={i} cx={p.x * W} cy={p.y * H} r={handle * 0.6} fill="#dc2626" onPointerDown={(e) => { e.stopPropagation(); (e.target as Element).setPointerCapture?.(e.pointerId); setDrag({ kind: "lock", i: li, j: i }); }} />)
+                        : null}
+                    </g>
+                  ))}
+                  {lockDraft.length ? <polyline points={lockDraft.map(P).join(" ")} fill="none" stroke="#dc2626" strokeWidth={2} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" /> : null}
+                  {t.surfaceMode === "POLYGON" && !readOnly && tool === "POLYGON"
+                    ? t.polygon.map((p, i) => <circle key={i} cx={p.x * W} cy={p.y * H} r={handle * 0.6} fill="#16a34a" onPointerDown={(e) => { e.stopPropagation(); (e.target as Element).setPointerCapture?.(e.pointerId); setDrag({ kind: "poly", i }); }} data-testid="poly-handle" />)
+                    : null}
+                  {t.quad.map((p, i) => (
+                    <g key={i}>
+                      <circle
+                        cx={p.x * W}
+                        cy={p.y * H}
+                        r={handle}
+                        fill="rgba(245,158,11,0.85)"
+                        stroke="#fff"
+                        strokeWidth={2}
+                        vectorEffect="non-scaling-stroke"
+                        className={readOnly ? "" : "cursor-move"}
+                        onPointerDown={(e) => {
+                          if (readOnly) return;
+                          e.stopPropagation();
+                          (e.target as Element).setPointerCapture?.(e.pointerId);
+                          setDrag({ kind: "quad", i });
+                        }}
+                        data-testid={`quad-handle-${CORNER[i]}`}
+                      />
+                      <text x={p.x * W} y={p.y * H - handle * 1.4} textAnchor="middle" fontSize={handle * 1.3} fill="#b45309" fontWeight={700}>
+                        {CORNER[i]}
+                      </text>
+                    </g>
+                  ))}
+                </>
+              ) : null}
+            </svg>
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Kéo 4 điểm cam vào 4 góc <strong>mặt trên</strong> của thảm (với ảnh chụp nghiêng: không tính phần độ dày mép màu đen nhìn thấy ở cạnh gần); được phép kéo ra ngoài khung
+          ảnh khi thảm bị cắt. Phóng to và chỉnh “Chừa viền” để viền đen được giữ nguyên. Vùng xanh = bề mặt được thay họa tiết; viền, nền, chữ và mọi thứ bên ngoài được khóa.
+          Vùng đỏ = vùng khóa thêm (tay, chân, khăn…). Khung xanh dương nét đứt = vùng logo.
+        </p>
+        {tool === "LOCK" && !readOnly ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span>Bấm lên ảnh để thêm điểm vùng khóa ({lockDraft.length} điểm).</span>
+            <Button type="button" size="sm" variant="outline" disabled={lockDraft.length < 3} onClick={() => { change({ locks: [...t.locks, lockDraft] }); setLockDraft([]); }} data-testid="lock-finish">
+              Hoàn tất vùng khóa
+            </Button>
+            <Button type="button" size="sm" variant="ghost" disabled={!lockDraft.length} onClick={() => setLockDraft([])}>
+              Hủy
+            </Button>
+            {t.locks.length ? (
+              <Button type="button" size="sm" variant="ghost" onClick={() => change({ locks: t.locks.slice(0, -1) })}>
+                Xóa vùng khóa cuối ({t.locks.length})
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {tool === "POLYGON" && !readOnly ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span>Bấm lên ảnh để thêm điểm ({t.polygon.length}); kéo điểm để chỉnh.</span>
+            <Button type="button" size="sm" variant="ghost" disabled={!t.polygon.length} onClick={() => change({ polygon: t.polygon.slice(0, -1) })}>
+              Bỏ điểm cuối
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => change({ polygon: [], surfaceMode: "FROM_QUAD" })}>
+              Quay lại vùng theo 4 góc
+            </Button>
+          </div>
+        ) : null}
+      </section>
+
+      {/* Settings */}
+      <aside className="grid content-start gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-2" data-testid="template-state">
+          {savedLatest ? <Badge variant="outline">Đã lưu: v{savedLatest.versionNumber}</Badge> : <Badge variant="warning">Chưa có Template</Badge>}
+          {dirty ? <Badge variant="warning">Có thay đổi chưa lưu</Badge> : <Badge variant="success">Đã đồng bộ</Badge>}
+        </div>
+        <fieldset className="grid gap-2 rounded-md border p-3" disabled={readOnly}>
+          <legend className="px-1 text-xs font-semibold">Sản phẩm &amp; bề mặt</legend>
+          <label className="grid gap-1 text-xs">
+            <span>Tỷ lệ thật của thảm (rộng ÷ cao) — bạn xác nhận, không đo từ ảnh</span>
+            <span className="flex gap-2">
+              <Input type="number" step="0.001" min={0.2} max={5} value={t.productAspect} onChange={(e) => change({ productAspect: Number(e.target.value) || 1 })} className="h-8" data-testid="product-aspect" />
+              <Button type="button" size="sm" variant="outline" onClick={() => change({ productAspect: frontalAspect(t.quad, W, H) })} title="Chỉ đúng với ảnh chụp chính diện" data-testid="aspect-from-quad">
+                Gợi ý từ 4 góc
+              </Button>
+            </span>
+          </label>
+          <label className="grid gap-1 text-xs">
+            <span>Chừa viền (mép không in): {(t.edgeInset * 100).toFixed(1)}% cạnh ngắn</span>
+            <input type="range" min={0} max={0.05} step={0.0005} value={t.edgeInset} onChange={(e) => change({ edgeInset: Number(e.target.value) })} data-testid="edge-inset" />
+          </label>
+          <label className="grid gap-1 text-xs">
+            <span>Bo góc: {(t.cornerRadius * 100).toFixed(1)}% cạnh ngắn</span>
+            <input type="range" min={0} max={0.3} step={0.001} value={t.cornerRadius} onChange={(e) => change({ cornerRadius: Number(e.target.value) })} data-testid="corner-radius" />
+          </label>
+          <p className="text-[11px] text-muted-foreground">Vùng bề mặt: {t.surfaceMode === "FROM_QUAD" ? "theo 4 góc (bo góc, chừa viền)" : `tự vẽ (${t.polygon.length} điểm)`} · {t.locks.length} vùng khóa</p>
+        </fieldset>
+        <fieldset className="grid gap-2 rounded-md border p-3" disabled={readOnly}>
+          <legend className="px-1 text-xs font-semibold">Ánh sáng &amp; kết cấu vật liệu</legend>
+          <Select value={t.shading.mode} onChange={(e) => change({ shading: { ...t.shading, mode: e.target.value as PackTemplate["shading"]["mode"] } })} className="h-8 text-xs" data-testid="shading-mode">
+            <option value="FLAT_REGIONS">Giữ ánh sáng + vân vật liệu (tách khỏi họa tiết cũ)</option>
+            <option value="NONE">Không (in phẳng)</option>
+          </Select>
+          <label className="grid gap-1 text-xs">
+            <span>Số mảng màu của họa tiết cũ: {t.shading.regions}</span>
+            <input type="range" min={2} max={10} step={1} value={t.shading.regions} onChange={(e) => change({ shading: { ...t.shading, regions: Number(e.target.value) } })} />
+          </label>
+          <label className="grid gap-1 text-xs">
+            <span>Cường độ ánh sáng / vân: {Math.round(t.shading.strength * 100)}%</span>
+            <input type="range" min={0} max={1} step={0.05} value={t.shading.strength} onChange={(e) => change({ shading: { ...t.shading, strength: Number(e.target.value) } })} data-testid="shading-strength" />
+          </label>
+        </fieldset>
+        <fieldset className="grid gap-2 rounded-md border p-3" disabled={pending}>
+          <legend className="px-1 text-xs font-semibold">Artwork thử nghiệm (không lưu)</legend>
+          <input type="file" accept="image/png,image/jpeg" onChange={(e) => pickArtwork(e.target.files?.[0] ?? null)} data-testid="test-artwork" />
+          {artUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={artUrl} alt="Artwork thử nghiệm" className="max-h-28 w-fit rounded border object-contain" />
+          ) : null}
+          <Select value={fit} onChange={(e) => setFit(e.target.value as FitMode)} className="h-8 text-xs" data-testid="fit-mode">
+            {FIT_MODES.map((f) => (
+              <option key={f} value={f}>
+                {FIT_MODE_LABEL[f]}
+              </option>
+            ))}
+          </Select>
+          {fit === "COVER" ? (
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <label className="grid gap-1">
+                Vùng hiển thị ngang
+                <input type="range" min={0} max={1} step={0.05} value={offset.x} onChange={(e) => setOffset({ ...offset, x: Number(e.target.value) })} />
+              </label>
+              <label className="grid gap-1">
+                Vùng hiển thị dọc
+                <input type="range" min={0} max={1} step={0.05} value={offset.y} onChange={(e) => setOffset({ ...offset, y: Number(e.target.value) })} />
+              </label>
+            </div>
+          ) : (
+            <label className="flex items-center gap-2 text-xs">
+              Màu nền phần thiếu <input type="color" value={bg} onChange={(e) => setBg(e.target.value.toUpperCase())} />
+            </label>
+          )}
+          <LoadingButton type="button" size="sm" pending={pending} pendingLabel="Đang render…" disabled={!artFile || !valid.success} onClick={preview} data-testid="template-preview">
+            Xem trước thay họa tiết
+          </LoadingButton>
+          {result ? (
+            <div className="flex gap-1" role="group" aria-label="Trước / sau">
+              <Button type="button" size="sm" variant={showAfter ? "outline" : "default"} onClick={() => setShowAfter(false)} data-testid="show-before">
+                Trước
+              </Button>
+              <Button type="button" size="sm" variant={showAfter ? "default" : "outline"} onClick={() => setShowAfter(true)} data-testid="show-after">
+                Sau
+              </Button>
+            </div>
+          ) : null}
+        </fieldset>
+
+        {warnings.length ? (
+          <Alert variant="warning" data-testid="template-warnings">
+            <ul className="list-disc pl-4 text-xs">
+              {warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          </Alert>
+        ) : null}
+        {!valid.success ? <Alert variant="destructive">{valid.error.issues[0]?.message}</Alert> : null}
+
+        {!readOnly ? (
+          <div className="grid gap-2 rounded-md border p-3">
+            <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Ghi chú phiên bản (tùy chọn)" className="text-xs" />
+            <LoadingButton type="button" pending={pending} disabled={!valid.success || !dirty} onClick={save} data-testid="template-save">
+              Lưu Template (phiên bản mới)
+            </LoadingButton>
+          </div>
+        ) : null}
+        {msg?.message ? (
+          <p className={msg.ok ? "text-xs text-success" : "text-xs text-destructive"} role="status" data-testid="template-message">
+            {msg.message}
+          </p>
+        ) : null}
+
+        {previous.length && !readOnly ? (
+          <div className="grid gap-1 rounded-md border border-dashed p-3 text-xs" data-testid="template-previous">
+            <p className="font-medium">Ảnh nguồn của vị trí này đã được thay. Cấu hình của ảnh trước:</p>
+            {previous.slice(0, 3).map((p) => (
+              <Button key={p.id} type="button" size="sm" variant="outline" className="w-fit" onClick={() => loadConfig(p.config, null, `Sao chép cấu hình v${p.versionNumber} của ${p.imageFilename ?? "ảnh trước"} — phải kiểm tra lại với ảnh mới`)}>
+                Dùng lại v{p.versionNumber} ({p.imageFilename ?? "ảnh trước"}) · cần kiểm tra lại
+              </Button>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="grid gap-2 rounded-md border p-3 text-xs" data-testid="template-versions">
+          <p className="font-semibold">Phiên bản Template ({versions.length}) — không phiên bản nào bị ghi đè</p>
+          {versions.map((v) => (
+            <div key={v.id} className="grid gap-1 rounded border p-2" data-testid="template-version">
+              <div className="flex flex-wrap items-center gap-2">
+                <strong>v{v.versionNumber}</strong>
+                <span className="text-muted-foreground">{new Date(v.createdAt).toLocaleString("vi-VN")}</span>
+                <Badge variant={v.renderCheck === "PASS" ? "success" : v.renderCheck === "FAIL" ? "destructive" : "outline"} data-testid="render-check">
+                  {RENDER_LABEL[v.renderCheck] ?? v.renderCheck}
+                </Badge>
+                {v.id === baseId && !dirty ? <Badge variant="outline">đang mở</Badge> : null}
+                <Button type="button" size="sm" variant="ghost" onClick={() => loadConfig(v.config, v.id, `Đã mở cấu hình v${v.versionNumber}`)} data-testid="template-restore">
+                  <RotateCcw className="size-3.5" aria-hidden /> Khôi phục
+                </Button>
+              </div>
+              {v.note ? <p className="text-muted-foreground">{v.note}</p> : null}
+              {v.testRenderUrl ? (
+                <a href={v.testRenderUrl} target="_blank" rel="noreferrer" className="w-fit" data-testid="test-render-link">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={v.testRenderUrl} alt={`Render thử v${v.versionNumber}`} className="max-h-40 rounded border" />
+                </a>
+              ) : !readOnly ? (
+                <LoadingButton type="button" size="sm" variant="outline" pending={pending} disabled={!artFile} onClick={() => storeRender(v.id)} title={!artFile ? "Chọn artwork thử nghiệm trước" : undefined} data-testid="store-test-render">
+                  Lưu ảnh render thử (độ phân giải gốc)
+                </LoadingButton>
+              ) : null}
+              {v.testRenderUrl && !readOnly ? (
+                <span className="flex gap-1">
+                  <Button type="button" size="sm" variant={v.renderCheck === "PASS" ? "default" : "outline"} disabled={pending} onClick={() => check(v.id, "PASS")} data-testid="render-pass">
+                    Đạt
+                  </Button>
+                  <Button type="button" size="sm" variant={v.renderCheck === "FAIL" ? "default" : "outline"} disabled={pending} onClick={() => check(v.id, "FAIL")} data-testid="render-fail">
+                    Chưa đạt
+                  </Button>
+                </span>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </aside>
+    </div>
+  );
+}

@@ -44,6 +44,7 @@ import type { ImportOptions } from "@/modules/commercial/material-import";
 import type { ManualQc } from "@/modules/commercial/image-packs";
 import type { ThemeColor, ThemeDna, ThemeOrigin } from "@/modules/commercial/theme-dna";
 import { confirmThemeVersion, measureThemePalette, saveThemeVersion, validateThemeJson } from "@/modules/commercial/theme-sync";
+import { previewTemplate, readArtwork, saveTemplateVersion, setRenderCheck, storeTestRender, type RenderStats } from "@/modules/commercial/pack-template-service";
 import {
   approveImagePackVersion,
   approveSlotCopy,
@@ -654,4 +655,67 @@ export async function confirmThemeVersionAction(projectId: string, versionId: st
   }
   revalidatePath(`/smart-template/du-an/${projectId}`);
   return { ok: true, message: "Đã xác nhận phiên bản chủ đề." };
+}
+
+// ---------------------------------------------------------------------------
+// V1.4 PT-01 Template Editor (deterministic renders, no AI call; the source image is never modified)
+// ---------------------------------------------------------------------------
+function jsonField(formData: FormData, name: string): unknown {
+  try {
+    return JSON.parse(str(formData.get(name)) || "null");
+  } catch {
+    throw new DomainError("Dữ liệu gửi lên không hợp lệ.");
+  }
+}
+
+export async function previewTemplateAction(formData: FormData): Promise<ActionState & { dataUrl?: string; stats?: RenderStats }> {
+  const { supabase } = await requireMember();
+  try {
+    const file = await readFile(formData, "artwork");
+    if (!file) return { ok: false, message: "Chọn một artwork thử nghiệm (PNG / JPG)." };
+    const art = await readArtwork(file);
+    const r = await previewTemplate(supabase, str(formData.get("imageId")) ?? "", jsonField(formData, "config"), jsonField(formData, "placement"), art);
+    return { ok: true, message: `Xem trước ${r.stats.width} × ${r.stats.height} px · ${r.stats.fitNote} · ${r.stats.ms} ms · 0 điểm ảnh ngoài vùng bị thay đổi.`, dataUrl: `data:image/png;base64,${r.png.toString("base64")}`, stats: r.stats };
+  } catch (e) {
+    return toState(e);
+  }
+}
+
+export async function saveTemplateVersionAction(imageId: string, config: unknown, basedOnId: string | null, note: string | null): Promise<ActionState & { id?: string; versionNumber?: number }> {
+  const { supabase } = await requireMember();
+  let row;
+  try {
+    row = await saveTemplateVersion(supabase, imageId, config, { basedOnId, note });
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(`/smart-template/master-template/${imageId}`);
+  revalidatePath("/smart-template/master-template");
+  return { ok: true, message: `Đã lưu Template phiên bản ${row.versionNumber}.`, id: row.id, versionNumber: row.versionNumber };
+}
+
+export async function storeTestRenderAction(formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  const imageId = str(formData.get("imageId"));
+  try {
+    const file = await readFile(formData, "artwork");
+    if (!file) return { ok: false, message: "Chọn một artwork thử nghiệm (PNG / JPG)." };
+    const r = await storeTestRender(supabase, str(formData.get("templateId")) ?? "", jsonField(formData, "placement"), await readArtwork(file));
+    revalidatePath(`/smart-template/master-template/${imageId}`);
+    return { ok: true, message: `Đã lưu ảnh render thử ${r.stats.width} × ${r.stats.height} px (${r.stats.ms} ms). Hãy xem và đánh giá Đạt / Chưa đạt.` };
+  } catch (e) {
+    return toState(e);
+  }
+}
+
+export async function setRenderCheckAction(imageId: string, templateId: string, result: "PASS" | "FAIL" | "NOT_CHECKED", note: string | null): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await setRenderCheck(supabase, templateId, result, note);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(`/smart-template/master-template/${imageId}`);
+  revalidatePath("/smart-template/master-template");
+  return { ok: true, message: result === "PASS" ? "Đã ghi nhận: render thử Đạt." : result === "FAIL" ? "Đã ghi nhận: render thử Chưa đạt." : "Đã bỏ đánh giá." };
 }

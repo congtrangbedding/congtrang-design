@@ -799,6 +799,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"CommercialPackTemplate": {
+                  Row: {
+                    "basedOnId": string | null,"config": NonNullable<Json>,"createdAt": string,"createdBy": string | null,"id": string,"imageId": string,"mappingMode": string,"note": string | null,"renderCheck": string,"renderCheckedAt": string | null,"renderCheckedBy": string | null,"renderCheckNote": string | null,"schemaVersion": string,"sourceHeight": number,"sourceSha256": string,"sourceWidth": number,"testRenderKey": string | null,"versionNumber": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "basedOnId"?: string | null,"config": NonNullable<Json>,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"imageId": string,"mappingMode"?: string,"note"?: string | null,"renderCheck"?: string,"renderCheckedAt"?: string | null,"renderCheckedBy"?: string | null,"renderCheckNote"?: string | null,"schemaVersion": string,"sourceHeight": number,"sourceSha256": string,"sourceWidth": number,"testRenderKey"?: string | null,"versionNumber": number
+                  }
+                  Update: {
+                    "basedOnId"?: string | null,"config"?: NonNullable<Json>,"createdAt"?: string,"createdBy"?: string | null,"id"?: string,"imageId"?: string,"mappingMode"?: string,"note"?: string | null,"renderCheck"?: string,"renderCheckedAt"?: string | null,"renderCheckedBy"?: string | null,"renderCheckNote"?: string | null,"schemaVersion"?: string,"sourceHeight"?: number,"sourceSha256"?: string,"sourceWidth"?: number,"testRenderKey"?: string | null,"versionNumber"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "CommercialPackTemplate_basedOnId_fkey"
+      columns: ["basedOnId"]
+isOneToOne: false
+      referencedRelation: "CommercialPackTemplate"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "CommercialPackTemplate_imageId_fkey"
+      columns: ["imageId"]
+isOneToOne: false
+      referencedRelation: "CommercialImagePackImage"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"CommercialProject": {
                   Row: {
                     "collectionName": string,"createdAt": string,"createdBy": string | null,"heightCm": number | null,"id": string,"inputMode": string,"materialCodes": (string)[],"productShape": string | null,"revision": number,"sizeNote": string | null,"sizes": NonNullable<Json>,"status": string,"theme": string | null,"themeConfirmedAt": string | null,"themeConfirmedBy": string | null,"themeDnaVersionId": string | null,"updatedAt": string,"widthCm": number | null

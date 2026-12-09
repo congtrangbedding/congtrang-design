@@ -282,7 +282,7 @@ describe("RLS: Phase 06 Smart Template tables (ST-A … ST-B)", () => {
       "CommercialProject", "ProductDesign", "SourceAsset", "MaterialProfile", "MaterialProfileEvent", "MaterialImage", "MaterialClaim",
       "MaterialContentSection", "MaterialSpecification", "MaterialContentEvent",
       "CommercialImagePack", "CommercialImagePackVersion", "CommercialImagePackImage", "CommercialImagePackSlot", "CommercialProjectImagePack",
-      "ThemeDnaVersion",
+      "ThemeDnaVersion", "CommercialPackTemplate",
     ];
     const rows = await rawQuery<{ t: string; rls: boolean; del: boolean; anonSel: boolean; read: boolean }>(
       `SELECT c.relname AS t, c.relrowsecurity AS rls, has_table_privilege('authenticated', c.oid, 'DELETE') AS del,
