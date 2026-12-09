@@ -1,10 +1,14 @@
 import Link from "next/link";
+import { ProductionArtworkInput } from "@/components/commercial/production-artwork-input";
 import { ProjectInfoForm } from "@/components/commercial/project-info-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/loading";
 import { requireMember } from "@/lib/auth";
 import { INPUT_MODE_LABEL, MATERIAL_LABEL, PROJECT_STATUS_LABEL, type InputMode, type MaterialCode, type ProjectStatus } from "@/modules/commercial/constants";
+import { PACK_SLOTS } from "@/modules/commercial/image-packs";
+import { packTemplateSchema } from "@/modules/commercial/pack-template";
+import { listTemplateOverview } from "@/modules/commercial/pack-template-service";
 import { listCommercialProjects } from "@/modules/commercial/projects";
 import { createCommercialProjectAction } from "./actions";
 
@@ -13,9 +17,28 @@ export const metadata = { title: "Sản xuất bộ ảnh · Smart Template" };
 
 export default async function SmartTemplatePage() {
   const { supabase, role } = await requireMember();
-  const projects = await listCommercialProjects(supabase);
+  const [projects, overview] = await Promise.all([listCommercialProjects(supabase), listTemplateOverview(supabase)]);
   const canWrite = role !== "VIEWER";
+  // Saved templates (latest version of each pack image) for the automatic compatibility check.
+  const templates = overview.flatMap(({ pack, slots }) =>
+    slots.flatMap((s) => {
+      const c = s.template ? packTemplateSchema.safeParse(s.template.config) : null;
+      if (!c?.success || !s.template) return [];
+      const name = PACK_SLOTS.find((x) => x.code === s.slotCode)?.name ?? "";
+      const check = s.template.renderCheck === "PASS" ? "render Đạt" : s.template.renderCheck === "FAIL" ? "render Chưa đạt" : "chưa kiểm tra render";
+      return [{ id: s.template.id, label: `${MATERIAL_LABEL[pack.materialCode as MaterialCode]} · ${pack.name} · ${s.slotCode} ${name} (${check})`, productAspect: c.data.productAspect }];
+    }),
+  );
   return (
+    <div className="grid gap-6">
+    <Card data-testid="production-step-1">
+      <CardHeader>
+        <CardTitle>Artwork Transfer · Bước 01 — Artwork đầu vào</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ProductionArtworkInput templates={templates} />
+      </CardContent>
+    </Card>
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       <section aria-labelledby="projects-title">
         <h2 id="projects-title" className="mb-3 text-lg font-semibold">
@@ -59,6 +82,7 @@ export default async function SmartTemplatePage() {
           </CardContent>
         </Card>
       ) : null}
+    </div>
     </div>
   );
 }

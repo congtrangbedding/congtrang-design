@@ -11,6 +11,7 @@ commercial image production in this app, start with **ST-A only**.
 | **ST-A.2 FINAL** | Material Library V2.0: 24 content groups, two independent approvals, V1.0 / V2.0 import (3 modes), specifications | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · pushed |
 | **ST-A.3** | Commercial Image Packs V1.0 (layer C: concepts per material, 8 slots, bulk upload, QC, versions, approvals, resolver, two production modes) | ✅ DEPLOYED · migration `20261216090000` applied to SUPPER-APP 2026-12-08 · pushed · founder test 2026-12-09: upload / detection / 800 × 800 derivative / QC saved OK; **approval flow not yet accepted** (blocked by technical verification, by design) |
 | **ST-B** | Smart Theme Sync (U02): Theme DNA versions, 7 presets, local palette, Manual AI JSON, readability, resolver by concept / shape, draft packs for preview only | ✅ DEPLOYED · migration `20261217090000` applied to SUPPER-APP 2026-12-09 (founder approval) · pushed · **V1.4: optional feature** |
+| **V1.4 PT-01.1** | Artwork Upload UX (reusable component, Kho Artwork picker, automatic size / ratio, STRICT template compatibility) | ✅ COMPLETE locally · no migration · not pushed |
 | **V1.4 PT-01** | Artwork Transfer Edition — Template Editor MVP (see `V1.4_ARTWORK_TRANSFER_PLAN.md`) | ✅ DEPLOYED · migration `20261218090000` applied to SUPPER-APP 2026-12-09 · pushed · ⏳ founder visual acceptance on F06 / F01 |
 | ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | POSTPONED (V1.4) |
 | ST-D | Production workspace, editor, autosave (U07 + U09) | NOT_STARTED |
@@ -535,3 +536,29 @@ ghost < 10 % of the old contrast, grain kept, same mask at 1254 and 800 px ≥ 9
 anon refused, replaced image offers the old template, health); security test includes the new table; E2E
 `template-editor.spec.ts` (corners by drag → preview before / after → save → reload restores → stored render → Đạt →
 restore earlier version → overview statuses).
+
+## V1.4 PT-01.1 — Artwork Upload UX update (2026-12-09)
+
+Note: the "PT-01.1 FINAL AUTO MODE" specification itself was not received in this session; this update implements the
+Artwork Upload UX request only. "STRICT AUTO MODE" is interpreted as: size and ratio are detected automatically and
+compatibility is checked automatically; nothing is ever cropped, stretched or padded automatically — an incompatible
+artwork only shows a warning, and in the Template Editor a person must choose crop / padding explicitly before a test render.
+
+| Item | Status |
+|---|---|
+| Reusable `components/commercial/artwork-upload.tsx`: styled dropzone (Cloud Upload icon, "Nạp Artwork", PNG / JPG / WebP, "+ Chọn Artwork", "Chọn từ Kho Artwork"), drag & drop on the whole component, no native file text | COMPLETE |
+| Preview state: thumbnail with its real ratio (object-contain), file name, source, pixel size, ratio group (exact "3:2" vs "≈ 16:9" vs "tỷ lệ riêng"), shape only from Kho Artwork plan data, load status, template compatibility; Thay ảnh / Gỡ ảnh | COMPLETE |
+| Kho Artwork picker (re-uses `library.ts` `loadLibrary` / `filterLibrary`): search by name / code, thumbnails, approval status (revoked = not selectable), filters by stored shape and ratio group; the approved file is read in place (`artwork-source.ts`), no copy | COMPLETE |
+| Automatic size → ratio → compatibility (`modules/commercial/artwork-input.ts`, tolerance 1.5 % as in the DNA analyzer); saved mapping re-used: the editor checks against the open template, the production step against every saved template | COMPLETE |
+| Global Loading: `ProcessingStatus` with the real stages (Đang đọc Artwork → Đang nhận diện tỷ lệ → Đang kiểm tra Template tương thích → Đã sẵn sàng); buttons disabled while busy; clear error + "Thử lại" | COMPLETE |
+| Integration A — Template Editor: replaces the native input; STRICT (automatic COVER only when the ratio matches; otherwise explicit choice required) | COMPLETE |
+| Integration B — Sản xuất bộ ảnh: "Artwork Transfer · Bước 01 — Artwork đầu vào" with compatibility against saved templates; steps 02–03 stated as PT-03, not simulated | COMPLETE |
+| Local files are never uploaded by the component (test renders keep the PT-01 rule: stored only on "Lưu ảnh render thử") | COMPLETE |
+
+Tests: unit `artwork-input.test.ts` (ratio groups, STRICT tolerance), integration `artwork-source.test.ts` (Kho Artwork
+list / search / status, file read in place = approval SHA-256, preview stores nothing, revoked not usable), E2E
+`artwork-upload.spec.ts` (styled dropzone, drag & drop, picker, ratio, replace, remove, error + retry, WebP, Kho Artwork
+picker search / empty / Escape, reload, nothing uploaded) and `template-editor.spec.ts` (compatible artwork → automatic;
+incompatible → warning + preview blocked until an explicit choice).
+Found while testing: `@container` (CSS containment) inside the editor's `<fieldset>` collapsed the component to 0 px;
+replaced by a `compact` prop.

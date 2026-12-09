@@ -3,6 +3,7 @@
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from "react";
+import { ArtworkUpload, type ArtworkSelection } from "@/components/commercial/artwork-upload";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import {
   type FitMode,
   type PackTemplate,
 } from "@/modules/commercial/pack-template";
+import { checkCompatibility } from "@/modules/commercial/artwork-input";
 import type { ActionState } from "@/modules/knowledge/errors";
 import { previewTemplateAction, saveTemplateVersionAction, setRenderCheckAction, storeTestRenderAction } from "@/app/(studio)/smart-template/actions";
 
@@ -64,9 +66,9 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous }:
   const [zoom, setZoom] = useState(1);
   const [drag, setDrag] = useState<{ kind: "quad" | "poly" | "lock"; i: number; j?: number } | null>(null);
   const [lockDraft, setLockDraft] = useState<Pt[]>([]);
-  const [artFile, setArtFile] = useState<File | null>(null);
-  const [artUrl, setArtUrl] = useState<string | null>(null);
-  const [fit, setFit] = useState<FitMode>("COVER");
+  const [art, setArt] = useState<ArtworkSelection | null>(null);
+  /** STRICT: null until the artwork matches the product ratio or a person chooses crop / padding explicitly. */
+  const [fit, setFit] = useState<FitMode | null>(null);
   const [offset, setOffset] = useState({ x: 0.5, y: 0.5 });
   const [bg, setBg] = useState("#FFFFFF");
   const [result, setResult] = useState<string | null>(null);
@@ -80,14 +82,15 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous }:
   const H = image.height;
   const pad = Math.round(Math.max(W, H) * 0.15);
 
-  const pickArtwork = (f: File | null) => {
-    setArtFile(f);
+  const templateRefs = useMemo(() => [{ id: "current", label: "Template đang mở", productAspect: t.productAspect }], [t.productAspect]);
+  const artCompat = art ? checkCompatibility(art, templateRefs)[0]! : null;
+  const pickArtwork = (a: ArtworkSelection | null) => {
+    setArt(a);
     setResult(null);
-    setArtUrl((old) => {
-      if (old) URL.revokeObjectURL(old);
-      return f ? URL.createObjectURL(f) : null;
-    });
+    setFit(null);
   };
+  /** Automatic COVER only while the ratio matches (trim ≤ tolerance); otherwise only an explicit choice counts. */
+  const effectiveFit: FitMode | null = artCompat?.compatible ? (fit ?? "COVER") : fit;
 
   const change = (patch: Partial<PackTemplate>) => {
     setT((x) => ({ ...x, ...patch }));
@@ -167,8 +170,9 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous }:
   const formWith = () => {
     const fd = new FormData();
     fd.set("imageId", imageId);
-    fd.set("artwork", artFile!);
-    fd.set("placement", JSON.stringify({ fit, offsetX: offset.x, offsetY: offset.y, background: bg }));
+    if (art?.source === "LIBRARY") fd.set("masterArtworkId", art.masterArtworkId);
+    else if (art) fd.set("artwork", art.file);
+    fd.set("placement", JSON.stringify({ fit: effectiveFit, offsetX: offset.x, offsetY: offset.y, background: bg }));
     return fd;
   };
   const preview = () =>
@@ -375,19 +379,21 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous }:
         </fieldset>
         <fieldset className="grid gap-2 rounded-md border p-3" disabled={pending}>
           <legend className="px-1 text-xs font-semibold">Artwork thử nghiệm (không lưu)</legend>
-          <input type="file" accept="image/png,image/jpeg" onChange={(e) => pickArtwork(e.target.files?.[0] ?? null)} data-testid="test-artwork" />
-          {artUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={artUrl} alt="Artwork thử nghiệm" className="max-h-28 w-fit rounded border object-contain" />
+          <ArtworkUpload templates={templateRefs} onChange={pickArtwork} disabled={pending} title="Nạp Artwork thử nghiệm" compact />
+          {art && artCompat && !artCompat.compatible ? (
+            <p className="text-xs text-amber-700" data-testid="strict-warning">
+              STRICT: artwork không đúng tỷ lệ sản phẩm nên hệ thống không tự cắt, kéo giãn hay thêm nền. Chỉ khi cần thử, hãy chọn cách xử lý bên dưới.
+            </p>
           ) : null}
-          <Select value={fit} onChange={(e) => setFit(e.target.value as FitMode)} className="h-8 text-xs" data-testid="fit-mode">
+          <Select value={effectiveFit ?? ""} onChange={(e) => setFit((e.target.value || null) as FitMode | null)} className="h-8 text-xs" data-testid="fit-mode">
+            <option value="">— Chọn cách xử lý khi lệch tỷ lệ —</option>
             {FIT_MODES.map((f) => (
               <option key={f} value={f}>
                 {FIT_MODE_LABEL[f]}
               </option>
             ))}
           </Select>
-          {fit === "COVER" ? (
+          {effectiveFit === "COVER" ? (
             <div className="grid grid-cols-2 gap-2 text-xs">
               <label className="grid gap-1">
                 Vùng hiển thị ngang
@@ -398,12 +404,12 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous }:
                 <input type="range" min={0} max={1} step={0.05} value={offset.y} onChange={(e) => setOffset({ ...offset, y: Number(e.target.value) })} />
               </label>
             </div>
-          ) : (
+          ) : effectiveFit === "CONTAIN" ? (
             <label className="flex items-center gap-2 text-xs">
               Màu nền phần thiếu <input type="color" value={bg} onChange={(e) => setBg(e.target.value.toUpperCase())} />
             </label>
-          )}
-          <LoadingButton type="button" size="sm" pending={pending} pendingLabel="Đang render…" disabled={!artFile || !valid.success} onClick={preview} data-testid="template-preview">
+          ) : null}
+          <LoadingButton type="button" size="sm" pending={pending} pendingLabel="Đang render…" disabled={!art || !effectiveFit || !valid.success} onClick={preview} data-testid="template-preview">
             Xem trước thay họa tiết
           </LoadingButton>
           {result ? (
@@ -476,7 +482,7 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous }:
                   <img src={v.testRenderUrl} alt={`Render thử v${v.versionNumber}`} className="max-h-40 rounded border" />
                 </a>
               ) : !readOnly ? (
-                <LoadingButton type="button" size="sm" variant="outline" pending={pending} disabled={!artFile} onClick={() => storeRender(v.id)} title={!artFile ? "Chọn artwork thử nghiệm trước" : undefined} data-testid="store-test-render">
+                <LoadingButton type="button" size="sm" variant="outline" pending={pending} disabled={!art || !effectiveFit} onClick={() => storeRender(v.id)} title={!art ? "Chọn artwork thử nghiệm trước" : !effectiveFit ? "Chọn cách xử lý tỷ lệ trước" : undefined} data-testid="store-test-render">
                   Lưu ảnh render thử (độ phân giải gốc)
                 </LoadingButton>
               ) : null}

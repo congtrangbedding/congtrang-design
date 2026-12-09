@@ -44,6 +44,7 @@ import type { ImportOptions } from "@/modules/commercial/material-import";
 import type { ManualQc } from "@/modules/commercial/image-packs";
 import type { ThemeColor, ThemeDna, ThemeOrigin } from "@/modules/commercial/theme-dna";
 import { confirmThemeVersion, measureThemePalette, saveThemeVersion, validateThemeJson } from "@/modules/commercial/theme-sync";
+import { listArtworkChoices, loadLibraryArtwork, type ArtworkChoice } from "@/modules/commercial/artwork-source";
 import { previewTemplate, readArtwork, saveTemplateVersion, setRenderCheck, storeTestRender, type RenderStats } from "@/modules/commercial/pack-template-service";
 import {
   approveImagePackVersion,
@@ -668,12 +669,28 @@ function jsonField(formData: FormData, name: string): unknown {
   }
 }
 
+/** Test artwork of a request: an uploaded file (never stored) or an approved Kho Artwork file read in place. */
+async function artworkOf(supabase: Awaited<ReturnType<typeof requireMember>>["supabase"], formData: FormData): Promise<Buffer | null> {
+  const masterId = str(formData.get("masterArtworkId"));
+  if (masterId) return loadLibraryArtwork(supabase, masterId);
+  const file = await readFile(formData, "artwork");
+  return file ? readArtwork(file) : null;
+}
+
+export async function listArtworkChoicesAction(q: string | null): Promise<ActionState & { items?: ArtworkChoice[] }> {
+  const { supabase } = await requireMember();
+  try {
+    return { ok: true, items: await listArtworkChoices(supabase, q) };
+  } catch (e) {
+    return toState(e);
+  }
+}
+
 export async function previewTemplateAction(formData: FormData): Promise<ActionState & { dataUrl?: string; stats?: RenderStats }> {
   const { supabase } = await requireMember();
   try {
-    const file = await readFile(formData, "artwork");
-    if (!file) return { ok: false, message: "Chọn một artwork thử nghiệm (PNG / JPG)." };
-    const art = await readArtwork(file);
+    const art = await artworkOf(supabase, formData);
+    if (!art) return { ok: false, message: "Chọn một artwork thử nghiệm (PNG / JPG / WebP hoặc từ Kho Artwork)." };
     const r = await previewTemplate(supabase, str(formData.get("imageId")) ?? "", jsonField(formData, "config"), jsonField(formData, "placement"), art);
     return { ok: true, message: `Xem trước ${r.stats.width} × ${r.stats.height} px · ${r.stats.fitNote} · ${r.stats.ms} ms · 0 điểm ảnh ngoài vùng bị thay đổi.`, dataUrl: `data:image/png;base64,${r.png.toString("base64")}`, stats: r.stats };
   } catch (e) {
@@ -698,9 +715,9 @@ export async function storeTestRenderAction(formData: FormData): Promise<ActionS
   const { supabase } = await requireMember();
   const imageId = str(formData.get("imageId"));
   try {
-    const file = await readFile(formData, "artwork");
-    if (!file) return { ok: false, message: "Chọn một artwork thử nghiệm (PNG / JPG)." };
-    const r = await storeTestRender(supabase, str(formData.get("templateId")) ?? "", jsonField(formData, "placement"), await readArtwork(file));
+    const art = await artworkOf(supabase, formData);
+    if (!art) return { ok: false, message: "Chọn một artwork thử nghiệm (PNG / JPG / WebP hoặc từ Kho Artwork)." };
+    const r = await storeTestRender(supabase, str(formData.get("templateId")) ?? "", jsonField(formData, "placement"), art);
     revalidatePath(`/smart-template/master-template/${imageId}`);
     return { ok: true, message: `Đã lưu ảnh render thử ${r.stats.width} × ${r.stats.height} px (${r.stats.ms} ms). Hãy xem và đánh giá Đạt / Chưa đạt.` };
   } catch (e) {

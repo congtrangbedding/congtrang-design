@@ -75,7 +75,19 @@ test("Template Editor: corners → preview → save → reload restores → test
   await expect(page.getByTestId("product-aspect")).toHaveValue(/^1\.8/);
 
   // Test artwork + preview (before / after).
-  await page.getByTestId("test-artwork").setInputFiles({ name: "tet.png", mimeType: "image/png", buffer: await artwork() });
+  // PT-01.1 STRICT: an exact-ratio artwork (1872 × 1000 ≈ 1.872) is compatible automatically.
+  await page.getByTestId("artwork-file").setInputFiles({ name: "exact.png", mimeType: "image/png", buffer: await sharp({ create: { width: 1872, height: 1000, channels: 3, background: { r: 20, g: 90, b: 60 } } }).png().toBuffer() });
+  await expect(page.getByTestId("artwork-compat")).toHaveText("Tương thích 1/1 Template");
+  await expect(page.getByTestId("template-preview")).toBeEnabled();
+  // A 1800 × 1000 artwork (1.8, 3.8 % off) is not compatible: warning, no automatic crop / padding, preview blocked.
+  await page.getByTestId("artwork-replace").click();
+  await page.getByTestId("artwork-file").setInputFiles({ name: "tet.png", mimeType: "image/png", buffer: await artwork() });
+  await expect(page.getByTestId("artwork-name")).toHaveText("tet.png");
+  await expect(page.getByTestId("artwork-size")).toHaveText("1800 × 1000 px");
+  await expect(page.getByTestId("artwork-compat")).toContainText("Không tương thích");
+  await expect(page.getByTestId("strict-warning")).toBeVisible();
+  await expect(page.getByTestId("template-preview")).toBeDisabled();
+  await page.getByTestId("fit-mode").selectOption("COVER"); // explicit choice by a person
   await page.getByTestId("template-preview").click();
   await expect(page.getByTestId("template-message")).toContainText("0 điểm ảnh ngoài vùng bị thay đổi", { timeout: 30_000 });
   await page.getByTestId("show-before").click();
@@ -98,7 +110,8 @@ test("Template Editor: corners → preview → save → reload restores → test
   expect(Math.abs(tl.y + tl.height / 2 - exp.y)).toBeLessThan(6);
 
   // Stored full-size test render, then "Đạt".
-  await page.getByTestId("test-artwork").setInputFiles({ name: "tet.png", mimeType: "image/png", buffer: await artwork() });
+  await page.getByTestId("artwork-file").setInputFiles({ name: "tet.png", mimeType: "image/png", buffer: await artwork() });
+  await page.getByTestId("fit-mode").selectOption("COVER");
   await page.getByTestId("store-test-render").click();
   await expect(page.getByTestId("test-render-link")).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("render-pass").click();
@@ -118,7 +131,12 @@ test("Template Editor: corners → preview → save → reload restores → test
   await expect(slot.getByTestId("status-mapped")).toHaveText("Vùng Artwork v2");
   await expect(slot.getByTestId("status-render")).toHaveText("Chưa kiểm tra render");
   await expect(slot.getByTestId("status-ready")).toHaveText("Chưa sẵn sàng");
-  const sha = (await rawQuery<{ sha256: string }>(`SELECT sha256 FROM "CommercialImagePackImage" WHERE "originalFilename" = 'S06-dimensions.png'`))[0]!.sha256;
-  expect(sha).toBe(createHash("sha256").update(bytes).digest("hex"));
+  // The file stored in this test's pack (another spec also uploads an "S06-dimensions.png") is byte-identical.
+  const sha = (
+    await rawQuery<{ sha256: string }>(
+      `SELECT i.sha256 FROM "CommercialImagePackImage" i JOIN "CommercialImagePack" p ON p.id = i."packId" WHERE p.name = 'Silicon Template (E2E)' AND i."originalFilename" = 'S06-dimensions.png'`,
+    )
+  ).map((r) => r.sha256);
+  expect(sha).toEqual([createHash("sha256").update(bytes).digest("hex")]);
   expect(await count(`SELECT count(*)::text AS n FROM "AiUsageLog"`)).toBe(usage);
 });
