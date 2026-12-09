@@ -10,8 +10,8 @@ commercial image production in this app, start with **ST-A only**.
 | **ST-A.1** | Lean Premium UX refinement (two columns, mode at the top, grouping A / B, asset library, several sizes) + Material Library JSON import | ✅ COMPLETE · migrations applied to SUPPER-APP 2026-12-04 · pushed |
 | **ST-A.2 FINAL** | Material Library V2.0: 24 content groups, two independent approvals, V1.0 / V2.0 import (3 modes), specifications | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · pushed |
 | **ST-A.3** | Commercial Image Packs V1.0 (layer C: concepts per material, 8 slots, bulk upload, QC, versions, approvals, resolver, two production modes) | ✅ DEPLOYED · migration `20261216090000` applied to SUPPER-APP 2026-12-08 · pushed · founder test 2026-12-09: upload / detection / 800 × 800 derivative / QC saved OK; **approval flow not yet accepted** (blocked by technical verification, by design) |
-| **ST-B** | Smart Theme Sync (U02): Theme DNA versions, 7 presets, local palette, Manual AI JSON, readability, resolver by concept / shape, draft packs for preview only | ✅ COMPLETE locally (committed `585b231`) · ⏳ migration `20261217090000` awaiting approval · not pushed · **V1.4: optional feature** |
-| **V1.4 PT-01** | Artwork Transfer Edition — Template Editor MVP (see `V1.4_ARTWORK_TRANSFER_PLAN.md`) | ✅ COMPLETE locally · ⏳ founder acceptance · migration `20261218090000` awaiting approval · not pushed |
+| **ST-B** | Smart Theme Sync (U02): Theme DNA versions, 7 presets, local palette, Manual AI JSON, readability, resolver by concept / shape, draft packs for preview only | ✅ DEPLOYED · migration `20261217090000` applied to SUPPER-APP 2026-12-09 (founder approval) · pushed · **V1.4: optional feature** |
+| **V1.4 PT-01** | Artwork Transfer Edition — Template Editor MVP (see `V1.4_ARTWORK_TRANSFER_PLAN.md`) | ✅ DEPLOYED · migration `20261218090000` applied to SUPPER-APP 2026-12-09 · pushed · ⏳ founder visual acceptance on F06 / F01 |
 | ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | POSTPONED (V1.4) |
 | ST-D | Production workspace, editor, autosave (U07 + U09) | NOT_STARTED |
 | ST-E | QC, approval invalidation, export ZIP (U08 + U10) + backlog from ST-A.3 | MOVED into V1.4 PT-04 |
@@ -421,7 +421,7 @@ Rule kept: **no commercial publication without technical verification of the fun
   `CopyButton`, `LoadingButton` (Global Loading), ST-A.3 resolver + `CommercialProjectImagePack`, private storage.
 - Not re-used on purpose: the DNA Analyzer provider path (paid APIs) — ST-B makes no provider call.
 
-### Data (migration `20261217090000_v145_smart_theme_sync.sql`, applied LOCAL only — awaiting approval)
+### Data (migration `20261217090000_v145_smart_theme_sync.sql`, applied to SUPPER-APP 2026-12-09 with PT-01)
 
 | Change | Purpose |
 |---|---|
@@ -513,7 +513,7 @@ visible (low-frequency light map; ≈ a few % of luminance) — the "Cường đ
 improve; (2) the edge band must be tuned to ±1 px per image (zoom + slider); (3) F01 corners off-frame are estimated,
 so a person checks the result. Mesh Warp, brush masks and Bali / Cừu textures are not addressed.
 
-### Data (migration `20261218090000_v146_pack_templates.sql`, applied LOCAL only — awaiting approval)
+### Data (migration `20261218090000_v146_pack_templates.sql`, applied to SUPPER-APP 2026-12-09 together with ST-B `20261217090000`: backup `backups/cloud-2026-12-09T07-09-09` → dry run listed exactly the two files → push → `supabase:check` all PASS → read-only check: counts and checksums of the 24 content groups and the 8 Silicon Living Premium images (SHA-256, manual QC, approval) identical before / after, new tables empty with RLS → `smoke-cloud` 39/39)
 
 `CommercialPackTemplate` (insert-only versions; config immutable; version number, source SHA-256 and size set by the
 database; render check only after a stored test render; test render written once; RLS member read / writer write, no
