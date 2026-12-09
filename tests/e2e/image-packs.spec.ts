@@ -127,3 +127,28 @@ test("Silicon Neutral Living Premium: 8-image pack from upload to approval; reso
   expect(await count(`SELECT count(*)::text AS n FROM "AiUsageLog"`)).toBe(usage); // AC18
   expect(await count(`SELECT count(*)::text AS n FROM "MaterialImage" WHERE "materialCode" = 'SILICON'`)).toBe(0);
 });
+
+test("Manual QC saved at 7/8 survives a page reload (production check 2026-12-09)", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/smart-template/chat-lieu/BALI?tab=bo-anh");
+  await page.getByTestId("pack-create-theme").selectOption("NEUTRAL");
+  await page.getByTestId("pack-create-name").fill("Bali QC reload (E2E)");
+  await page.getByTestId("pack-create-submit").click();
+  await expect(page.getByTestId("pack-workspace")).toBeVisible();
+  await page.getByTestId("pack-files").setInputFiles({ name: "B01-surface.png", mimeType: "image/png", buffer: await png("B01") });
+  await page.getByTestId("pack-upload-save").click();
+  await expect(page.getByTestId("pack-summary-images")).toHaveText("1/8", { timeout: 30_000 });
+  const keys = ["materialAccurate", "artworkAccurate", "textAccurate", "cameraAngle", "thicknessAccurate", "logoSafeZone", "seamlessBackground"];
+  const slot = page.getByTestId("pack-slot-F01");
+  await slot.getByTestId("pack-slot-qc").locator("summary").click();
+  for (const key of keys) await slot.getByTestId(`qc-${key}`).check();
+  await slot.getByTestId("qc-save").click();
+  await expect(page.getByTestId("pack-slot-F01").getByTestId("pack-slot-qc").locator("summary")).toContainText("(7/8)", { timeout: 15_000 });
+  await page.reload();
+  const after = page.getByTestId("pack-slot-F01");
+  await expect(after.getByTestId("pack-slot-qc").locator("summary")).toContainText("(7/8)");
+  await after.getByTestId("pack-slot-qc").locator("summary").click();
+  for (const key of keys) await expect(after.getByTestId(`qc-${key}`)).toBeChecked();
+  await expect(after.getByTestId("qc-claimsMatchVerified")).not.toBeChecked();
+  await expect(after.getByTestId("pack-slot-approve")).toBeDisabled(); // 7/8 never approvable
+});

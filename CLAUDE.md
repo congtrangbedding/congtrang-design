@@ -264,6 +264,14 @@ Plan / status: `docs/smart-template/V1.3_UPGRADE_PLAN.md`, `V1.3_FEATURE_MATRIX.
   verifies functions; publishable = approved pack ∧ 8 groups technically verified; resolver never crosses materials;
   Pattern Sync only recorded; no AI call.
 
+- ST-B (Smart Theme Sync): `theme-dna.ts` (pure: strict `theme-dna-1.0` schema, 7 presets → pack concepts, `mergePalettes`,
+  `themeReadability`, `themeWarnings`, `buildThemePrompt`), `theme-sync.ts` (versions insert-only, confirm, local palette,
+  Manual AI JSON validation), `image-packs.ts#packCandidates` / `packCompatibility`, `components/commercial/theme-sync-panel.tsx`
+  (step 03 of the project page). Migration `20261217090000_v145_smart_theme_sync.sql` (`ThemeDnaVersion`, project pointer,
+  `CommercialProjectImagePack.usage` PRODUCTION / PREVIEW). Rules: theme never touches product pixels or artwork; no
+  specification in a theme (strict schema + number-unit refusal); versions immutable; drafts = preview only, never
+  publishable or suggested; no AI provider call.
+
 ## Code map (V1.3.5 Smart Artwork Extractor V2.0)
 
 - `src/modules/normalize/ellipse.ts` (pure: conics, rotated-ellipse fits, affine / concentric-ring perspective plans),

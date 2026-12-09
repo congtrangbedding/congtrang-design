@@ -9,11 +9,11 @@ commercial image production in this app, start with **ST-A only**.
 | **ST-A** | Foundation & data model (U01 + U03 data) | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · code pushed after the migration |
 | **ST-A.1** | Lean Premium UX refinement (two columns, mode at the top, grouping A / B, asset library, several sizes) + Material Library JSON import | ✅ COMPLETE · migrations applied to SUPPER-APP 2026-12-04 · pushed |
 | **ST-A.2 FINAL** | Material Library V2.0: 24 content groups, two independent approvals, V1.0 / V2.0 import (3 modes), specifications | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · pushed |
-| **ST-A.3** | Commercial Image Packs V1.0 (layer C: concepts per material, 8 slots, bulk upload, QC, versions, approvals, resolver, two production modes) | ✅ COMPLETE · migration `20261216090000` applied to SUPPER-APP 2026-12-08 (founder approval) · pushed |
-| ST-B | Visual Theme DNA & Theme Sync (U02) | NOT_STARTED |
+| **ST-A.3** | Commercial Image Packs V1.0 (layer C: concepts per material, 8 slots, bulk upload, QC, versions, approvals, resolver, two production modes) | ✅ DEPLOYED · migration `20261216090000` applied to SUPPER-APP 2026-12-08 · pushed · founder test 2026-12-09: upload / detection / 800 × 800 derivative / QC saved OK; **approval flow not yet accepted** (blocked by technical verification, by design) |
+| **ST-B** | Smart Theme Sync (U02): Theme DNA versions, 7 presets, local palette, Manual AI JSON, readability, resolver by concept / shape, draft packs for preview only | ✅ COMPLETE locally · ⏳ migration `20261217090000` awaiting approval · not pushed |
 | ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | NOT_STARTED |
 | ST-D | Production workspace, editor, autosave (U07 + U09) | NOT_STARTED |
-| ST-E | QC, approval invalidation, export ZIP (U08 + U10) | NOT_STARTED |
+| ST-E | QC, approval invalidation, export ZIP (U08 + U10) + backlog from ST-A.3 (see "ST-E backlog") | NOT_STARTED |
 | ST-F | Pattern Sync / Material Transfer, Style Learning (U04 + U05) | NOT_STARTED |
 | ST-G | Final testing & release (U11) | NOT_STARTED |
 
@@ -376,3 +376,103 @@ NEUTRAL → manual → missing; never another material / draft / archived / shap
 
 ### Not in ST-A.3
 Pattern Sync (only the request is recorded), render engine / logo compositing, export.
+
+## ST-A.3 — founder production check (2026-12-09)
+
+Reported by the founder on production: 4 tabs work; pack "Silicon Living Premium" created; 8 images S01–S08 uploaded and
+detected as F01–F08; no duplicate; 800 × 800 standard copy derived from the 1254 × 1254 originals (originals kept);
+manual QC saved at 7/8; no image approved because the functions are not technically verified.
+
+- **Not accepted:** the full approval flow of ST-A.3 (image → pack → publishable) has not been exercised on production.
+- **QC persistence after reload — verified:** SUPPER-APP read-only query (2026-12-09): the 8 images of "Silicon Living
+  Premium" v1 (DRAFT) each store 7 `true` QC answers (`claimsMatchVerified` unchecked), `standardKey` present,
+  1254 × 1254 originals, `approvalStatus` PENDING. The UI initialises the checklist from the stored row; a regression
+  test was added (`tests/e2e/image-packs.spec.ts` "Manual QC saved at 7/8 survives a page reload").
+- The founder decided **not** to ship a separate HOTFIX ST-A.3.1; the improvements move to ST-E (below).
+
+## ST-E backlog (founder decision 2026-12-09)
+
+Planned for ST-E, not implemented now:
+
+| # | Item | Note |
+|---|---|---|
+| E-01 | Smart QC | pre-checks to reduce manual QC; never replaces human confirmation of visual criteria |
+| E-02 | Quick Approval | approve an image right after a complete QC in one step |
+| E-03 | Bulk QC | apply QC answers to several images at once (explicit selection) |
+| E-04 | Bulk Approval | approve several QC-complete images at once (founder only) |
+| E-05 | Separate design QC from functional verification | today `claimsMatchVerified` mixes both; split into design QC vs claim check |
+| E-06 | Approve a design as reference independently of technical verification | "reference design approved" ≠ "publishable" |
+| E-07 | Check the 800 × 800 standard copy | QC on the derived copy, not only on the original |
+| E-08 | Warnings vs blocking errors | distinguish WARN (does not block) from FAIL (blocks) everywhere in QC |
+| E-09 | Bulk logo insertion | on the 800 × 800 copy, 80 px safe zone; originals untouched |
+| E-10 | ZIP export | per material / project, manifest without signed URLs |
+
+Rule kept: **no commercial publication without technical verification of the functions** (publishable = approved pack ∧
+8 groups technically verified). None of E-01…E-10 may bypass it.
+
+## ST-B — Smart Theme Sync (2026-12-09)
+
+### Checked first
+
+- Plan (V1.3_UPGRADE_PLAN §6): Theme DNA (Zod, versioned), presets, local palette re-using `dna/image-dna.ts`, Manual AI
+  prompt + JSON import, readability check, theme never touches product pixels, additive migration (versions + pointer).
+- Re-used: `extractPalette` (Sharp), Manual AI helpers `parseManualJson` / `describeIssues` (`dna/manual-json.ts`),
+  `CopyButton`, `LoadingButton` (Global Loading), ST-A.3 resolver + `CommercialProjectImagePack`, private storage.
+- Not re-used on purpose: the DNA Analyzer provider path (paid APIs) — ST-B makes no provider call.
+
+### Data (migration `20261217090000_v145_smart_theme_sync.sql`, applied LOCAL only — awaiting approval)
+
+| Change | Purpose |
+|---|---|
+| `ThemeDnaVersion` (new) | immutable Theme DNA versions per project: origin PRESET / LOCAL_PALETTE / MANUAL_AI / EDITED, preset code, `schemaVersion` theme-dna-1.0, `dna` jsonb, source images, base version; number assigned by the DB under a project lock; insert only (no UPDATE / DELETE grant) |
+| `CommercialProject.themeDnaVersionId` / `themeConfirmedAt` / `themeConfirmedBy` | the confirmed version (same project only; time / user set by the DB) |
+| `CommercialProjectImagePack.usage` PRODUCTION / PREVIEW | PRODUCTION keeps the ST-A.3 rule (approved version only); PREVIEW also accepts the draft, Direct Reuse only, never publishable. Existing rows default to PRODUCTION |
+| `guard_project_image_pack()` replaced | same checks + PREVIEW branch |
+| `app_health` + `smartTemplateB` | health / `supabase:check` |
+
+No existing row is modified. 24 content groups, the Silicon Living Premium pack and its QC data are untouched.
+
+### Theme DNA (strict schema `theme-dna-1.0`)
+
+theme (preset, name, confidence) · dominant colours (1–5, HEX) · accent colours (0–5) · design style · commercial mood ·
+motif groups · product shape (as seen; the project's confirmed shape always wins) · concept (ST-A.3 pack theme
+NEUTRAL / CHRISTMAS / TET / CUSTOM + name) · uncertain fields · notes. Unknown keys are rejected; text with a number +
+unit (mm, cm, kg, gsm, %…) is rejected — no technical specification can enter through a theme.
+
+Presets: Neutral Living Premium, Christmas Premium, Lunar New Year Premium, Kids Premium, Family Premium, Japandi
+Premium, Custom. Kids / Family / Japandi map to a CUSTOM pack concept of the same name. Preset palettes are design
+starting points chosen by the user, not measurements.
+
+### Three ways to fill it (no paid API)
+
+1. **Preset** (one click) — suggested automatically from the project's theme text.
+2. **Đo màu từ ảnh** — Sharp palette on the selected project images (commercial / lifestyle / mockup / Master Artwork),
+   equal weight per image, near colours merged; measured on the whole image (background and props included), no
+   semantic recognition claimed.
+3. **Manual AI** — prompt with the exact images (in order) and the project facts already known (collection, materials,
+   confirmed shape and sizes: not asked again; no specifications to be inferred); the pasted JSON (fenced or plain) is
+   validated with the strict schema before it is loaded into the editor; nothing is saved before Lưu / Xác nhận.
+
+Readability: WCAG contrast of the best palette colour on the main background; below 4.5 : 1 the safe dark / light text
+colour is used and a warning is shown.
+
+### Resolver (ST-A.3 extended)
+
+Concept = confirmed Theme DNA (before confirmation: the preset suggested from the project theme, same as the editor).
+Shape = project shape, else the confirmed DNA shape. Priority unchanged (same material + concept → default → NEUTRAL →
+manual → missing). Candidates show compatibility (shape match / not restricted; incompatible never listed) and concept
+match. Drafts appear only under "Bản nháp (chỉ xem trước / chuẩn bị)" and can only be used as PREVIEW; the suggestion
+never picks a draft. Never another material; product pattern never changed.
+
+### UI (project page → "03 · Đồng bộ hình ảnh")
+
+Horizontal three-column layout: source images (select, measure) · theme & concept (7 preset buttons, name, confidence,
+concept, style / mood / motif tags, shape) · palette (bar, editable swatches, readability preview). Below: Manual AI
+panel, warnings (missing sources / material / shape, shape mismatch, low confidence, uncertain fields, contrast),
+"Lưu bản nháp" / "Xác nhận chủ đề & tiếp tục" (scrolls to the packs), version history (open any version; none
+overwritten), then "Bộ ảnh chất liệu đề xuất" per material. Seven nav items unchanged.
+
+### Not in ST-B
+
+ST-C renderer / templates, ST-D editor, ST-E QC / export (backlog above), Pattern Sync, any AI provider call, any change
+to product pixels or artwork.

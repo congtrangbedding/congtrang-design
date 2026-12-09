@@ -290,8 +290,12 @@ export async function approveSlotCopy(client: HomiesClient, slotId: string, appr
 // Resolver data + project confirmation (two production modes)
 // ---------------------------------------------------------------------------
 export async function resolverPacks(client: HomiesClient, materialCode: string): Promise<ResolverPack[]> {
-  const packs = await listImagePacks(client, materialCode, true);
-  return packs.map((p) => ({
+  return (await listImagePacks(client, materialCode, true)).map(toResolverPack);
+}
+
+/** Card (from listImagePacks) → resolver input, so a page lists the packs only once. */
+export function toResolverPack(p: PackCard): ResolverPack {
+  return {
     id: p.id,
     name: p.name,
     materialCode: p.materialCode,
@@ -301,14 +305,18 @@ export async function resolverPacks(client: HomiesClient, materialCode: string):
     status: p.status,
     compatibility: (p.compatibility ?? {}) as { shapes?: string[] },
     approvedVersion: p.approvedVersion ? { id: p.approvedVersion.id, versionNumber: p.approvedVersion.versionNumber } : null,
-  }));
+    draftVersion: p.draftVersion ? { id: p.draftVersion.id, versionNumber: p.draftVersion.versionNumber, filled: p.draftVersion.id === p.currentVersion?.id ? p.filled : 0 } : null,
+  };
 }
 
 export async function confirmProjectImagePack(
   client: HomiesClient,
-  input: { projectId: string; materialCode: string; versionId: string; productionMode: "DIRECT_REUSE" | "SMART_PATTERN_SYNC"; reason?: string | null },
+  input: { projectId: string; materialCode: string; versionId: string; productionMode: "DIRECT_REUSE" | "SMART_PATTERN_SYNC"; reason?: string | null; usage?: "PRODUCTION" | "PREVIEW" },
 ) {
+  const usage = input.usage ?? "PRODUCTION";
+  if (usage === "PREVIEW" && input.productionMode !== "DIRECT_REUSE") throw new DomainError("Bản nháp chỉ dùng để xem trước (dùng trực tiếp).");
   const row = {
+    usage,
     projectId: input.projectId,
     materialCode: input.materialCode,
     versionId: input.versionId,

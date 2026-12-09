@@ -212,6 +212,8 @@ export type ResolverPack = {
   status: string;
   compatibility: { shapes?: string[] } | null;
   approvedVersion: { id: string; versionNumber: number } | null;
+  /** ST-B: the editable draft version (preview / project preparation only; never publishable). */
+  draftVersion?: { id: string; versionNumber: number; filled: number } | null;
 };
 export type ResolverResult =
   | { kind: "SUGGESTED"; rank: 1 | 2 | 3; pack: ResolverPack; reason: string }
@@ -244,6 +246,50 @@ export function resolveImagePack(packs: ResolverPack[], q: { materialCode: strin
     kind: "MISSING",
     reason: anyOfMaterial.length ? "Chất liệu có bộ ảnh nhưng chưa có phiên bản đã duyệt / tương thích." : "Chất liệu chưa có bộ ảnh thương mại nào.",
   };
+}
+
+export type PackCompatibility = "MATCH" | "UNRESTRICTED" | "INCOMPATIBLE";
+export const PACK_COMPATIBILITY_LABEL: Record<PackCompatibility, string> = {
+  MATCH: "Tương thích hình dạng",
+  UNRESTRICTED: "Không giới hạn hình dạng",
+  INCOMPATIBLE: "Không hợp hình dạng sản phẩm",
+};
+/** Compatibility of a pack with a product shape (unknown shape = not checked = UNRESTRICTED). */
+export function packCompatibility(p: Pick<ResolverPack, "compatibility">, productShape: string | null | undefined): PackCompatibility {
+  const shapes = p.compatibility?.shapes ?? [];
+  if (!shapes.length || !productShape) return "UNRESTRICTED";
+  return shapes.includes(productShape) ? "MATCH" : "INCOMPATIBLE";
+}
+
+export type PackCandidate = {
+  packId: string;
+  packName: string;
+  versionId: string;
+  versionNumber: number;
+  usage: "PRODUCTION" | "PREVIEW";
+  compatibility: Exclude<PackCompatibility, "INCOMPATIBLE">;
+  themeMatch: boolean;
+  filled?: number;
+};
+/**
+ * ST-B: every pack version a project may pick for one material, best first (same concept, then default, then
+ * NEUTRAL). Approved versions = PRODUCTION; drafts = PREVIEW only (never publishable). Never another material, never
+ * an archived pack, never a shape-incompatible pack.
+ */
+export function packCandidates(packs: ResolverPack[], q: { materialCode: string; themeCode: string; customTheme?: string | null; productShape?: string | null }): PackCandidate[] {
+  const norm = (v: string | null | undefined) => (v ?? "").trim().toLocaleLowerCase("vi");
+  const themeMatch = (p: ResolverPack) => p.themeCode === q.themeCode && (q.themeCode !== "CUSTOM" || (norm(p.customTheme) !== "" && norm(p.customTheme) === norm(q.customTheme)));
+  const score = (p: ResolverPack) => (themeMatch(p) ? 4 : 0) + (p.isDefault ? 2 : 0) + (p.themeCode === "NEUTRAL" ? 1 : 0);
+  const out: (PackCandidate & { s: number })[] = [];
+  for (const p of packs) {
+    if (p.materialCode !== q.materialCode || p.status !== "ACTIVE") continue;
+    const compat = packCompatibility(p, q.productShape);
+    if (compat === "INCOMPATIBLE") continue;
+    const base = { packId: p.id, packName: p.name, compatibility: compat, themeMatch: themeMatch(p), s: score(p) };
+    if (p.approvedVersion) out.push({ ...base, versionId: p.approvedVersion.id, versionNumber: p.approvedVersion.versionNumber, usage: "PRODUCTION" });
+    if (p.draftVersion) out.push({ ...base, versionId: p.draftVersion.id, versionNumber: p.draftVersion.versionNumber, usage: "PREVIEW", filled: p.draftVersion.filled, s: base.s - 10 });
+  }
+  return out.sort((a, b) => b.s - a.s).map(({ s: _s, ...c }) => c);
 }
 
 /** Theme of a commercial project's free-text theme (for the resolver). */

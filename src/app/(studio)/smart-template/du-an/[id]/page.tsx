@@ -5,8 +5,11 @@ import { ProjectInfoForm } from "@/components/commercial/project-info-form";
 import { DesignBoard, InputModeSwitch, LibraryPicker, MasterArtworkPicker, SourceUploader, type AssetItem } from "@/components/commercial/source-workspace";
 import { PlannedStep } from "@/components/commercial/smart-template-tabs";
 import { ProjectImagePacks, type ProjectPackRow } from "@/components/commercial/project-image-packs";
-import { resolveImagePack, themeCodeOf } from "@/modules/commercial/image-packs";
-import { listImagePacks, listProjectImagePacks, resolverPacks } from "@/modules/commercial/image-pack-service";
+import { PACK_THEME_LABEL, packCandidates, packCompatibility, resolveImagePack } from "@/modules/commercial/image-packs";
+import { listImagePacks, listProjectImagePacks, toResolverPack } from "@/modules/commercial/image-pack-service";
+import { ThemeSyncPanel, type ThemeVersionView } from "@/components/commercial/theme-sync-panel";
+import { dnaFromPreset, isThemeSource, packQueryFromDna, presetForProjectTheme, themeDnaSchema } from "@/modules/commercial/theme-dna";
+import { listThemeVersions } from "@/modules/commercial/theme-sync";
 import type { MaterialCode } from "@/modules/commercial/constants";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireMember } from "@/lib/auth";
@@ -57,25 +60,38 @@ export default async function CommercialProjectPage({ params }: { params: Promis
     readOnly ? Promise.resolve([]) : listLibraryAssets(supabase, project.id),
     approvedMaterialSizes(supabase, project.materialCodes),
   ]);
-  // ST-A.3: Smart Image Pack Resolver per material of the project (user confirms; never another material).
+  // ST-B: Theme DNA versions (immutable) + the confirmed one; it drives the concept used by the pack resolver.
+  const themeRows = await listThemeVersions(supabase, project.id);
+  const versions: ThemeVersionView[] = themeRows.flatMap((v) => {
+    const parsed = themeDnaSchema.safeParse(v.dna);
+    return parsed.success ? [{ id: v.id, versionNumber: v.versionNumber, origin: v.origin as ThemeVersionView["origin"], createdAt: v.createdAt, dna: parsed.data, sourceAssetIds: v.sourceAssetIds, note: v.note }] : [];
+  });
+  const confirmedTheme = versions.find((v) => v.id === project.themeDnaVersionId) ?? null;
+  // Before a confirmation, the concept is the preset suggested from the project's theme (same as the editor shows).
+  const initialPreset = presetForProjectTheme(project.theme);
+  const conceptQuery = packQueryFromDna(confirmedTheme?.dna ?? dnaFromPreset(initialPreset, project.theme));
+  const conceptLabel = `${conceptQuery.themeCode === "CUSTOM" ? conceptQuery.customTheme : PACK_THEME_LABEL[conceptQuery.themeCode]} (${confirmedTheme ? `chủ đề đã xác nhận v${confirmedTheme.versionNumber}` : "gợi ý từ chủ đề dự án, chưa xác nhận Theme DNA"})`;
+  const productShape = project.productShape ?? confirmedTheme?.dna.productShape ?? null;
+  const themeSources = ws.assets.filter((a) => !a.archivedAt && !a.supersededAt && isThemeSource(a.sourceType));
+
+  // Smart Image Pack Resolver per material of the project (user confirms; never another material).
   const confirmedPacks = await listProjectImagePacks(supabase, project.id);
   const packRows: ProjectPackRow[] = await Promise.all(
     project.materialCodes.map(async (mc): Promise<ProjectPackRow> => {
-      const [rp, cards] = await Promise.all([resolverPacks(supabase, mc), listImagePacks(supabase, mc, false)]);
-      const r = resolveImagePack(rp, { materialCode: mc, themeCode: themeCodeOf(project.theme), customTheme: project.theme, productShape: project.productShape });
-      const shapeOk = (shapes: string[] | undefined) => !project.productShape || !shapes?.length || shapes.includes(project.productShape);
-      const candidates = cards
-        .filter((c) => c.status === "ACTIVE" && c.approvedVersion && shapeOk(((c.compatibility ?? {}) as { shapes?: string[] }).shapes))
-        .map((c) => ({ packId: c.id, packName: c.name, versionId: c.approvedVersion!.id, versionNumber: c.approvedVersion!.versionNumber }));
+      const rp = (await listImagePacks(supabase, mc, false)).map(toResolverPack);
+      const q = { materialCode: mc, ...conceptQuery, productShape };
+      const r = resolveImagePack(rp, q);
       const conf = confirmedPacks.find((c) => c.materialCode === mc);
       return {
         materialCode: mc as MaterialCode,
         suggestion:
           r.kind === "SUGGESTED"
-            ? { kind: "SUGGESTED", rank: r.rank, packId: r.pack.id, packName: r.pack.name, versionId: r.pack.approvedVersion!.id, versionNumber: r.pack.approvedVersion!.versionNumber, reason: r.reason }
+            ? { kind: "SUGGESTED", rank: r.rank, packId: r.pack.id, packName: r.pack.name, versionId: r.pack.approvedVersion!.id, versionNumber: r.pack.approvedVersion!.versionNumber, reason: r.reason, compatibility: packCompatibility(r.pack, productShape) === "MATCH" ? "MATCH" : "UNRESTRICTED" }
             : { kind: r.kind, reason: r.reason },
-        candidates,
-        confirmed: conf ? { packName: conf.pack.name, versionNumber: conf.version.versionNumber, versionStatus: conf.version.status, productionMode: conf.productionMode, patternSyncStatus: conf.patternSyncStatus } : null,
+        candidates: packCandidates(rp, q),
+        confirmed: conf
+          ? { packName: conf.pack.name, versionNumber: conf.version.versionNumber, versionStatus: conf.version.status, productionMode: conf.productionMode, patternSyncStatus: conf.patternSyncStatus, usage: conf.usage }
+          : null,
       };
     }),
   );
@@ -188,22 +204,39 @@ export default async function CommercialProjectPage({ params }: { params: Promis
         </Card>
       </div>
 
-      <Card data-testid="project-packs-card">
+      <Card data-testid="sync-card" id="buoc-03">
         <CardHeader>
-          <CardTitle>03 · Bộ ảnh thương mại (đề xuất theo chất liệu và chủ đề)</CardTitle>
+          <CardTitle>03 · Đồng bộ hình ảnh — chủ đề, bảng màu và bộ ảnh chất liệu</CardTitle>
         </CardHeader>
-        <CardContent>
-          <ProjectImagePacks projectId={project.id} rows={packRows} readOnly={readOnly} />
+        <CardContent className="grid gap-6">
+          <ThemeSyncPanel
+            projectId={project.id}
+            readOnly={readOnly}
+            project={{
+              collectionName: project.collectionName,
+              materialCodes: project.materialCodes,
+              productShape: project.productShape,
+              sizes: initialSizes(project).map((x) => x.label),
+              initialPreset,
+            }}
+            sources={themeSources.map((a) => ({ id: a.id, thumbUrl: a.thumbUrl, filename: a.originalFilename ?? a.id, sourceType: a.sourceType }))}
+            versions={versions}
+            confirmedId={project.themeDnaVersionId}
+            confirmedAt={project.themeConfirmedAt}
+          />
+          <div className="grid gap-2 border-t pt-4" id="buoc-03-bo-anh" data-testid="project-packs-card">
+            <h4 className="text-sm font-semibold">Bộ ảnh chất liệu đề xuất</h4>
+            <ProjectImagePacks projectId={project.id} rows={packRows} readOnly={readOnly} conceptLabel={conceptLabel} />
+          </div>
         </CardContent>
       </Card>
 
       <PlannedStep
-        step="ST-B → ST-E"
-        title="03 · Đồng bộ hình ảnh · 04 · Bộ ảnh thương mại · 05 · QC & Xuất ZIP"
+        step="ST-C → ST-E"
+        title="04 · Bộ ảnh thương mại · 05 · QC & Xuất ZIP"
         scope={[
-          "ST-B: Theme Sync (preset, màu, Manual AI JSON) — không đổi điểm ảnh sản phẩm.",
           "ST-C: 9 ảnh thư viện + 6 ảnh mô tả, M08 ghép mẫu từ các mẫu đã nhóm ở trên.",
-          "ST-E: kiểm tra chất lượng, duyệt và xuất ZIP theo chất liệu.",
+          "ST-E: Smart QC, duyệt nhanh / hàng loạt, chèn logo hàng loạt và xuất ZIP theo chất liệu.",
         ]}
       />
     </div>

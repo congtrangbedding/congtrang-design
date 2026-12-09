@@ -1,3 +1,4 @@
+
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 
 export type Database = {
@@ -800,28 +801,34 @@ isOneToOne: false
                   ]
                 },"CommercialProject": {
                   Row: {
-                    "collectionName": string,"createdAt": string,"createdBy": string | null,"heightCm": number | null,"id": string,"inputMode": string,"materialCodes": (string)[],"productShape": string | null,"revision": number,"sizeNote": string | null,"sizes": NonNullable<Json>,"status": string,"theme": string | null,"updatedAt": string,"widthCm": number | null
+                    "collectionName": string,"createdAt": string,"createdBy": string | null,"heightCm": number | null,"id": string,"inputMode": string,"materialCodes": (string)[],"productShape": string | null,"revision": number,"sizeNote": string | null,"sizes": NonNullable<Json>,"status": string,"theme": string | null,"themeConfirmedAt": string | null,"themeConfirmedBy": string | null,"themeDnaVersionId": string | null,"updatedAt": string,"widthCm": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "collectionName": string,"createdAt"?: string,"createdBy"?: string | null,"heightCm"?: number | null,"id"?: string,"inputMode"?: string,"materialCodes"?: (string)[],"productShape"?: string | null,"revision"?: number,"sizeNote"?: string | null,"sizes"?: NonNullable<Json>,"status"?: string,"theme"?: string | null,"updatedAt"?: string,"widthCm"?: number | null
+                    "collectionName": string,"createdAt"?: string,"createdBy"?: string | null,"heightCm"?: number | null,"id"?: string,"inputMode"?: string,"materialCodes"?: (string)[],"productShape"?: string | null,"revision"?: number,"sizeNote"?: string | null,"sizes"?: NonNullable<Json>,"status"?: string,"theme"?: string | null,"themeConfirmedAt"?: string | null,"themeConfirmedBy"?: string | null,"themeDnaVersionId"?: string | null,"updatedAt"?: string,"widthCm"?: number | null
                   }
                   Update: {
-                    "collectionName"?: string,"createdAt"?: string,"createdBy"?: string | null,"heightCm"?: number | null,"id"?: string,"inputMode"?: string,"materialCodes"?: (string)[],"productShape"?: string | null,"revision"?: number,"sizeNote"?: string | null,"sizes"?: NonNullable<Json>,"status"?: string,"theme"?: string | null,"updatedAt"?: string,"widthCm"?: number | null
+                    "collectionName"?: string,"createdAt"?: string,"createdBy"?: string | null,"heightCm"?: number | null,"id"?: string,"inputMode"?: string,"materialCodes"?: (string)[],"productShape"?: string | null,"revision"?: number,"sizeNote"?: string | null,"sizes"?: NonNullable<Json>,"status"?: string,"theme"?: string | null,"themeConfirmedAt"?: string | null,"themeConfirmedBy"?: string | null,"themeDnaVersionId"?: string | null,"updatedAt"?: string,"widthCm"?: number | null
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "CommercialProject_themeDnaVersionId_fkey"
+      columns: ["themeDnaVersionId"]
+isOneToOne: false
+      referencedRelation: "ThemeDnaVersion"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"CommercialProjectImagePack": {
                   Row: {
-                    "confirmedAt": string,"confirmedBy": string | null,"id": string,"materialCode": string,"patternSyncStatus": string,"productionMode": string,"projectId": string,"selectionReason": string | null,"versionId": string
+                    "confirmedAt": string,"confirmedBy": string | null,"id": string,"materialCode": string,"patternSyncStatus": string,"productionMode": string,"projectId": string,"selectionReason": string | null,"usage": string,"versionId": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "confirmedAt"?: string,"confirmedBy"?: string | null,"id"?: string,"materialCode": string,"patternSyncStatus"?: string,"productionMode"?: string,"projectId": string,"selectionReason"?: string | null,"versionId": string
+                    "confirmedAt"?: string,"confirmedBy"?: string | null,"id"?: string,"materialCode": string,"patternSyncStatus"?: string,"productionMode"?: string,"projectId": string,"selectionReason"?: string | null,"usage"?: string,"versionId": string
                   }
                   Update: {
-                    "confirmedAt"?: string,"confirmedBy"?: string | null,"id"?: string,"materialCode"?: string,"patternSyncStatus"?: string,"productionMode"?: string,"projectId"?: string,"selectionReason"?: string | null,"versionId"?: string
+                    "confirmedAt"?: string,"confirmedBy"?: string | null,"id"?: string,"materialCode"?: string,"patternSyncStatus"?: string,"productionMode"?: string,"projectId"?: string,"selectionReason"?: string | null,"usage"?: string,"versionId"?: string
                   }
                   Relationships: [
                     {
@@ -1687,6 +1694,32 @@ isOneToOne: false
       columns: ["replacesAssetId"]
 isOneToOne: false
       referencedRelation: "SourceAsset"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ThemeDnaVersion": {
+                  Row: {
+                    "basedOnVersionId": string | null,"createdAt": string,"createdBy": string | null,"dna": NonNullable<Json>,"id": string,"note": string | null,"origin": string,"presetCode": string,"projectId": string,"schemaVersion": string,"sourceAssetIds": (string)[],"versionNumber": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "basedOnVersionId"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"dna": NonNullable<Json>,"id"?: string,"note"?: string | null,"origin": string,"presetCode": string,"projectId": string,"schemaVersion": string,"sourceAssetIds"?: (string)[],"versionNumber": number
+                  }
+                  Update: {
+                    "basedOnVersionId"?: string | null,"createdAt"?: string,"createdBy"?: string | null,"dna"?: NonNullable<Json>,"id"?: string,"note"?: string | null,"origin"?: string,"presetCode"?: string,"projectId"?: string,"schemaVersion"?: string,"sourceAssetIds"?: (string)[],"versionNumber"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ThemeDnaVersion_basedOnVersionId_fkey"
+      columns: ["basedOnVersionId"]
+isOneToOne: false
+      referencedRelation: "ThemeDnaVersion"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ThemeDnaVersion_projectId_fkey"
+      columns: ["projectId"]
+isOneToOne: false
+      referencedRelation: "CommercialProject"
       referencedColumns: ["id"]
     }
                   ]

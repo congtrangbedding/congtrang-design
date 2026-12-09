@@ -276,12 +276,13 @@ describe("RLS: V1.2 creative catalog and AI Auto Brief", () => {
   });
 });
 
-describe("RLS: Phase 06 Smart Template tables (ST-A … ST-A.3)", () => {
+describe("RLS: Phase 06 Smart Template tables (ST-A … ST-B)", () => {
   it("every Smart Template table has RLS, member read, no DELETE grant, nothing for anon / non-members", async () => {
     const tables = [
       "CommercialProject", "ProductDesign", "SourceAsset", "MaterialProfile", "MaterialProfileEvent", "MaterialImage", "MaterialClaim",
       "MaterialContentSection", "MaterialSpecification", "MaterialContentEvent",
       "CommercialImagePack", "CommercialImagePackVersion", "CommercialImagePackImage", "CommercialImagePackSlot", "CommercialProjectImagePack",
+      "ThemeDnaVersion",
     ];
     const rows = await rawQuery<{ t: string; rls: boolean; del: boolean; anonSel: boolean; read: boolean }>(
       `SELECT c.relname AS t, c.relrowsecurity AS rls, has_table_privilege('authenticated', c.oid, 'DELETE') AS del,
@@ -296,6 +297,9 @@ describe("RLS: Phase 06 Smart Template tables (ST-A … ST-A.3)", () => {
       expect((await anonClient().from(t as "CommercialProject").select("*").limit(1)).data ?? [], t).toHaveLength(0);
       expect((await ctx.outsider.from(t as "CommercialProject").select("*").limit(1)).data ?? [], t).toHaveLength(0);
     }
+    // ST-B: Theme DNA versions are immutable (insert only).
+    const upd = await rawQuery<{ u: boolean }>(`SELECT has_table_privilege('authenticated', '"ThemeDnaVersion"', 'UPDATE') AS u`);
+    expect(upd[0]!.u).toBe(false);
     const bucket = await rawQuery<{ public: boolean }>(`SELECT public FROM storage.buckets WHERE id = 'homies-commercial'`);
     expect(bucket[0]!.public).toBe(false);
   });

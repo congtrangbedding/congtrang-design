@@ -42,6 +42,8 @@ import {
 } from "@/modules/commercial/projects";
 import type { ImportOptions } from "@/modules/commercial/material-import";
 import type { ManualQc } from "@/modules/commercial/image-packs";
+import type { ThemeColor, ThemeDna, ThemeOrigin } from "@/modules/commercial/theme-dna";
+import { confirmThemeVersion, measureThemePalette, saveThemeVersion, validateThemeJson } from "@/modules/commercial/theme-sync";
 import {
   approveImagePackVersion,
   approveSlotCopy,
@@ -587,13 +589,69 @@ export async function uploadImagePackImageAction(formData: FormData): Promise<Ac
   return { ok: true, reused };
 }
 
-export async function confirmProjectImagePackAction(projectId: string, materialCode: string, versionId: string, mode: "DIRECT_REUSE" | "SMART_PATTERN_SYNC", reason: string | null): Promise<ActionState> {
+export async function confirmProjectImagePackAction(
+  projectId: string,
+  materialCode: string,
+  versionId: string,
+  mode: "DIRECT_REUSE" | "SMART_PATTERN_SYNC",
+  reason: string | null,
+  usage: "PRODUCTION" | "PREVIEW" = "PRODUCTION",
+): Promise<ActionState> {
   const { supabase } = await requireMember();
   try {
-    await confirmProjectImagePack(supabase, { projectId, materialCode, versionId, productionMode: mode, reason });
+    await confirmProjectImagePack(supabase, { projectId, materialCode, versionId, productionMode: mode, reason, usage });
   } catch (e) {
     return toState(e);
   }
   revalidatePath(`/smart-template/du-an/${projectId}`);
+  if (usage === "PREVIEW") return { ok: true, message: "Đã chọn bản nháp để xem trước / chuẩn bị dự án (chưa đủ điều kiện xuất bản)." };
   return { ok: true, message: mode === "DIRECT_REUSE" ? "Đã xác nhận dùng trực tiếp bộ ảnh đã duyệt." : "Đã ghi nhận yêu cầu Smart Pattern Sync (chức năng chưa triển khai; không gọi AI)." };
+}
+
+// ---------------------------------------------------------------------------
+// ST-B Smart Theme Sync (no AI call: presets, local colour measurement, Manual AI JSON import)
+// ---------------------------------------------------------------------------
+export async function measureThemePaletteAction(projectId: string, assetIds: string[]): Promise<ActionState & { dominant?: ThemeColor[]; accent?: ThemeColor[] }> {
+  const { supabase } = await requireMember();
+  try {
+    const r = await measureThemePalette(supabase, projectId, assetIds);
+    return { ok: true, message: `Đã đo màu trên ${r.measured} ảnh (toàn ảnh, gồm cả nền và đạo cụ). Hãy chỉnh lại nếu cần.`, dominant: r.dominant, accent: r.accent };
+  } catch (e) {
+    return toState(e);
+  }
+}
+
+export async function validateThemeJsonAction(text: string): Promise<ActionState & { dna?: ThemeDna }> {
+  await requireMember();
+  try {
+    return { ok: true, message: "JSON hợp lệ. Kiểm tra, chỉnh sửa rồi lưu hoặc xác nhận.", dna: validateThemeJson(text) };
+  } catch (e) {
+    return toState(e);
+  }
+}
+
+export async function saveThemeVersionAction(
+  projectId: string,
+  input: { origin: ThemeOrigin; dna: unknown; sourceAssetIds: string[]; basedOnVersionId: string | null; confirm: boolean },
+): Promise<ActionState & { versionId?: string; versionNumber?: number }> {
+  const { supabase } = await requireMember();
+  let v;
+  try {
+    v = await saveThemeVersion(supabase, projectId, input);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(`/smart-template/du-an/${projectId}`);
+  return { ok: true, message: input.confirm ? `Đã lưu và xác nhận chủ đề v${v.versionNumber}.` : `Đã lưu bản nháp chủ đề v${v.versionNumber}.`, versionId: v.id, versionNumber: v.versionNumber };
+}
+
+export async function confirmThemeVersionAction(projectId: string, versionId: string): Promise<ActionState> {
+  const { supabase } = await requireMember();
+  try {
+    await confirmThemeVersion(supabase, projectId, versionId);
+  } catch (e) {
+    return toState(e);
+  }
+  revalidatePath(`/smart-template/du-an/${projectId}`);
+  return { ok: true, message: "Đã xác nhận phiên bản chủ đề." };
 }

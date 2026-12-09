@@ -8,7 +8,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../src/lib/supabase/database.types";
 import { describeVar, loadScriptEnv, looksLikeSecretKey, requireVar } from "./lib/env";
 
-type Health = { database: boolean; productLines: number; rlsEnabled: boolean; phase02?: boolean; phase03?: boolean; phase04?: boolean; phase05?: boolean; dnaAnalyzer?: boolean; phase051?: boolean; v110?: boolean; v120?: boolean; v130?: boolean; v135?: boolean; smartTemplateA?: boolean; smartTemplateA1?: boolean; smartTemplateA2?: boolean; smartTemplateA3?: boolean; buckets: { id: string; public: boolean }[] };
+type Health = { database: boolean; productLines: number; rlsEnabled: boolean; phase02?: boolean; phase03?: boolean; phase04?: boolean; phase05?: boolean; dnaAnalyzer?: boolean; phase051?: boolean; v110?: boolean; v120?: boolean; v130?: boolean; v135?: boolean; smartTemplateA?: boolean; smartTemplateA1?: boolean; smartTemplateA2?: boolean; smartTemplateA3?: boolean; smartTemplateB?: boolean; buckets: { id: string; public: boolean }[] };
 
 const results: { name: string; ok: boolean; detail?: string }[] = [];
 const record = (name: string, ok: boolean, detail?: string) => results.push({ name, ok, detail });
@@ -51,6 +51,7 @@ async function main() {
     record("Phase 06 ST-A.1 (project sizes, claim sections) migrations applied", h.smartTemplateA1 === true);
     record("Phase 06 ST-A.2 (Material Library V2.0: 24 content groups) migration applied", h.smartTemplateA2 === true);
     record("Phase 06 ST-A.3 (Commercial Image Packs) migration applied", h.smartTemplateA3 === true);
+    record("Phase 06 ST-B (Smart Theme Sync) migration applied", h.smartTemplateB === true);
     for (const id of ["homies-references", "homies-previews", "homies-candidates", "homies-commercial"]) {
       const b = h.buckets.find((x) => x.id === id);
       record(`Bucket ${id} exists and is private`, Boolean(b) && b!.public === false, b ? (b.public ? "PUBLIC!" : "private") : "missing");
