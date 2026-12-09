@@ -44,10 +44,26 @@ export const packTemplateSchema = z
         strength: z.number().min(0).max(1),
       })
       .strict(),
+    /**
+     * PT-01.2: present only while the geometry is the one proposed by Smart Auto Surface Detection (any manual change
+     * of the corners / surface / inset / radius removes it). A low-confidence region is never saved unreviewed.
+     */
+    detection: z
+      .object({
+        version: z.string().min(1).max(40),
+        status: z.enum(["DETECTED", "NEEDS_REVIEW"]),
+        confidence: z.number().min(0).max(1),
+        /** A person confirmed the detected region on the image. */
+        reviewed: z.boolean(),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .superRefine((t, ctx) => {
     if (t.surfaceMode === "POLYGON" && t.polygon.length < 3) ctx.addIssue({ code: "custom", message: "Vùng bề mặt cần ít nhất 3 điểm.", path: ["polygon"] });
+    if (t.detection?.status === "NEEDS_REVIEW" && !t.detection.reviewed)
+      ctx.addIssue({ code: "custom", message: "Vùng tự nhận diện cần kiểm tra lại: hãy kiểm tra trên ảnh và xác nhận trước khi lưu.", path: ["detection"] });
   });
 export type PackTemplate = z.output<typeof packTemplateSchema>;
 

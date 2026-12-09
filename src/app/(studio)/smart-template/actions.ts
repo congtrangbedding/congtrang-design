@@ -45,7 +45,17 @@ import type { ManualQc } from "@/modules/commercial/image-packs";
 import type { ThemeColor, ThemeDna, ThemeOrigin } from "@/modules/commercial/theme-dna";
 import { confirmThemeVersion, measureThemePalette, saveThemeVersion, validateThemeJson } from "@/modules/commercial/theme-sync";
 import { listArtworkChoices, loadLibraryArtwork, type ArtworkChoice } from "@/modules/commercial/artwork-source";
-import { previewTemplate, readArtwork, saveTemplateVersion, setRenderCheck, storeTestRender, type RenderStats } from "@/modules/commercial/pack-template-service";
+import {
+  detectTemplateSurface,
+  previewTemplate,
+  readArtwork,
+  saveTemplateVersion,
+  setRenderCheck,
+  storeTestRender,
+  type RenderStats,
+  type SurfaceDetectResult,
+} from "@/modules/commercial/pack-template-service";
+import { DETECT_STATUS_LABEL } from "@/modules/commercial/surface-detect";
 import {
   approveImagePackVersion,
   approveSlotCopy,
@@ -693,6 +703,19 @@ export async function previewTemplateAction(formData: FormData): Promise<ActionS
     if (!art) return { ok: false, message: "Chọn một artwork thử nghiệm (PNG / JPG / WebP hoặc từ Kho Artwork)." };
     const r = await previewTemplate(supabase, str(formData.get("imageId")) ?? "", jsonField(formData, "config"), jsonField(formData, "placement"), art);
     return { ok: true, message: `Xem trước ${r.stats.width} × ${r.stats.height} px · ${r.stats.fitNote} · ${r.stats.ms} ms · 0 điểm ảnh ngoài vùng bị thay đổi.`, dataUrl: `data:image/png;base64,${r.png.toString("base64")}`, stats: r.stats };
+  } catch (e) {
+    return toState(e);
+  }
+}
+
+/** PT-01.2: Smart Auto Surface Detection (local, no AI call, nothing stored). The result is applied in the editor only. */
+export async function detectSurfaceAction(imageId: string, config: unknown, useHint: boolean): Promise<ActionState & { result?: SurfaceDetectResult }> {
+  const { supabase } = await requireMember();
+  try {
+    const result = await detectTemplateSurface(supabase, imageId, config, { useHint: useHint === true });
+    const d = result.detection;
+    const head = `${DETECT_STATUS_LABEL[d.status]}${d.status === "FAILED" ? "" : ` · độ tin cậy ${Math.round(d.confidence * 100)}%`} · ${result.ms} ms.`;
+    return { ok: d.status !== "FAILED", message: d.status === "FAILED" ? `${head} ${d.notes[0] ?? ""}`.trim() : `${head} Chưa lưu: hãy kiểm tra vùng trên ảnh rồi lưu.`, result };
   } catch (e) {
     return toState(e);
   }

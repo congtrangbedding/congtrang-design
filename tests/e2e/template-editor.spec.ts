@@ -51,6 +51,11 @@ test("Template Editor: corners → preview → save → reload restores → test
   await f06.getByTestId("open-template-editor").click();
   await expect(page.getByTestId("template-editor")).toBeVisible();
   await expect(page.getByTestId("template-state")).toContainText("Chưa có Template");
+  // PT-01.2: manual tools live in "Thiết lập nâng cao" (closed by default).
+  await expect(page.getByTestId("tool-QUAD")).toHaveCount(0);
+  await expect(page.getByTestId("quad-handle-TL")).toHaveCount(0);
+  await page.getByTestId("advanced-toggle").click();
+  await expect(page.getByTestId("tool-QUAD")).toBeVisible();
 
   // Drag the TL corner onto the product corner (100, 528) of 1254 px.
   const svg = page.getByTestId("template-svg");
@@ -102,6 +107,7 @@ test("Template Editor: corners → preview → save → reload restores → test
   expect(Math.abs(saved.quad[2]!.y - 1073 / 1254)).toBeLessThan(0.006);
   await page.reload();
   await expect(page.getByTestId("template-state")).toContainText("Đã lưu: v1");
+  await page.getByTestId("advanced-toggle").click();
   await expect(page.getByTestId("quad-handle-TL")).toBeVisible();
   const box2 = (await page.getByTestId("template-svg").boundingBox())!;
   const tl = (await page.getByTestId("quad-handle-TL").boundingBox())!;

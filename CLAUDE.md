@@ -283,6 +283,11 @@ Plan / status: `docs/smart-template/V1.3_UPGRADE_PLAN.md`, `V1.3_FEATURE_MATRIX.
   Migration `20261218090000_v146_pack_templates.sql` (`CommercialPackTemplate`, insert-only, render check after a stored test render).
 - Rules: never modify the pack image; never AI-redraw text / characters; never stretch an artwork; template versions
   immutable; a replaced source never inherits a template silently; drafts may be used for test renders only; no AI call.
+- PT-01.2 Smart Auto Surface Detection: `surface-detect.ts` (pure: rim scans, RANSAC + refinement, EDGE side, kept
+  corners for sides outside the photo, radius, confidence, `templateFromDetection`, `compareSurfaces`),
+  `pack-template-service.ts#detectTemplateSurface`, optional `detection` metadata in the template (NEEDS_REVIEW needs
+  `reviewed`). Rules: never guess corners outside the photo; never infer the physical ratio; never auto-save; manual
+  geometry change drops the detection label; tests use `tests/helpers/synthetic-mat.ts`.
 
 ## Code map (V1.3.5 Smart Artwork Extractor V2.0)
 

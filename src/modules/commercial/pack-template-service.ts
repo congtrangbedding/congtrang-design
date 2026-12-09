@@ -16,6 +16,7 @@ import { applyHomography } from "@/modules/normalize/geometry";
 import { describeIssues } from "@/modules/dna/manual-json";
 import { transferArtwork } from "./artwork-transfer";
 import { packTemplateSchema, placementSchema, planeToImage, type PackTemplate, type Placement } from "./pack-template";
+import { compareSurfaces, detectSurface, templateFromDetection, type SurfaceComparison, type SurfaceDetection } from "./surface-detect";
 
 export type PackTemplateRow = Tables<"CommercialPackTemplate">;
 const URL_SECONDS = 60 * 60;
@@ -185,6 +186,51 @@ export async function previewTemplate(client: HomiesClient, imageId: string, con
   const p = placementSchema.parse(placement);
   const { bytes } = await sourceBytes(client, imageId);
   return renderOnSource(bytes, artwork, t, p, PREVIEW_SIDE);
+}
+
+/** Detection runs on a copy of at most this side (normalised coordinates apply to the original). */
+export const DETECT_SIDE = 1600;
+
+export type SurfaceDetectResult = {
+  detection: SurfaceDetection;
+  /** Proposed template (current settings kept: product ratio, locks, lighting); null when nothing was detected. */
+  proposal: PackTemplate | null;
+  /** Proposal vs the last saved version of this image (the region a person accepted), when there is one. */
+  comparison: (SurfaceComparison & { versionNumber: number }) | null;
+  /** Rim width in ORIGINAL pixels. */
+  rimSourcePx: number | null;
+  ms: number;
+};
+
+/**
+ * PT-01.2 Smart Auto Surface Detection on the pack image (local, deterministic, no AI call; nothing is stored).
+ * `current` = the editor's current configuration: its product ratio is kept (never measured from the photo); its corners
+ * are used only for sides outside the photo and only when `useHint` (a saved / person-set configuration, never the
+ * default box).
+ */
+export async function detectTemplateSurface(client: HomiesClient, imageId: string, current: unknown, opts: { useHint: boolean } = { useHint: false }): Promise<SurfaceDetectResult> {
+  const base = packTemplateSchema.safeParse(current);
+  if (!base.success) throw new DomainError("Cấu hình hiện tại chưa hợp lệ: hãy khôi phục một phiên bản hoặc tải lại trang.");
+  const started = Date.now();
+  const { bytes } = await sourceBytes(client, imageId);
+  const meta = await sharp(bytes).metadata();
+  const sw = meta.width ?? 0;
+  const sh = meta.height ?? 0;
+  const scale = Math.max(sw, sh) > DETECT_SIDE ? DETECT_SIDE / Math.max(sw, sh) : 1;
+  const buf = scale < 1 ? await sharp(bytes).resize({ width: Math.round(sw * scale), height: Math.round(sh * scale), fit: "fill" }).png().toBuffer() : bytes;
+  const raster = await toRaster(buf);
+  const detection = detectSurface(raster, { productAspect: base.data.productAspect, hintQuad: opts.useHint ? base.data.quad : null });
+  const proposal = templateFromDetection(detection, base.data);
+  let comparison: SurfaceDetectResult["comparison"] = null;
+  if (proposal) {
+    const saved = assertOk(await client.from("CommercialPackTemplate").select("versionNumber, config").eq("imageId", imageId).order("versionNumber", { ascending: false }).limit(1));
+    const ref = saved[0] ? packTemplateSchema.safeParse(saved[0].config) : null;
+    if (ref?.success) {
+      const k = Math.min(1, 600 / Math.max(sw, sh));
+      comparison = { ...compareSurfaces(ref.data, proposal, Math.max(1, Math.round(sw * k)), Math.max(1, Math.round(sh * k)), sw, sh), versionNumber: saved[0]!.versionNumber };
+    }
+  }
+  return { detection, proposal, comparison, rimSourcePx: detection.rimPx === null ? null : Math.round((detection.rimPx / scale) * 10) / 10, ms: Date.now() - started };
 }
 
 /** Full-resolution test render of a SAVED template version, stored once (bucket homies-commercial, key templates/…). */

@@ -11,6 +11,7 @@ commercial image production in this app, start with **ST-A only**.
 | **ST-A.2 FINAL** | Material Library V2.0: 24 content groups, two independent approvals, V1.0 / V2.0 import (3 modes), specifications | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · pushed |
 | **ST-A.3** | Commercial Image Packs V1.0 (layer C: concepts per material, 8 slots, bulk upload, QC, versions, approvals, resolver, two production modes) | ✅ DEPLOYED · migration `20261216090000` applied to SUPPER-APP 2026-12-08 · pushed · founder test 2026-12-09: upload / detection / 800 × 800 derivative / QC saved OK; **approval flow not yet accepted** (blocked by technical verification, by design) |
 | **ST-B** | Smart Theme Sync (U02): Theme DNA versions, 7 presets, local palette, Manual AI JSON, readability, resolver by concept / shape, draft packs for preview only | ✅ DEPLOYED · migration `20261217090000` applied to SUPPER-APP 2026-12-09 (founder approval) · pushed · **V1.4: optional feature** |
+| **V1.4 PT-01.2** | Smart Auto Surface Detection in the Template Editor (local CV, no AI): rim / 4 corners / corner radius / mask / protected rim / confidence; manual tools moved to "Thiết lập nâng cao" | ✅ COMPLETE locally · no migration · not pushed |
 | **V1.4 PT-01.1** | Artwork Upload UX (reusable component, Kho Artwork picker, automatic size / ratio, STRICT template compatibility) | ✅ COMPLETE locally · no migration · not pushed |
 | **V1.4 PT-01** | Artwork Transfer Edition — Template Editor MVP (see `V1.4_ARTWORK_TRANSFER_PLAN.md`) | ✅ DEPLOYED · migration `20261218090000` applied to SUPPER-APP 2026-12-09 · pushed · ⏳ founder visual acceptance on F06 / F01 |
 | ST-C | Renderer, 9 + 6 templates, M08 (U06 + U10 core) | POSTPONED (V1.4) |
@@ -562,3 +563,59 @@ picker search / empty / Escape, reload, nothing uploaded) and `template-editor.s
 incompatible → warning + preview blocked until an explicit choice).
 Found while testing: `@container` (CSS containment) inside the editor's `<fieldset>` collapsed the component to 0 px;
 replaced by a `compact` prop.
+
+## V1.4 PT-01.2 — Smart Auto Surface Detection (2026-12-09)
+
+Note: the "PT-01.2 Neutral Blank" specification referred to by the request was not received in this session, and no
+Neutral Blank photos (Silicon F06 / F01 Neutral Blank) exist locally. Detection was built and measured on the real
+Silicon F06 / F01 originals; the two Neutral Blank photos must be tested by the founder when available.
+
+**What it does** (`src/modules/commercial/surface-detect.ts`, pure TypeScript, deterministic, no AI call, nothing stored):
+- primary cue = the thin black Silicon rim (max(R,G,B), so dark brown text / shadows are not "black"); the large thin
+  dark component gives a seed inside the mat;
+- rough row / column scans (thick dark print areas are crossed, not mistaken for the rim) → RANSAC lines;
+- two-pass refinement in a window around each line: darkest pixel = rim centre, half-level crossings give the inner
+  boundary (print → rim, sub-pixel) and the outer boundary (rim → floor); a side must be a thin rim (image recovers
+  beyond it), lie outside the whole rim (convex hull) and cover ≥ 30 % of the rim extent;
+- a side without a black rim (lit far edge) = most continuous straight colour step anchored on a rim side → "EDGE",
+  always "Cần kiểm tra lại";
+- a side outside the photo is never guessed: corners kept from the current saved / person-set configuration
+  (projected on the visible sides), otherwise FAILED;
+- corner radius fitted in the product plane (local affine fit at a rim corner when a side is outside the photo);
+- confidence = inliers × residual × coverage × rim consistency; DETECTED only with 4 rim sides, no crop, ≥ 0.85.
+- `inner` = printed surface = the perspective mapping quad (edge inset 0, the rim lies outside and is never painted);
+  `outer` = visible outline incl. rim (protected). The physical ratio is never inferred: `productAspect` is kept.
+- OpenCV was not added (no native / 8 MB WASM dependency needed for this cue); SAM / local segmentation not installed
+  (assessment: only worth it for materials without a rim — Bali / Cừu — and still only as a proposal).
+
+**Integration**: `pack-template-service.ts#detectTemplateSurface` (≤ 1600 px copy, comparison with the last saved
+version = the person-accepted mask: IoU / missed / extra / max corner px), `detectSurfaceAction`, optional
+`detection` metadata in `pack-template-1.0` (`{version, status, confidence, reviewed}`; old configs stay valid; schema
+refuses NEEDS_REVIEW without `reviewed`; any manual geometry change removes it). Template Editor: primary button
+"Tự nhận diện mặt thảm" / "Nhận diện lại", statuses Đang nhận diện / Đã nhận diện vùng bề mặt / Cần kiểm tra lại /
+Không nhận diện được, ProcessingStatus, per-side report, mask view, detected outline, undo, review checkbox, version
+badge "Tự nhận diện · x%"; corners / polygon / locks / inset / radius / lighting moved into "Thiết lập nâng cao".
+Nothing is saved automatically; no new navigation item; no migration.
+
+**Results on real photos (local, 1254 px)**
+
+| Photo | Status | Confidence | Time (detection) | Notes |
+|---|---|---|---|---|
+| Silicon F06 original | Đã nhận diện vùng bề mặt | 92 % | ≈ 0.3–0.5 s | 4 rim sides, fit RMS 0.08–0.35 px, rim ≈ 4 px, radius 11.25 %; manual pixel-profile check: boundary within 0.5 px on each side; render 0 px changed outside |
+| Silicon F01 original (no saved config) | Không nhận diện được | — | ≈ 1.0 s | right side outside the photo: not guessed |
+| Silicon F01 original (with PT-01 prototype config as v1) | Cần kiểm tra lại | 55 % | ≈ 1.0–1.6 s | bottom / left = rim, top = colour step (96 %), right = kept corners; vs v1: IoU 97.0 %, missed 2.8 %, extra 0.2 % |
+| Silicon F06 / F01 Neutral Blank | not tested | — | — | photos not available |
+
+Finding: the PT-01 prototype F06 corners (x = 100 px) were 41 px left of the real mat edge (x ≈ 141 px): the prototype
+render painted the floor there. The detected F06 region fixes this.
+
+**Limitations**: needs a thin dark rim (Silicon); Bali / Cừu → FAILED, manual. Assumes the mat is roughly axis-aligned
+(< 45°). Lit far edges without a rim are lower-trust. Cropped photos depend on the kept corners: on F01 the far
+top-left corner shows a small strip of old print with the prototype corners (radius / plane distortion) → must be
+checked or adjusted in "Thiết lập nâng cao". Occluding objects (hands, feet) are not detected: locks stay manual.
+
+**Tests**: unit `surface-detect.test.ts` (5, synthetic mat with known geometry: corners < 2 px, radius, rim
+preserved byte-identical, cropped FAILED / NEEDS_REVIEW, no-rim and black object FAILED, schema), integration
+`surface-detect.test.ts` (stores nothing, source SHA unchanged, compare with saved v1, unreviewed NEEDS_REVIEW refused,
+no AI usage), E2E `surface-detect.spec.ts` (+ `template-editor.spec.ts` opens "Thiết lập nâng cao").
+Synthetic tests never replace the founder's acceptance on real photos.
