@@ -293,6 +293,12 @@ Plan / status: `docs/smart-template/V1.3_UPGRADE_PLAN.md`, `V1.3_FEATURE_MATRIX.
   VERIFIED sizes, `sizesMatchingArtwork`), placement `fit: "EXTEND"` (edge pixels repeated) + `extendAccepted`.
   Rules: never crop automatically; EXTEND only after the analysis (server re-checks) and a person's acceptance before
   storing; never change the template ratio; production staff get no ratio / crop / mask control.
+- PT-01.2 Smart Partial Surface: `surface-detect.ts#reconstructMissingSide` / `narrowByCorners` (one side outside the
+  photo: pinhole camera, unknown focal length, confirmed ratio, horizon above the floor product, traced corner arcs must
+  be circles); statuses DETECTED / PARTIAL / NEEDS_REVIEW / FAILED; `reconstruction.alternatives` for a one-time admin
+  choice. Rules: `quad` = full geometry (may be outside the photo), `polygon` = visible measured mask; never propose an
+  outside corner unless unique on the visible part (≤ 2 %) or a kept configuration agrees; tests use
+  `tests/helpers/synthetic-mat.ts#cameraQuad` (physically consistent perspective).
 
 ## Code map (V1.3.5 Smart Artwork Extractor V2.0)
 

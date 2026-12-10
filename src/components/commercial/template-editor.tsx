@@ -62,9 +62,12 @@ const SIDE_SOURCE_TEXT = (r: SideReport) =>
     ? `viền tối (${r.inliers}/${r.samples} điểm khớp, sai số ${r.rmsPx ?? "—"} px)`
     : r.source === "EDGE"
       ? "không có viền tối — theo đường đổi màu, cần kiểm tra"
-      : r.source === "HINT"
-        ? "nằm ngoài khung ảnh — giữ góc hiện tại"
-        : "không thấy trong ảnh";
+      : r.source === "PERSPECTIVE"
+        ? "nằm ngoài khung ảnh — dựng theo phối cảnh từ 3 cạnh đo được và tỷ lệ đã xác nhận"
+        : r.source === "HINT"
+          ? "nằm ngoài khung ảnh — giữ góc hiện tại"
+          : "không thấy trong ảnh";
+const RECON_MODE_TEXT = { UNIQUE: "xác định duy nhất", KEPT: "khớp cấu hình đã thiết lập", ESTIMATE: "nhiều nghiệm — cần xác nhận" } as const;
 
 const parse = (raw: unknown): PackTemplate | null => {
   const r = packTemplateSchema.safeParse(raw);
@@ -106,7 +109,8 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous, m
   const panRef = useRef<{ x: number; y: number; sl: number; st: number } | null>(null);
   const W = image.width;
   const H = image.height;
-  const pad = Math.round(Math.max(W, H) * 0.15);
+  // Room around the photo for corners outside the frame (cut surfaces), up to one image side.
+  const pad = Math.round(Math.max(W, H) * Math.min(1, Math.max(0.15, ...t.quad.map((p) => Math.max(-p.x, p.x - 1, -p.y, p.y - 1) + 0.05))));
 
   const templateRefs = useMemo(() => [{ id: "current", label: "Template đang mở", productAspect: t.productAspect }], [t.productAspect]);
   const artCompat = art ? checkCompatibility(art, templateRefs)[0]! : null;
@@ -276,15 +280,22 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous, m
     setResult(null);
     setMsg({ ok: true, message: "Đã hoàn tác kết quả nhận diện; cấu hình trước đó được giữ nguyên." });
   };
+  /** One-time admin choice between the perspectives consistent with a cut surface (keeps the detection label). */
+  const pickPerspective = (q: PackTemplate["quad"]) => {
+    setT((x) => ({ ...x, quad: q.map((p) => ({ x: Math.max(-2, Math.min(3, p.x)), y: Math.max(-2, Math.min(3, p.y)) })) as PackTemplate["quad"], detection: x.detection ? { ...x.detection, reviewed: false } : x.detection }));
+    setDirty(true);
+    setResult(null);
+  };
   const setReviewed = (reviewed: boolean) => setT((x) => (x.detection ? { ...x, detection: { ...x.detection, reviewed } } : x));
   const save = () =>
     start(async () => {
       // Saving a detected region is the person's acceptance; a NEEDS_REVIEW region needs the explicit check first.
-      const cfg: PackTemplate = t.detection && (t.detection.status === "DETECTED" || t.detection.reviewed) ? { ...t, detection: { ...t.detection, reviewed: true } } : t;
+      const cfg: PackTemplate = t.detection && (t.detection.status === "DETECTED" || t.detection.status === "PARTIAL" || t.detection.reviewed) ? { ...t, detection: { ...t.detection, reviewed: true } } : t;
       const r = await saveTemplateVersionAction(imageId, cfg, baseId, note || null);
       setMsg(r);
       if (r.ok && r.id) {
         setT(cfg);
+        setHintable(true); // a person-set configuration now exists: kept corners may guide the next detection
         setBeforeDetect(null);
         setBaseId(r.id);
         setDirty(false);
@@ -467,7 +478,7 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous, m
             {detecting ? (
               <Badge variant="outline" data-testid="detect-status">Đang nhận diện</Badge>
             ) : det ? (
-              <Badge variant={det.detection.status === "DETECTED" ? (t.detection ? "success" : "outline") : det.detection.status === "NEEDS_REVIEW" ? "warning" : "destructive"} data-testid="detect-status">
+              <Badge variant={det.detection.status === "DETECTED" || det.detection.status === "PARTIAL" ? (t.detection ? "success" : "outline") : det.detection.status === "NEEDS_REVIEW" ? "warning" : "destructive"} data-testid="detect-status">
                 {det.detection.status !== "FAILED" && !t.detection ? "Đã chỉnh tay sau nhận diện" : DETECT_STATUS_LABEL[det.detection.status]}
               </Badge>
             ) : t.detection ? (
@@ -519,6 +530,37 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous, m
                     Viền bảo vệ ≈ {det.rimSourcePx ?? "—"} px · bo góc {det.detection.cornerRadius !== null ? `${(det.detection.cornerRadius * 100).toFixed(1)}%` : "giữ giá trị hiện tại"} · tỷ lệ nhìn trên ảnh{" "}
                     {det.detection.apparentAspect ?? "—"} (phối cảnh — không dùng làm tỷ lệ thật; giữ {t.productAspect} đã xác nhận)
                   </p>
+                  {det.detection.reconstruction ? (
+                    <div className="grid gap-1 rounded border bg-background p-2" data-testid="detect-perspective">
+                      <p>
+                        Bề mặt bị cắt: cạnh {SIDE_LABEL[det.detection.reconstruction.side]} ngoài khung · phối cảnh{" "}
+                        <strong data-testid="detect-perspective-mode">{RECON_MODE_TEXT[det.detection.reconstruction.mode]}</strong> · phần nhìn thấy lệch ≤ {det.detection.reconstruction.ambiguityPx} px giữa các
+                        tiêu cự hợp lệ ({det.detection.reconstruction.focalRange[0]}–{det.detection.reconstruction.focalRange[1]} × cạnh ảnh)
+                        {det.detection.reconstruction.arcRmsPx !== null ? ` · góc bo khớp cung tròn ${det.detection.reconstruction.arcRmsPx} px` : ""}
+                      </p>
+                      <p className="text-muted-foreground">
+                        Khung cam = hình học đầy đủ của thảm (4 góc phối cảnh, có thể nằm ngoài ảnh); vùng xanh = phần mặt in nhìn thấy (chỉ phần này được thay họa tiết, phần Artwork
+                        ngoài khung bị khung ảnh che tự nhiên).
+                      </p>
+                      {det.detection.reconstruction.mode === "ESTIMATE" && det.detection.reconstruction.alternatives.length > 1 && t.detection && !readOnly ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>Chọn phối cảnh đúng (một lần, quản trị viên):</span>
+                          {det.detection.reconstruction.alternatives.map((q, i) => (
+                            <Button
+                              key={i}
+                              type="button"
+                              size="sm"
+                              variant={t.quad.every((p, j) => Math.abs(p.x - q[j]!.x) < 1e-4 && Math.abs(p.y - q[j]!.y) < 1e-4) ? "default" : "outline"}
+                              onClick={() => pickPerspective(q)}
+                              data-testid={`persp-option-${i}`}
+                            >
+                              {i === 0 ? "Tham chiếu" : `Phương án ${i + 1}`}
+                            </Button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {det.comparison ? (
                     <p data-testid="detect-compare">
                       So với v{det.comparison.versionNumber} đã lưu: trùng {(det.comparison.iou * 100).toFixed(1)}% · bỏ sót {(det.comparison.missedShare * 100).toFixed(1)}% · lấn ra{" "}
@@ -544,7 +586,10 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous, m
           {t.detection?.status === "NEEDS_REVIEW" && !readOnly ? (
             <label className="flex items-start gap-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs" data-testid="detect-review">
               <input type="checkbox" checked={t.detection.reviewed} onChange={(e) => setReviewed(e.target.checked)} data-testid="detect-reviewed" className="mt-0.5" />
-              <span>Tôi đã kiểm tra vùng nhận diện trên ảnh (bật “Xem mask”, phóng to các góc và mép). Vùng có độ tin cậy thấp không được lưu nếu chưa xác nhận.</span>
+              <span>
+                Tôi đã kiểm tra vùng nhận diện và phối cảnh trên ảnh (bật “Xem mask”, phóng to các góc và mép; với bề mặt bị cắt: xem thử Artwork theo phối cảnh đã chọn). Vùng chưa
+                xác định chắc chắn không được lưu nếu chưa xác nhận; sau khi lưu, nhân viên sản xuất dùng lại cấu hình này, không phải làm lại.
+              </span>
             </label>
           ) : null}
         </section>

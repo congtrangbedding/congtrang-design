@@ -52,7 +52,7 @@ export const packTemplateSchema = z
     detection: z
       .object({
         version: z.string().min(1).max(40),
-        status: z.enum(["DETECTED", "NEEDS_REVIEW"]),
+        status: z.enum(["DETECTED", "PARTIAL", "NEEDS_REVIEW"]),
         confidence: z.number().min(0).max(1),
         /** A person confirmed the detected region on the image. */
         reviewed: z.boolean(),
@@ -64,7 +64,7 @@ export const packTemplateSchema = z
   .superRefine((t, ctx) => {
     if (t.surfaceMode === "POLYGON" && t.polygon.length < 3) ctx.addIssue({ code: "custom", message: "Vùng bề mặt cần ít nhất 3 điểm.", path: ["polygon"] });
     if (t.detection?.status === "NEEDS_REVIEW" && !t.detection.reviewed)
-      ctx.addIssue({ code: "custom", message: "Vùng tự nhận diện cần kiểm tra lại: hãy kiểm tra trên ảnh và xác nhận trước khi lưu.", path: ["detection"] });
+      ctx.addIssue({ code: "custom", message: "Vùng tự nhận diện cần xác nhận phối cảnh: hãy kiểm tra trên ảnh và xác nhận trước khi lưu.", path: ["detection"] });
   });
 export type PackTemplate = z.output<typeof packTemplateSchema>;
 

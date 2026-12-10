@@ -36,7 +36,7 @@ test("Smart Auto Fit: extension proposed + accepted, frame blocked, production v
   await page.getByTestId("product-aspect").fill("1.609");
   await expect(page.getByTestId("ratio-check")).toBeVisible();
   await page.getByTestId("auto-detect-run").click();
-  await expect(page.getByTestId("detect-status")).toHaveText("Đã nhận diện vùng bề mặt", { timeout: 30_000 });
+  await expect(page.getByTestId("detect-status")).toHaveText("Đã nhận diện toàn bộ bề mặt", { timeout: 30_000 });
   await page.getByTestId("template-save").click();
   await expect(page.getByTestId("template-message")).toContainText("phiên bản 1", { timeout: 15_000 });
 

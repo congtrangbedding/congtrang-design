@@ -11,6 +11,7 @@ commercial image production in this app, start with **ST-A only**.
 | **ST-A.2 FINAL** | Material Library V2.0: 24 content groups, two independent approvals, V1.0 / V2.0 import (3 modes), specifications | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · pushed |
 | **ST-A.3** | Commercial Image Packs V1.0 (layer C: concepts per material, 8 slots, bulk upload, QC, versions, approvals, resolver, two production modes) | ✅ DEPLOYED · migration `20261216090000` applied to SUPPER-APP 2026-12-08 · pushed · founder test 2026-12-09: upload / detection / 800 × 800 derivative / QC saved OK; **approval flow not yet accepted** (blocked by technical verification, by design) |
 | **ST-B** | Smart Theme Sync (U02): Theme DNA versions, 7 presets, local palette, Manual AI JSON, readability, resolver by concept / shape, draft packs for preview only | ✅ DEPLOYED · migration `20261217090000` applied to SUPPER-APP 2026-12-09 (founder approval) · pushed · **V1.4: optional feature** |
+| **V1.4 PT-01.2 Smart Partial Surface** | Cut / close-up photos: the side outside the photo reconstructed in perspective (3 measured sides + confirmed ratio + traced corners), visible mask vs full geometry, statuses DETECTED / PARTIAL / NEEDS_REVIEW / FAILED, one-time admin choice when not unique | ✅ COMPLETE locally (2026-12-10) · no migration · not pushed · ⏳ founder acceptance on production |
 | **V1.4 PT-01.2 refinement** | Auto Corner Refinement (traced printed-surface outline per rounded corner, separate from the 4 perspective points) + Smart Auto Fit (EXACT / EXTEND background / NONE with reasons, verified-size ratio check, other compatible templates; production step without choices) | ✅ DEPLOYED technically (2026-12-10, no migration) · ⏳ commercial quality NOT yet accepted by the founder |
 | **V1.4 PT-01.2** | Smart Auto Surface Detection in the Template Editor (local CV, no AI): rim / 4 corners / corner radius / mask / protected rim / confidence; manual tools moved to "Thiết lập nâng cao" | ✅ COMPLETE locally · no migration · not pushed |
 | **V1.4 PT-01.1** | Artwork Upload UX (reusable component, Kho Artwork picker, automatic size / ratio, STRICT template compatibility) | ✅ COMPLETE locally · no migration · not pushed |
@@ -682,3 +683,56 @@ the founder's acceptance on production:
 - Smart Auto Fit extends the background only under the safe conditions (simple edge, no frame / text at the edge,
   ≤ 10 % per side); otherwise STRICT blocks with reasons.
 PT-02 not started.
+
+
+## V1.4 PT-01.2 — Smart Partial Surface Detection (2026-12-10)
+
+Founder acceptance on production: F06 works (DETECTED, 164-point mask, render OK); F01 (right side outside the photo,
+two right corners invisible, top side without a clear dark rim) was refused ("Không nhận diện được" → manual setup).
+
+**What changed** (`surface-detect.ts`, same pipeline, no new engine, no AI):
+- **Four separate notions**: visible surface mask (`outline` → `polygon`, measured, clipped to the photo); full product
+  geometry (`quad`, the 4 perspective points, may lie outside the photo — schema range −2…3); physical ratio
+  (`productAspect`, confirmed by a person, never measured); perspective (focal range + horizon, reported).
+- **Perspective reconstruction of ONE side outside the photo** (`reconstructMissingSide`): pinhole camera, square pixels,
+  principal point at the centre, focal length unknown. The two measured adjacent sides give v1; the opposite measured
+  side passes through v2 with v1 ⟂ v2 for the camera; the confirmed ratio fixes the missing side; projected back.
+  Every focal length 0.55–10 × image side is tried; a candidate is kept only when (a) the missing side AND the start of
+  its rounded corners are outside the photo (the photo shows the adjacent sides straight up to the frame), (b) the
+  horizon lies above the mat (product on a floor, upright photo — this removed a "camera under the plane" solution on
+  F01), (c) all corners in front of the camera, convex quad.
+- **Choice between perspectives by the rounded corners** (`narrowByCorners`): the traced corner arcs must be circles of
+  one radius in the product plane; geometries whose residual is not clearly worse than the best stay candidates (band =
+  max(χ²₁ 95 % band, 1.15 × best + 0.03 px) — real photos fit circles to ≈ 0.3–0.45 px only, measured on F06), fine pass
+  at ≈ 0.8 % focal steps. Unique = visible artwork points move ≤ 2 % of the shorter image side between all candidates.
+- **Statuses**: DETECTED ("Đã nhận diện toàn bộ bề mặt"), PARTIAL ("Đã nhận diện bề mặt bị cắt": unique reconstruction,
+  or a kept configuration consistent with the measurements; confidence over the measured sides ≥ 0.85), NEEDS_REVIEW
+  ("Cần xác nhận phối cảnh": reference + 1–2 alternatives, one-time admin choice + check before saving), FAILED ("Không đủ
+  dữ liệu", e.g. no confirmed ratio). Never auto-saved; NEEDS_REVIEW never saved unreviewed (schema).
+- **Kept configuration**: an admin's saved perspective that is consistent with the measured sides is kept on the next
+  detection (PARTIAL, "khớp cấu hình đã thiết lập") — production staff never redo it. A unique corner-based
+  reconstruction wins over an inconsistent old configuration.
+- **Detection fixes**: a colour-step side crossed by the continuing rim of a neighbouring side is a print edge, not the
+  mat side (false "right side" on a brown disk); corners next to a side without a black rim also accept a thin LIT rim
+  (relative dip ≥ 60 levels, ≤ 70 % of the inside) — F01 TL corner now traced (the model arc left old print visible);
+  partly traced corners (≥ 40 % rays) help choosing the perspective but are not used for the mask.
+- **Artwork transfer** unchanged: the artwork is mapped on the full geometry (cover, never stretched), only the visible
+  mask is replaced, the part outside the photo is simply cut by the frame.
+- **Editor**: "Bề mặt bị cắt" panel (side, mode, ambiguity, focal range, arc fit), perspective options (`persp-option-i`)
+  for an admin when not unique, canvas margin grows to show corners outside the photo.
+
+**Results** (local, no AI; 1254 px photos):
+- Synthetic mats from a REAL camera projection (`cameraQuad`), right side cut: f 0.85 / 1.6 / 4 → PARTIAL, unique;
+  visible artwork within 3.4–5.9 px of the true mapping; visible mask IoU > 0.99.
+- F01 Silicon (local copy of the photo): left / bottom rim, top colour step (96 %), right side reconstructed; TL and BL
+  corners traced (old print gone at TL); the two corners do not fit circles well (≈ 1 px) and the perspective stays
+  ambiguous (visible artwork moves 140–360 px between candidates depending on the declared ratio 1.5 / 1.609 / 1.872) →
+  NEEDS_REVIEW with reference + alternatives; after the admin's choice + save the next detection is PARTIAL (kept).
+- F06 regression: unchanged (DETECTED 0.917, 4 corners traced, same corners / radius).
+
+**Limitations**: only ONE side outside the photo (two or more → kept corners / manual setup as before); needs the
+confirmed ratio (no ratio → "Không đủ dữ liệu"); assumes a floor product in an upright photo, square pixels and a
+centred principal point (cropped / tilted-lens photos may be ambiguous); AI-generated photos may not follow one exact
+perspective (F01: corner arcs ≈ 1 px from circles) → the admin choice; small mats (short side with < 20 rim samples)
+still fail; the 2 % uniqueness tolerance is a design choice (the true mapping was within 0.5 % on synthetic photos);
+ghost pattern of the old print on light artworks (lighting layer, PT-01) unchanged.

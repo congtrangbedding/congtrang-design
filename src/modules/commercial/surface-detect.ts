@@ -28,13 +28,19 @@ import { applyHomography, homography, type Pt, type Raster } from "@/modules/nor
 import { surfaceCoverage } from "./artwork-transfer";
 import { invert3, roundedRectDistance, type PackTemplate } from "./pack-template";
 
-export const SURFACE_DETECT_VERSION = "surface-detect-1.0" as const;
-export const DETECT_STATUSES = ["DETECTED", "NEEDS_REVIEW", "FAILED"] as const;
+export const SURFACE_DETECT_VERSION = "surface-detect-1.1" as const;
+/**
+ * DETECTED = whole surface in the photo; PARTIAL = surface cut by the photo, the missing side reconstructed uniquely
+ * (or a kept configuration consistent with the measured geometry); NEEDS_REVIEW = a person confirms the perspective
+ * once; FAILED = not enough data.
+ */
+export const DETECT_STATUSES = ["DETECTED", "PARTIAL", "NEEDS_REVIEW", "FAILED"] as const;
 export type DetectStatus = (typeof DETECT_STATUSES)[number];
 export const DETECT_STATUS_LABEL: Record<DetectStatus, string> = {
-  DETECTED: "Đã nhận diện vùng bề mặt",
-  NEEDS_REVIEW: "Cần kiểm tra lại",
-  FAILED: "Không nhận diện được",
+  DETECTED: "Đã nhận diện toàn bộ bề mặt",
+  PARTIAL: "Đã nhận diện bề mặt bị cắt",
+  NEEDS_REVIEW: "Cần xác nhận phối cảnh",
+  FAILED: "Không đủ dữ liệu",
 };
 /** Below this the result is never DETECTED. */
 export const DETECT_CONFIDENCE_OK = 0.85;
@@ -43,8 +49,11 @@ export type Quad = [Pt, Pt, Pt, Pt];
 export type SideKey = "top" | "right" | "bottom" | "left";
 export const SIDES: SideKey[] = ["top", "right", "bottom", "left"];
 export const SIDE_LABEL: Record<SideKey, string> = { top: "trên", right: "phải", bottom: "dưới", left: "trái" };
-/** RIM = dark rim measured; EDGE = colour step (no rim, lower trust); HINT = outside the photo, current corners kept. */
-export type SideSource = "RIM" | "EDGE" | "HINT" | "NONE";
+/**
+ * RIM = dark rim measured; EDGE = colour step (no rim, lower trust); PERSPECTIVE = outside the photo, reconstructed from
+ * the three measured sides + the confirmed ratio; HINT = outside the photo, current corners kept.
+ */
+export type SideSource = "RIM" | "EDGE" | "PERSPECTIVE" | "HINT" | "NONE";
 export type SideReport = { source: SideSource; samples: number; inliers: number; rmsPx: number | null };
 
 export type SurfaceDetection = {
@@ -72,13 +81,32 @@ export type SurfaceDetection = {
   /** Width / height measured on the image (perspective, NOT the physical ratio). */
   apparentAspect: number | null;
   cropped: boolean;
+  /** Side outside the photo reconstructed in perspective (null when none / not possible). */
+  reconstruction: {
+    side: SideKey;
+    focalRange: [number, number];
+    ambiguityPx: number;
+    mode: "UNIQUE" | "KEPT" | "ESTIMATE";
+    /** Arc residual of the traced corners (px) when they were used to choose the perspective. */
+    arcRmsPx: number | null;
+    /**
+     * ESTIMATE only: full geometries (normalised TL TR BR BL) spanning the consistent range, for a one-time choice by
+     * an admin (reference first). Never applied automatically.
+     */
+    alternatives: Quad[];
+  } | null;
   notes: string[];
   width: number;
   height: number;
 };
 
 const DARK = 46; // max(R, G, B) below this = black rim
-const RIM_MAX = 62; // darkest pixel of a (possibly 1-px, anti-aliased) rim cross-section must be below this
+const RIM_MAX = 62;
+/**
+ * A reconstructed side is "unique" when, between all geometries still consistent with the measurements, visible artwork
+ * points move at most this share of the shorter image side (≈ the 1.5–2 % ratio tolerance used elsewhere).
+ */
+const AMBIGUITY_OK = 0.02; // darkest pixel of a (possibly 1-px, anti-aliased) rim cross-section must be below this
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const round = (v: number, d = 4) => Math.round(v * 10 ** d) / 10 ** d;
 const median = (a: number[]) => {
@@ -207,6 +235,256 @@ function clipToFrame(poly: Pt[], W: number, H: number): Pt[] {
   return out;
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Partial surface: perspective reconstruction of ONE side outside the photo (PT-01.2 Smart Partial Surface Detection).
+//
+// Pinhole camera, square pixels, principal point at the image centre, focal length f UNKNOWN. The two measured sides
+// adjacent to the missing one meet at the vanishing point v1; the opposite (measured) side passes through v2, which must
+// be orthogonal to v1 for the camera (v1ᵀ ω v2 = 0, ω = K⁻ᵀK⁻¹). With the confirmed physical ratio the missing side is
+// then fixed in the product plane and projected back. Every f in a wide plausible range (≈ 22–400 mm equivalent) is
+// tried; a corner outside the photo is only proposed when all consistent f values give the same picture of the VISIBLE
+// part (otherwise the geometry is not unique and a person confirms it once). Nothing here is learned or guessed from
+// pixels outside the photo.
+// ---------------------------------------------------------------------------------------------------------------------
+type V3 = [number, number, number];
+const cross3 = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot3 = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit3 = (a: V3): V3 => {
+  const n = Math.hypot(a[0], a[1], a[2]);
+  return [a[0] / n, a[1] / n, a[2] / n];
+};
+const homLine = (l: Line): V3 => [l.nx, l.ny, -l.c];
+
+/** Missing-side corners for one focal length, in the order of `CORNER_SIDES`; null when inconsistent. */
+function reconstructForFocal(lines: Record<SideKey, Line | undefined>, missing: SideKey, aspect: number, f: number, W: number, H: number, inside: Pt, rhoFrac = 0.05): Quad | null {
+  const opp = OPPOSITE[missing];
+  const [a1, a2] = ADJ[missing];
+  const La1 = lines[a1];
+  const La2 = lines[a2];
+  const Lo = lines[opp];
+  if (!La1 || !La2 || !Lo) return null;
+  const cx = W / 2;
+  const cy = H / 2;
+  const v1 = cross3(homLine(La1), homLine(La2));
+  const wv1: V3 = [v1[0] - cx * v1[2], v1[1] - cy * v1[2], -cx * v1[0] - cy * v1[1] + (cx * cx + cy * cy + f * f) * v1[2]];
+  const v2 = cross3(homLine(Lo), wv1);
+  const kinv = (v: V3): V3 => [(v[0] - cx * v[2]) / f, (v[1] - cy * v[2]) / f, v[2]];
+  const d1 = unit3(kinv(v1));
+  const d2 = unit3(kinv(v2));
+  if (![...d1, ...d2].every(Number.isFinite)) return null;
+  const n = cross3(d1, d2);
+  const onPlane = (p: Pt): V3 | null => {
+    const ray: V3 = [(p.x - cx) / f, (p.y - cy) / f, 1];
+    const k = dot3(n, ray);
+    return Math.abs(k) < 1e-12 ? null : [ray[0] / k, ray[1] / k, ray[2] / k];
+  };
+  const P0 = intersect(Lo, La1);
+  const P1 = intersect(Lo, La2);
+  if (!P0 || !P1) return null;
+  const X0 = onPlane(P0);
+  const X1 = onPlane(P1);
+  const Xi = onPlane(inside);
+  if (!X0 || !X1 || !Xi || Math.sign(X0[2]) !== Math.sign(X1[2]) || Math.sign(X0[2]) !== Math.sign(Xi[2])) return null;
+  const h = Math.hypot(X1[0] - X0[0], X1[1] - X0[1], X1[2] - X0[2]);
+  const ext = HORIZONTAL[missing] ? h / aspect : h * aspect; // opposite side = height for left / right, width for top / bottom
+  const sg = Math.sign(dot3([Xi[0] - X0[0], Xi[1] - X0[1], Xi[2] - X0[2]], d1));
+  if (!sg || !(h > 0)) return null;
+  const proj = (X: V3): Pt | null => (Math.sign(X[2]) !== Math.sign(X0[2]) || Math.abs(X[2]) < 1e-12 ? null : { x: (f * X[0]) / X[2] + cx, y: (f * X[1]) / X[2] + cy });
+  // Floor product, upright photo: the plane's horizon (v1–v2) must lie ABOVE the mat; a horizon below it would mean a
+  // camera under the plane (a ceiling), which is not a product lying on a floor.
+  const horizon = cross3(v1, v2);
+  if (Math.abs(horizon[1]) > 1e-9 * Math.hypot(horizon[0], horizon[1], horizon[2])) {
+    const yh = -(horizon[0] * inside.x + horizon[2]) / horizon[1];
+    if (Math.abs(horizon[1]) > 0.2 * Math.hypot(horizon[0], horizon[1]) && Number.isFinite(yh) && yh > Math.min(P0.y, P1.y)) return null;
+  }
+  const Q0 = proj([X0[0] + sg * ext * d1[0], X0[1] + sg * ext * d1[1], X0[2] + sg * ext * d1[2]]);
+  const Q1 = proj([X1[0] + sg * ext * d1[0], X1[1] + sg * ext * d1[1], X1[2] + sg * ext * d1[2]]);
+  if (!Q0 || !Q1) return null;
+  // The reconstructed side must really be outside the photo (a side inside the frame would have been measured), and so
+  // must the start of its rounded corners: the photo shows the adjacent sides straight up to the frame.
+  const rho = rhoFrac * Math.min(h, ext); // corner radius = fraction of the shorter physical side
+  const T0 = proj([X0[0] + sg * Math.max(0, ext - rho) * d1[0], X0[1] + sg * Math.max(0, ext - rho) * d1[1], X0[2] + sg * Math.max(0, ext - rho) * d1[2]]);
+  const T1 = proj([X1[0] + sg * Math.max(0, ext - rho) * d1[0], X1[1] + sg * Math.max(0, ext - rho) * d1[1], X1[2] + sg * Math.max(0, ext - rho) * d1[2]]);
+  if (!T0 || !T1) return null;
+  for (const [A0, A1] of [[Q0, Q1], [T0, Q0], [T1, Q1]] as const)
+    for (let k = 0; k <= 20; k++) {
+      const p = { x: A0.x + ((A1.x - A0.x) * k) / 20, y: A0.y + ((A1.y - A0.y) * k) / 20 };
+      if (p.x > 2 && p.y > 2 && p.x < W - 2 && p.y < H - 2) return null;
+    }
+  const quad = CORNER_SIDES.map(([s, t]) => {
+    if (s !== missing && t !== missing) return intersect(lines[s]!, lines[t]!);
+    const other = s === missing ? t : s;
+    return other === a1 ? Q0 : Q1;
+  });
+  if (quad.some((p) => !p)) return null;
+  const q = quad as Quad;
+  const cr = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const signs = [0, 1, 2, 3].map((i) => Math.sign(cr(q[i]!, q[(i + 1) % 4]!, q[(i + 2) % 4]!)));
+  return signs.every((x) => x === signs[0]) && signs[0] !== 0 ? q : null;
+}
+
+/** Largest image displacement (px) of artwork points that are visible in the photo, between two full geometries. */
+function visibleDrift(a: Quad, b: Quad, W: number, H: number): number {
+  const unitSq = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+  const Ha = homography(unitSq, a);
+  const Hb = homography(unitSq, b);
+  let m = 0;
+  for (let i = 0; i <= 40; i++)
+    for (let j = 0; j <= 40; j++) {
+      const pa = applyHomography(Ha, { x: i / 40, y: j / 40 });
+      if (!(pa.x >= 0 && pa.y >= 0 && pa.x <= W && pa.y <= H)) continue;
+      const pb = applyHomography(Hb, { x: i / 40, y: j / 40 });
+      m = Math.max(m, Math.hypot(pa.x - pb.x, pa.y - pb.y));
+    }
+  return m;
+}
+
+export type PerspectiveReconstruction = {
+  side: SideKey;
+  /** Reference full geometry (median consistent focal length), px of the analysed image. */
+  quad: Quad;
+  /** Consistent focal lengths, as a factor of the longer image side. */
+  focalRange: [number, number];
+  /** Largest displacement of a visible artwork point between consistent focal lengths (px of the analysed image). */
+  ambiguityPx: number;
+  /** All consistent geometries (for comparing a kept configuration) and their focal factors. */
+  family: Quad[];
+  focals: number[];
+  /** Arc residual (px) of the traced corners for the retained focal lengths, when corners were used. */
+  arcRmsPx?: number;
+  lines: Record<SideKey, Line | undefined>;
+  inside: Pt;
+};
+
+const FOCAL_FACTORS = Array.from({ length: 48 }, (_, k) => Math.exp(Math.log(0.55) + ((Math.log(10) - Math.log(0.55)) * k) / 47));
+
+function reconstructMissingSide(lines: Record<SideKey, Line | undefined>, missing: SideKey, aspect: number, W: number, H: number, inside: Pt): PerspectiveReconstruction | null {
+  const L = Math.max(W, H);
+  const ok: { f: number; q: Quad }[] = [];
+  for (const k of FOCAL_FACTORS) {
+    const q = reconstructForFocal(lines, missing, aspect, k * L, W, H, inside);
+    if (q) ok.push({ f: k, q });
+  }
+  if (!ok.length) return null;
+  const ref = ok[Math.floor(ok.length / 2)]!;
+  const ambiguityPx = Math.max(0, ...ok.map((o) => visibleDrift(ref.q, o.q, W, H)));
+  return { side: missing, quad: ref.q, focalRange: [round(ok[0]!.f, 2), round(ok[ok.length - 1]!.f, 2)], ambiguityPx: round(ambiguityPx, 1), family: ok.map((o) => o.q), focals: ok.map((o) => o.f), lines, inside };
+}
+
+/**
+ * Image distance (px) from traced corner points to the rounded corner of radius rr (fraction of the shorter side) of the
+ * product plane mapped by `q`; best rr per geometry. Uses only corners inside the photo with a traced boundary.
+ */
+function arcResidual(q: Quad, aspect: number, traced: Pt[][]): { rms: number; n: number } | null {
+  const Hq = homography([{ x: 0, y: 0 }, { x: aspect, y: 0 }, { x: aspect, y: 1 }, { x: 0, y: 1 }], q);
+  const Hi = invert3(Hq);
+  const sm = Math.min(aspect, 1);
+  const sets = traced.map((pts, ci) => ({ ci, img: pts, pl: pts.map((p) => applyHomography(Hi, p)) })).filter((c) => c.img.length >= 12);
+  if (!sets.length) return null;
+  const n = sets.reduce((acc, c) => acc + c.img.length, 0);
+  const sse = (rr: number) => {
+    const rho = rr * sm;
+    let e = 0;
+    for (const { ci, img, pl } of sets) {
+      const cu = ci === 1 || ci === 2 ? aspect : 0;
+      const cv = ci >= 2 ? 1 : 0;
+      const su = cu === 0 ? 1 : -1;
+      const sv = cv === 0 ? 1 : -1;
+      const C = { x: cu + su * rho, y: cv + sv * rho };
+      for (let k = 0; k < pl.length; k++) {
+        const u = pl[k]!;
+        let b: Pt;
+        if ((u.x - C.x) * su < 0 && (u.y - C.y) * sv < 0) {
+          const l = Math.hypot(u.x - C.x, u.y - C.y) || 1e-9;
+          b = { x: C.x + ((u.x - C.x) / l) * rho, y: C.y + ((u.y - C.y) / l) * rho };
+        } else b = Math.abs(u.x - cu) < Math.abs(u.y - cv) ? { x: cu, y: u.y } : { x: u.x, y: cv };
+        const bi = applyHomography(Hq, b);
+        e += Math.min((bi.x - img[k]!.x) ** 2 + (bi.y - img[k]!.y) ** 2, 9);
+      }
+    }
+    return e;
+  };
+  let bestR = 0.01;
+  let bestE = Infinity;
+  for (let rr = 0.01; rr <= 0.25 + 1e-9; rr += 0.005) {
+    const e = sse(rr);
+    if (e < bestE) {
+      bestE = e;
+      bestR = rr;
+    }
+  }
+  // Golden-section refinement of the radius (continuous, no grid noise in the comparison between geometries).
+  let lo = Math.max(0.005, bestR - 0.005);
+  let hi = bestR + 0.005;
+  const g = (Math.sqrt(5) - 1) / 2;
+  let x1 = hi - g * (hi - lo);
+  let x2 = lo + g * (hi - lo);
+  let f1 = sse(x1);
+  let f2 = sse(x2);
+  for (let it = 0; it < 30; it++) {
+    if (f1 < f2) {
+      hi = x2;
+      x2 = x1;
+      f2 = f1;
+      x1 = hi - g * (hi - lo);
+      f1 = sse(x1);
+    } else {
+      lo = x1;
+      x1 = x2;
+      f1 = f2;
+      x2 = lo + g * (hi - lo);
+      f2 = sse(x2);
+    }
+  }
+  return { rms: Math.sqrt(Math.min(bestE, f1, f2) / n), n };
+}
+
+/** Keeps the focal lengths whose geometry makes the traced corners circular (within noise of the best one). */
+function narrowByCorners(rec: PerspectiveReconstruction, aspect: number, traced: Pt[][], W: number, H: number, rhoFrac: number): PerspectiveReconstruction | null {
+  const L = Math.max(W, H);
+  const score = (fk: number) => {
+    const q = reconstructForFocal(rec.lines, rec.side, aspect, fk * L, W, H, rec.inside, rhoFrac);
+    const r = q ? arcResidual(q, aspect, traced) : null;
+    return q && r ? { f: fk, q, rms: r.rms, n: r.n } : null;
+  };
+  const coarse = rec.focals.map(score).filter(Boolean);
+  if (!coarse.length) return null;
+  const band = (list: { rms: number; n: number }[]) => {
+    const best = Math.min(...list.map((c) => c.rms));
+    const n = list[0]!.n;
+    // Real photos fit circular corners to ≈ 0.3–0.45 px only (measured on F06): the band also allows that model error.
+    return { best, limit: Math.max(Math.sqrt(best * best * (1 + 3.84 / n) + 0.05 * 0.05), best * 1.15 + 0.03) };
+  };
+  const c0 = coarse as { f: number; q: Quad; rms: number; n: number }[];
+  const b0 = band(c0);
+  const kept0 = c0.filter((c) => c.rms <= b0.limit);
+  if (kept0.length === c0.length) return null; // the corners do not discriminate
+  // Fine pass (≈ 0.8 % focal steps) over the retained range, one coarse step wider on both sides.
+  const fLo = kept0[0]!.f / 1.07;
+  const fHi = kept0[kept0.length - 1]!.f * 1.07;
+  const fine: { f: number; q: Quad; rms: number; n: number }[] = [];
+  for (let fk = fLo; fk <= fHi; fk *= 1.008) {
+    const c = score(fk);
+    if (c) fine.push(c);
+  }
+  if (!fine.length) return null;
+  const b1 = band(fine);
+  const kept = fine.filter((c) => c.rms <= b1.limit);
+  const ref = kept.reduce((m, c) => (c.rms < m.rms ? c : m), kept[0]!);
+  const ambiguityPx = Math.max(0, ...kept.map((c) => visibleDrift(ref.q, c.q, W, H)));
+  return {
+    side: rec.side,
+    quad: ref.q,
+    focalRange: [round(kept[0]!.f, 2), round(kept[kept.length - 1]!.f, 2)],
+    ambiguityPx: round(ambiguityPx, 1),
+    family: kept.map((c) => c.q),
+    focals: kept.map((c) => c.f),
+    arcRmsPx: round(ref.rms, 2),
+    lines: rec.lines,
+    inside: rec.inside,
+  };
+}
+
 export type DetectOptions = {
   /** Confirmed physical width / height (template productAspect), used for the corner-radius fit only. */
   productAspect?: number;
@@ -227,7 +505,7 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
   const sides = Object.fromEntries(SIDES.map((s) => [s, { source: "NONE", samples: 0, inliers: 0, rmsPx: null }])) as Record<SideKey, SideReport>;
   const result = (status: DetectStatus, extra: Partial<SurfaceDetection>): SurfaceDetection => ({
     version: SURFACE_DETECT_VERSION, status, confidence: 0, shape: "UNKNOWN", inner: null, outer: null, sides, rimPx: null,
-    cornerRadius: null, outline: null, corners: [], apparentAspect: null, cropped: false, notes, width: W, height: H, ...extra,
+    cornerRadius: null, outline: null, corners: [], apparentAspect: null, cropped: false, reconstruction: null, notes, width: W, height: H, ...extra,
   });
   const fail = (note: string, cropped = false) => {
     notes.unshift(note);
@@ -517,6 +795,7 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
     const i = (yi * W + xi) * 4;
     return [data[i]!, data[i + 1]!, data[i + 2]!] as const;
   };
+  const edgeContinuity: Partial<Record<SideKey, number>> = {};
   for (const s of SIDES) {
     if (lines[s]) continue;
     const adj = ADJ[s].find((a) => lines[a] && innerPts[a]); // anchored on a measured rim side only
@@ -531,6 +810,7 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
     const refAngle = opp ? Math.atan2(-opp.nx, opp.ny) : Math.atan2(-dir.x, dir.y) + Math.PI / 2;
     const otherAdj = lines[ADJ[s].find((a) => a !== adj)!];
     const centre = { x: sx, y: sy };
+    const rimRuns = ADJ[s].filter((a) => sides[a].source === "RIM" && innerPts[a]).map((a) => innerPts[a]!);
     const centreSide = Math.sign(A.nx * centre.x + A.ny * centre.y - A.c);
     let bestScore = 0;
     let bestLine: Line | null = null;
@@ -541,6 +821,8 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
         const ang = refAngle + (da * Math.PI) / 180;
         const l = lineThrough(pivot, ang);
         if (beyond(l, centre) > maxRun) continue; // part of the rim would be outside the mat
+        // The measured rim of a neighbouring side continuing past this line means it is a print edge, not the mat side.
+        if (rimRuns.some((pts2) => pts2.filter((q) => (l.nx * q.x + l.ny * q.y - l.c) * (l.nx * centre.x + l.ny * centre.y - l.c) < 0 && dist(l, q) > 4).length >= 3)) continue;
         const u = { x: Math.cos(ang), y: Math.sin(ang) };
         // Walk from the pivot away from the adjacent side.
         // Walk away from the adjacent side, toward the mat interior; normal pointing out of the mat.
@@ -577,6 +859,7 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
       lines[s] = bestLine;
       outerLines[s] = bestLine;
       sides[s] = { source: "EDGE", samples: 0, inliers: 0, rmsPx: null };
+      edgeContinuity[s] = bestCont;
       notes.push(`Cạnh ${SIDE_LABEL[s]} không có viền tối: dựng theo đường đổi màu liên tục (${Math.round(bestCont * 100)}% chiều dài) — cần kiểm tra lại.`);
     }
   }
@@ -584,7 +867,7 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
   // 7. Corners; sides outside the photo come only from the hint (current corners), projected on the visible sides.
   const toPx = (p: Pt): Pt => ({ x: p.x * W, y: p.y * H });
   const hint = opts.hintQuad?.map(toPx) as Quad | undefined;
-  const innerPx: (Pt | null)[] = CORNER_SIDES.map(([a, b], i) => {
+  const hintPx: (Pt | null)[] = CORNER_SIDES.map(([a, b], i) => {
     if (lines[a] && lines[b]) return intersect(lines[a]!, lines[b]!);
     if (!hint) return null;
     const h = hint[i]!;
@@ -593,16 +876,46 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
     const d = known.nx * h.x + known.ny * h.y - known.c;
     return { x: h.x - d * known.nx, y: h.y - d * known.ny };
   });
-  for (const s of SIDES) if (sides[s].source === "NONE" && hint) sides[s] = { ...sides[s], source: "HINT" };
-  const missing = SIDES.filter((s) => sides[s].source === "NONE" || sides[s].source === "HINT");
+  // 7a. Exactly one side outside the photo: perspective reconstruction from the three measured sides + the confirmed
+  //     physical ratio (never without it). Unique → used; not unique → a kept configuration consistent with it, or the
+  //     reference estimate for a person to confirm once.
+  const unmeasured = SIDES.filter((s) => !lines[s]);
+  const reconstruction =
+    unmeasured.length === 1 && opts.productAspect && opts.productAspect > 0 ? reconstructMissingSide(lines as Record<SideKey, Line | undefined>, unmeasured[0]!, opts.productAspect, W, H, { x: sx, y: sy }) : null;
+  const reconUnique = !!reconstruction && reconstruction.ambiguityPx <= Math.max(3, Math.min(W, H) * AMBIGUITY_OK);
+  let hintConsistent = false;
+  if (reconstruction && hint && hintPx.every(Boolean)) {
+    const hq = hintPx as Quad;
+    hintConsistent = Math.min(...reconstruction.family.map((q) => visibleDrift(q, hq, W, H))) <= Math.max(3, Math.min(W, H) * AMBIGUITY_OK);
+  }
+  let perspective: "UNIQUE" | "KEPT" | "ESTIMATE" | null = null;
+  let innerPx: (Pt | null)[];
+  if (reconstruction && (reconUnique || !hint)) {
+    innerPx = reconstruction.quad;
+    perspective = reconUnique ? "UNIQUE" : "ESTIMATE";
+    sides[reconstruction.side] = { source: "PERSPECTIVE", samples: 0, inliers: 0, rmsPx: null };
+  } else {
+    innerPx = hintPx;
+    if (reconstruction && hintConsistent) perspective = "KEPT";
+    for (const s of SIDES) if (sides[s].source === "NONE" && hint) sides[s] = { ...sides[s], source: "HINT" };
+  }
+  const missing = SIDES.filter((s) => sides[s].source === "NONE" || sides[s].source === "HINT" || sides[s].source === "PERSPECTIVE");
   if (innerPx.some((p) => !p))
-    return fail(`Không thấy cạnh ${missing.map((s) => SIDE_LABEL[s]).join(", ")} của thảm trong ảnh: không suy đoán góc nằm ngoài khung. Hãy đặt góc trong Thiết lập nâng cao.`, true);
-  const innerQ = innerPx as Quad;
+    return fail(
+      unmeasured.length === 1 && !opts.productAspect
+        ? `Không đủ dữ liệu: cạnh ${SIDE_LABEL[unmeasured[0]!]} nằm ngoài khung ảnh và Template chưa có tỷ lệ vật lý đã xác nhận để dựng phối cảnh.`
+        : `Không đủ dữ liệu: không thấy cạnh ${missing.map((s) => SIDE_LABEL[s]).join(", ")} của thảm và hình học đo được không dựng được phối cảnh — không suy đoán góc nằm ngoài khung. Quản trị viên đặt góc một lần trong Thiết lập nâng cao.`,
+      true,
+    );
+  const notesBase = [...notes];
+  type Persp = "UNIQUE" | "KEPT" | "ESTIMATE" | null;
+  const finish = (innerQ: Quad, perspective: Persp, reconstruction: PerspectiveReconstruction | null): { res: SurfaceDetection; traced: Pt[][] } => {
+  const traced: Pt[][] = [[], [], [], []];
   const cropped = missing.length > 0 || innerQ.some((p) => p.x < -0.5 || p.y < -0.5 || p.x > W + 0.5 || p.y > H + 0.5);
 
   const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
   const signs = [0, 1, 2, 3].map((i) => Math.sign(cross(innerQ[i]!, innerQ[(i + 1) % 4]!, innerQ[(i + 2) % 4]!)));
-  if (!signs.every((x) => x === signs[0]) || signs[0] === 0) return fail("Bốn cạnh nhận diện không tạo thành tứ giác lồi. Hãy thiết lập trong Thiết lập nâng cao.", cropped);
+  if (!signs.every((x) => x === signs[0]) || signs[0] === 0) return { res: fail("Bốn cạnh nhận diện không tạo thành tứ giác lồi. Hãy thiết lập trong Thiết lập nâng cao.", cropped), traced };
 
   rims.sort((a, b) => a - b);
   const rimPx = rims.length ? round(rims[Math.floor(rims.length / 2)]!, 2) : null;
@@ -655,8 +968,8 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
     return bestR;
   };
   let cornerRadius: number | null = null;
-  if (!missing.length) {
-    // Product plane from the four measured corners (exact perspective).
+  if (!missing.length || perspective === "UNIQUE") {
+    // Product plane from the four corners (measured, or uniquely reconstructed in perspective).
     const near = nearImg.flat().map((p) => applyHomography(Hi, p)).filter((q) => Math.min(q.x, A - q.x) < sm * 0.25 && Math.min(q.y, 1 - q.y) < sm * 0.25);
     if (near.length >= 12) cornerRadius = round(fitR(near, (q, rr) => roundedRectDistance(q.x, q.y, { productAspect: A, edgeInset: 0, cornerRadius: rr })), 4);
   } else {
@@ -671,7 +984,7 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
       // The other corner on the short side.
       const otherIdx = CORNER_SIDES.findIndex(([x, y], j) => j !== ci && (x === shortSide || y === shortSide));
       const [oa, ob] = CORNER_SIDES[otherIdx]!;
-      if ([oa, ob].some((k) => sides[k].source === "HINT" || sides[k].source === "NONE")) continue;
+      if ([oa, ob].some((k) => missing.includes(k))) continue;
       const c = innerQ[ci]!;
       const unit = d2(c, innerQ[otherIdx]!);
       const nbA = CORNER_SIDES.findIndex(([x, y], j) => j !== ci && (x === sa || y === sa));
@@ -727,7 +1040,7 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
     return (lo + hi) / 2;
   };
   /** Sub-pixel crossing print → rim along a ray, near the expected distance; null when no thin rim is found. */
-  const rayRim = (o: Pt, d: Pt, tExp: number): number | null => {
+  const rayRim = (o: Pt, d: Pt, tExp: number, lightRim = false): number | null => {
     const span = win * 1.5;
     const t0 = Math.max(2, tExp - span);
     const ts: number[] = [];
@@ -744,7 +1057,10 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
     const vmin = vs[m]!;
     const inside = Array.from({ length: 6 }, (_, j) => t0 - 1 - j).filter((t) => t > 0).map((t) => vb(o.x + d.x * t, o.y + d.y * t));
     const refIn = median(inside);
-    if (!(vmin < RIM_MAX + 20 && vmin < refIn * 0.55)) return null;
+    // Black rim; at a corner next to a side without a black rim, also a thin lit rim (a clear relative dip).
+    const black = vmin < RIM_MAX + 20 && vmin < refIn * 0.55;
+    const lit = lightRim && refIn - vmin >= 60 && vmin <= refIn * 0.7;
+    if (!black && !lit) return null;
     const after: number[] = [];
     for (let t = ts[m]! + 4; t <= ts[m]! + 10; t += 1) {
       const p = { x: o.x + d.x * t, y: o.y + d.y * t };
@@ -770,7 +1086,8 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
     const sv = cv === 0 ? 1 : -1;
     const arcC = { x: cu + su * rModel, y: cv + sv * rModel };
     const oImg = applyHomography(Hm, arcC);
-    const traceable = sides[sa].source === "RIM" && sides[sb].source === "RIM" && inFrameP(innerQ[ci]!);
+    const measuredSide = (k: SideKey) => sides[k].source === "RIM" || sides[k].source === "EDGE";
+    const traceable = measuredSide(sa) && measuredSide(sb) && (sides[sa].source === "RIM" || sides[sb].source === "RIM") && inFrameP(innerQ[ci]!);
     const measured: { p: Pt; tModel: number | null; t: number }[] = [];
     const modelPts: Pt[] = [];
     const N = 41;
@@ -792,10 +1109,13 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
         modelPts.push({ x: oImg.x + d.x * tt, y: oImg.y + d.y * tt });
       }
       if (!traceable) continue;
-      const t = rayRim(oImg, d, tm ?? len);
+      const t = rayRim(oImg, d, tm ?? len, sides[sa].source === "EDGE" || sides[sb].source === "EDGE");
       if (t === null) continue;
       measured.push({ p: { x: oImg.x + d.x * t, y: oImg.y + d.y * t }, tModel: tm, t });
     }
+    // A partly traced corner (≥ 40 % of the rays, e.g. a rim fading along a colour-step side) is not used for the mask,
+    // but its measured points still help choosing the perspective of a cut surface.
+    if (traceable && measured.length >= N * 0.4 && measured.length < N * 0.6) traced[ci] = measured.map((m) => m.p);
     if (traceable && measured.length >= N * 0.6) {
       // Median filter of the radial distance (3 neighbours) against isolated grain hits.
       const sm3 = measured.map((m, i) => {
@@ -805,6 +1125,7 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
       });
       const devs = sm3.filter((m) => m.tModel !== null).map((m) => Math.abs(m.t - m.tModel!));
       outlinePx.push(...sm3.map((m) => m.p));
+      traced[ci] = sm3.map((m) => m.p);
       cornersRep.push({ corner: CORNER_NAMES[ci]!, method: "TRACED", rays: sm3.length, modelMeanPx: devs.length ? round(devs.reduce((a, b) => a + b, 0) / devs.length, 2) : null, modelMaxPx: devs.length ? round(Math.max(...devs), 2) : null });
     } else {
       outlinePx.push(...modelPts);
@@ -824,7 +1145,7 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
   // 9. Confidence.
   const sideScore = (k: SideKey) => {
     const r0 = sides[k];
-    if (r0.source === "EDGE") return 0.5;
+    if (r0.source === "EDGE") return 0.9 * (edgeContinuity[k] ?? 0.5);
     if (r0.source !== "RIM" || !r0.samples) return 0;
     const ratio = clamp(r0.inliers / r0.samples, 0, 1);
     const resid = clamp(1 - (r0.rmsPx ?? 9) / (tol * 1.5), 0, 1);
@@ -860,15 +1181,51 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
     }
   }
   const rimConsistency = probe ? darkHits / probe : 0;
-  const confidence = round(clamp((SIDES.reduce((acc, k) => acc + sideScore(k), 0) / 4) * (0.6 + 0.4 * rimConsistency), 0, 1), 3);
+  // Cut surface: confidence over the measured sides only (the reconstructed side is judged by its uniqueness).
+  const scored = perspective === "UNIQUE" || perspective === "KEPT" ? SIDES.filter((k) => !missing.includes(k)) : SIDES;
+  const confidence = round(clamp((scored.reduce((acc, k) => acc + sideScore(k), 0) / scored.length) * (0.6 + 0.4 * rimConsistency), 0, 1), 3);
 
-  if (missing.length) notes.push(`Cạnh ${missing.map((s) => SIDE_LABEL[s]).join(", ")} nằm ngoài khung ảnh: giữ góc hiện tại của Template (không suy đoán) — cần kiểm tra lại.`);
+  if (reconstruction && perspective === "UNIQUE")
+    notes.unshift(`Cạnh ${SIDE_LABEL[reconstruction.side]} nằm ngoài khung ảnh: dựng theo phối cảnh từ 3 cạnh đo được và tỷ lệ đã xác nhận ${round(opts.productAspect ?? 0, 3)} — mọi tiêu cự hợp lệ cho cùng kết quả trên phần nhìn thấy (lệch ≤ ${reconstruction.ambiguityPx} px).`);
+  else if (reconstruction && perspective === "KEPT")
+    notes.unshift(`Cạnh ${SIDE_LABEL[reconstruction.side]} nằm ngoài khung ảnh: phối cảnh có nhiều nghiệm (lệch tới ${reconstruction.ambiguityPx} px); giữ góc đã thiết lập vì khớp với hình học đo được.`);
+  else if (reconstruction && perspective === "ESTIMATE")
+    notes.unshift(`Cạnh ${SIDE_LABEL[reconstruction.side]} nằm ngoài khung ảnh: hình học không xác định duy nhất (phần nhìn thấy lệch tới ${reconstruction.ambiguityPx} px giữa các tiêu cự hợp lệ) — đề xuất phối cảnh tham chiếu, quản trị viên xác nhận một lần.`);
+  else if (missing.length) notes.push(`Cạnh ${missing.map((s) => SIDE_LABEL[s]).join(", ")} nằm ngoài khung ảnh: giữ góc hiện tại của Template (không suy đoán) — cần kiểm tra lại.`);
   else if (cropped) notes.push("Một số góc nằm ngoài khung ảnh — cần kiểm tra lại.");
   if (rimConsistency < 0.9) notes.push(`Viền tối chỉ khớp ${Math.round(rimConsistency * 100)}% chiều dài cạnh: có thể có vật che hoặc bóng đổ.`);
   notes.push("Tỷ lệ thật của sản phẩm không suy ra từ ảnh phối cảnh: giữ tỷ lệ đã xác nhận của Template.");
-  const status: DetectStatus = !cropped && rimSides.length === 4 && confidence >= DETECT_CONFIDENCE_OK && cornerRadius !== null ? "DETECTED" : "NEEDS_REVIEW";
+  const status: DetectStatus =
+    !cropped && rimSides.length === 4 && confidence >= DETECT_CONFIDENCE_OK && cornerRadius !== null
+      ? "DETECTED"
+      : cropped && (perspective === "UNIQUE" || perspective === "KEPT") && confidence >= DETECT_CONFIDENCE_OK && cornerRadius !== null
+        ? "PARTIAL"
+        : "NEEDS_REVIEW";
   const norm = (q: Quad): Quad => q.map((p) => ({ x: round(p.x / W, 5), y: round(p.y / H, 5) })) as Quad;
-  return result(status, { confidence, shape: "RECTANGLE", inner: norm(innerQ), outer: norm(outerQ), rimPx, cornerRadius, apparentAspect, cropped, outline, corners: cornersRep });
+  const alternatives = (() => {
+    if (!reconstruction || perspective !== "ESTIMATE" || reconstruction.family.length < 2) return [];
+    const fam = reconstruction.family;
+    const picks = [fam[0]!, fam[fam.length - 1]!].filter((q) => visibleDrift(q, innerQ, W, H) > Math.max(3, Math.min(W, H) * 0.005));
+    return [innerQ, ...picks].map(norm);
+  })();
+  const reconOut = reconstruction && perspective ? { side: reconstruction.side, focalRange: reconstruction.focalRange, ambiguityPx: reconstruction.ambiguityPx, mode: perspective, arcRmsPx: reconstruction.arcRmsPx ?? null, alternatives } : null;
+  return { res: result(status, { confidence, shape: "RECTANGLE", inner: norm(innerQ), outer: norm(outerQ), rimPx, cornerRadius, apparentAspect, cropped, reconstruction: reconOut, outline, corners: cornersRep }), traced };
+  };
+
+  let out = finish(innerPx as Quad, perspective, reconstruction);
+  // 7b. Several perspectives fit the three sides: the traced rounded corners (circles of one radius in the product
+  //     plane) select the focal lengths whose plane makes them circular; unique on the visible part → used.
+  //     A kept configuration is only used while the measurements leave several solutions.
+  if (reconstruction && (perspective === "ESTIMATE" || perspective === "KEPT") && out.res.status !== "FAILED") {
+    const narrowed = narrowByCorners(reconstruction, opts.productAspect!, out.traced, W, H, Math.max(0.05, (out.res.cornerRadius ?? 0.05) * 0.9));
+    const unique = !!narrowed && narrowed.ambiguityPx <= Math.max(3, Math.min(W, H) * AMBIGUITY_OK);
+    if (narrowed && (unique || perspective === "ESTIMATE")) {
+      notes.splice(0, notes.length, ...notesBase);
+      sides[narrowed.side] = { source: "PERSPECTIVE", samples: 0, inliers: 0, rmsPx: null };
+      out = finish(narrowed.quad, unique ? "UNIQUE" : "ESTIMATE", narrowed);
+    }
+  }
+  return out.res;
 }
 
 /**

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { config } from "dotenv";
 import { rawQuery } from "../helpers/supabase-test";
-import { MAT_SIZE, syntheticMat } from "../helpers/synthetic-mat";
+import { cameraQuad, MAT_SIZE, syntheticMat } from "../helpers/synthetic-mat";
 
 config({ path: ".env.supabase-local", override: true, quiet: true });
 
@@ -43,7 +43,7 @@ test("Auto surface: detect → mask → save accepted config → reload → re-d
   await expect(page.getByTestId("advanced")).not.toHaveAttribute("open", "");
   await page.getByTestId("product-aspect").fill("1.872");
   await page.getByTestId("auto-detect-run").click();
-  await expect(page.getByTestId("detect-status")).toHaveText("Đã nhận diện vùng bề mặt", { timeout: 30_000 });
+  await expect(page.getByTestId("detect-status")).toHaveText("Đã nhận diện toàn bộ bề mặt", { timeout: 30_000 });
   await expect(page.getByTestId("detect-confidence")).toContainText("Độ tin cậy");
   await expect(page.getByTestId("detect-sides")).toContainText("Cạnh trên: viền tối");
   await expect(page.getByTestId("mask-view")).toBeVisible();
@@ -75,7 +75,7 @@ test("Auto surface: detect → mask → save accepted config → reload → re-d
 
   // Any manual geometry change removes the "auto detected" label.
   await page.getByTestId("auto-detect-run").click();
-  await expect(page.getByTestId("detect-status")).toHaveText("Đã nhận diện vùng bề mặt", { timeout: 30_000 });
+  await expect(page.getByTestId("detect-status")).toHaveText("Đã nhận diện toàn bộ bề mặt", { timeout: 30_000 });
   await page.getByTestId("product-aspect").fill("1.9");
   await expect(page.getByTestId("detect-status")).toHaveText("Đã chỉnh tay sau nhận diện");
   await expect(page.getByTestId("template-save")).toHaveText("Lưu Template (phiên bản mới)");
@@ -85,5 +85,66 @@ test("Auto surface: detect → mask → save accepted config → reload → re-d
 
   const sha = (await rawQuery<{ sha256: string }>(`SELECT sha256 FROM "CommercialImagePackImage" WHERE "originalFilename" = 'S06-auto.png'`)).map((r) => r.sha256);
   expect(sha).toEqual([createHash("sha256").update(png).digest("hex")]);
+  expect(await count(`SELECT count(*)::text AS n FROM "AiUsageLog"`)).toBe(usage);
+});
+
+test("Partial surface (F01 cut by the photo): reconstructed perspective, one-time admin choice when not unique, kept afterwards", async ({ page }) => {
+  test.setTimeout(240_000);
+  const usage = await count(`SELECT count(*)::text AS n FROM "AiUsageLog"`);
+  // F01: right side outside the photo. (a) real-camera geometry → unique; (b) hand-placed geometry → several perspectives.
+  const unique = await syntheticMat({ quadPx: cameraQuad({ f: 1.6, tiltDeg: 45, yawDeg: 8, centre: [0.6, 0.3, 4] }) });
+  const several = await syntheticMat({ shiftX: 300 });
+
+  await page.goto("/smart-template/chat-lieu/SILICON?tab=bo-anh");
+  await page.getByTestId("pack-create-theme").selectOption("NEUTRAL");
+  await page.getByTestId("pack-create-name").fill("Silicon Partial Surface (E2E)");
+  await page.getByTestId("pack-create-submit").click();
+  await page.waitForURL(/pack=/);
+  await page.waitForLoadState("networkidle");
+  await expect(async () => {
+    await page.getByTestId("pack-files").setInputFiles([
+      { name: "S01-cut.png", mimeType: "image/png", buffer: several.png },
+      { name: "S02-cut.png", mimeType: "image/png", buffer: unique.png },
+    ]);
+    await expect(page.getByTestId("pack-upload-save")).toHaveText(/Lưu 2 ảnh/, { timeout: 2_000 });
+    await page.getByTestId("pack-upload-save").click({ timeout: 2_000 });
+  }).toPass({ timeout: 40_000 });
+  await expect(page.getByTestId("pack-summary-images")).toHaveText("2/8", { timeout: 30_000 });
+  const pack = page.getByTestId("template-pack").filter({ hasText: "Silicon Partial Surface (E2E)" });
+
+  // (a) Unique reconstruction → "Đã nhận diện bề mặt bị cắt", saved with the normal save (no extra check).
+  await page.goto("/smart-template/master-template");
+  await pack.getByTestId("template-slot-F02").getByTestId("open-template-editor").click();
+  await page.getByTestId("product-aspect").fill("1.872");
+  await page.getByTestId("auto-detect-run").click();
+  await expect(page.getByTestId("detect-status")).toHaveText("Đã nhận diện bề mặt bị cắt", { timeout: 30_000 });
+  await expect(page.getByTestId("detect-sides")).toContainText("Cạnh phải: nằm ngoài khung ảnh — dựng theo phối cảnh");
+  await expect(page.getByTestId("detect-perspective-mode")).toHaveText("xác định duy nhất");
+  await expect(page.getByTestId("detect-review")).toHaveCount(0);
+  await shot(page, "partial-unique");
+  await page.getByTestId("template-save").click();
+  await expect(page.getByTestId("template-message")).toContainText("phiên bản 1", { timeout: 15_000 });
+
+  // (b) Several perspectives → "Cần xác nhận phối cảnh": the admin picks one option once, checks, saves.
+  await page.goto("/smart-template/master-template");
+  await pack.getByTestId("template-slot-F01").getByTestId("open-template-editor").click();
+  await page.getByTestId("product-aspect").fill("1.872");
+  await page.getByTestId("auto-detect-run").click();
+  await expect(page.getByTestId("detect-status")).toHaveText("Cần xác nhận phối cảnh", { timeout: 30_000 });
+  await expect(page.getByTestId("detect-perspective-mode")).toHaveText("nhiều nghiệm — cần xác nhận");
+  await page.getByTestId("persp-option-1").click();
+  await expect(page.getByTestId("template-save")).toBeDisabled(); // not saved before a person confirms
+  await page.getByTestId("detect-reviewed").check();
+  await shot(page, "partial-choose");
+  await page.getByTestId("template-save").click();
+  await expect(page.getByTestId("template-message")).toContainText("phiên bản 1", { timeout: 15_000 });
+  // Next detection keeps the confirmed perspective: no new question.
+  await page.getByTestId("auto-detect-run").click();
+  await expect(page.getByTestId("detect-status")).toHaveText("Đã nhận diện bề mặt bị cắt", { timeout: 30_000 });
+  await expect(page.getByTestId("detect-perspective-mode")).toHaveText("khớp cấu hình đã thiết lập");
+
+  const shas = await rawQuery<{ sha256: string; originalFilename: string }>(`SELECT sha256, "originalFilename" FROM "CommercialImagePackImage" WHERE "originalFilename" IN ('S01-cut.png', 'S02-cut.png')`);
+  expect(shas.find((x) => x.originalFilename === "S01-cut.png")!.sha256).toBe(createHash("sha256").update(several.png).digest("hex"));
+  expect(shas.find((x) => x.originalFilename === "S02-cut.png")!.sha256).toBe(createHash("sha256").update(unique.png).digest("hex"));
   expect(await count(`SELECT count(*)::text AS n FROM "AiUsageLog"`)).toBe(usage);
 });

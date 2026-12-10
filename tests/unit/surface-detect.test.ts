@@ -7,9 +7,26 @@ import { describe, expect, it } from "vitest";
 import { transferArtwork } from "@/modules/commercial/artwork-transfer";
 import { packTemplateSchema } from "@/modules/commercial/pack-template";
 import { compareSurfaces, detectSurface, templateFromDetection } from "@/modules/commercial/surface-detect";
-import { MAT_ASPECT, MAT_SIZE, syntheticMat, toTestRaster } from "../helpers/synthetic-mat";
+import { applyHomography, homography } from "@/modules/normalize/geometry";
+import { cameraQuad, MAT_ASPECT, MAT_SIZE, matTemplate, syntheticMat, toTestRaster } from "../helpers/synthetic-mat";
 
 const S = MAT_SIZE;
+/** Largest image distance (px) between two full geometries over artwork points visible in the photo. */
+const visibleDriftPx = (a: { x: number; y: number }[], b: { x: number; y: number }[]) => {
+  const u = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+  const px = (q: { x: number; y: number }[]) => q.map((p) => ({ x: p.x * S, y: p.y * S })) as [typeof u[0], typeof u[0], typeof u[0], typeof u[0]];
+  const Ha = homography(u, px(a));
+  const Hb = homography(u, px(b));
+  let m = 0;
+  for (let i = 0; i <= 40; i++)
+    for (let j = 0; j <= 40; j++) {
+      const pa = applyHomography(Ha, { x: i / 40, y: j / 40 });
+      if (pa.x < 0 || pa.y < 0 || pa.x > S || pa.y > S) continue;
+      const pb = applyHomography(Hb, { x: i / 40, y: j / 40 });
+      m = Math.max(m, Math.hypot(pa.x - pb.x, pa.y - pb.y));
+    }
+  return m;
+};
 const cornerErr = (a: { x: number; y: number }[], b: { x: number; y: number }[]) => Math.max(...a.map((p, i) => Math.hypot((p.x - b[i]!.x) * S, (p.y - b[i]!.y) * S)));
 
 describe("PT-01.2 Smart Auto Surface Detection", () => {
@@ -62,26 +79,60 @@ describe("PT-01.2 Smart Auto Surface Detection", () => {
     expect(out.raster.data[i]!).toBeGreaterThan(out.raster.data[i + 1]! + 60);
   });
 
-  it("a mat cut by the frame is never guessed: FAILED without kept corners, NEEDS_REVIEW with them", async () => {
-    const { png, template } = await syntheticMat({ shiftX: 300 }); // right side outside the photo
+  it("a cut mat seen by a real camera: the side outside the photo is reconstructed in perspective (PARTIAL), visible mask measured, full geometry outside the frame", async () => {
+    const views = [
+      { f: 0.85, tiltDeg: 52, yawDeg: 10, centre: [0.75, 0.35, 2.3] as [number, number, number] },
+      { f: 1.6, tiltDeg: 45, yawDeg: 8, centre: [0.6, 0.3, 4] as [number, number, number] },
+      { f: 4, tiltDeg: 30, yawDeg: 2, centre: [0.8, 0.2, 11] as [number, number, number] },
+    ];
+    for (const view of views) {
+      const truth = cameraQuad(view);
+      expect(truth[1].x).toBeGreaterThan(S); // right corners outside the photo
+      const { png, template: gt } = await syntheticMat({ quadPx: truth });
+      const det = detectSurface(await toTestRaster(png), { productAspect: MAT_ASPECT });
+      expect(det.status).toBe("PARTIAL");
+      expect(det.cropped).toBe(true);
+      expect(det.sides.right.source).toBe("PERSPECTIVE");
+      expect(det.reconstruction).toMatchObject({ side: "right", mode: "UNIQUE", alternatives: [] });
+      expect(det.inner![1].x).toBeGreaterThan(1); // perspective points may lie outside the frame
+      // Full geometry: visible artwork points within ≈ 1 % of the image of the true mapping.
+      expect(visibleDriftPx(det.inner!, gt.quad)).toBeLessThan(13);
+      // Visible surface mask = measured, clipped to the photo.
+      const proposal = templateFromDetection(det, gt)!;
+      expect(proposal.surfaceMode).toBe("POLYGON");
+      expect(proposal.polygon.every((p) => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)).toBe(true);
+      const cmp = compareSurfaces(gt, { ...proposal, locks: [] }, 600, 600, S, S);
+      expect(cmp.iou).toBeGreaterThan(0.99);
+      // PARTIAL is a confident result: it can be saved by the admin's save without an extra check.
+      expect(packTemplateSchema.safeParse(proposal).success).toBe(true);
+    }
+  });
+
+  it("several perspectives fit (hand-placed geometry): no automatic corner — reference + alternatives for a one-time admin choice; the chosen one is kept next time", async () => {
+    const { png } = await syntheticMat({ shiftX: 300 }); // right side outside the photo, quad not from a real camera
     const r = await toTestRaster(png);
-    const noHint = detectSurface(r, { productAspect: MAT_ASPECT });
-    expect(noHint.status).toBe("FAILED");
-    expect(noHint.cropped).toBe(true);
-    expect(noHint.notes[0]).toMatch(/không suy đoán góc nằm ngoài khung/);
-    const hint = template.quad.map((p) => ({ x: p.x + 0.004, y: p.y - 0.003 })) as typeof template.quad;
-    const det = detectSurface(r, { productAspect: MAT_ASPECT, hintQuad: hint });
+    const noRatio = detectSurface(r);
+    expect(noRatio.status).toBe("FAILED");
+    expect(noRatio.notes[0]).toMatch(/Không đủ dữ liệu: cạnh phải nằm ngoài khung ảnh/);
+    const det = detectSurface(r, { productAspect: MAT_ASPECT });
     expect(det.status).toBe("NEEDS_REVIEW");
-    expect(det.sides.right.source).toBe("HINT");
-    expect(det.sides.left.source).toBe("RIM");
-    expect(det.notes.join(" ")).toMatch(/ngoài khung ảnh: giữ góc hiện tại/);
-    // Visible corners measured; kept corners stay on the measured top / bottom lines.
-    expect(Math.hypot((det.inner![0]!.x - template.quad[0].x) * S, (det.inner![0]!.y - template.quad[0].y) * S)).toBeLessThan(2.5);
-    const proposal = templateFromDetection(det, { ...template, quad: hint })!;
+    expect(det.reconstruction).toMatchObject({ side: "right", mode: "ESTIMATE" });
+    expect(det.reconstruction!.alternatives.length).toBeGreaterThanOrEqual(2);
+    expect(det.notes[0]).toMatch(/không xác định duy nhất/);
+    const proposal = templateFromDetection(det, matTemplate(300))!;
     expect(proposal.detection).toMatchObject({ status: "NEEDS_REVIEW", reviewed: false });
-    // A low-confidence region cannot be saved before a person checks it.
-    expect(packTemplateSchema.safeParse(proposal).success).toBe(false);
+    expect(packTemplateSchema.safeParse(proposal).success).toBe(false); // a person confirms first
     expect(packTemplateSchema.safeParse({ ...proposal, detection: { ...proposal.detection!, reviewed: true } }).success).toBe(true);
+    // The admin's choice (any alternative) is consistent with the measurements → next detection keeps it (PARTIAL).
+    const chosen = det.reconstruction!.alternatives[1]!;
+    const again = detectSurface(r, { productAspect: MAT_ASPECT, hintQuad: chosen });
+    expect(again.status).toBe("PARTIAL");
+    expect(again.reconstruction!.mode).toBe("KEPT");
+    expect(again.inner![1].x).toBeCloseTo(chosen[1].x, 2);
+    // A kept configuration that contradicts the measured sides is never "confirmed" automatically.
+    const wrong = detectSurface(r, { productAspect: MAT_ASPECT, hintQuad: matTemplate(300).quad.map((p) => ({ x: p.x + 0.004, y: p.y - 0.003 })) as typeof chosen });
+    expect(wrong.status).toBe("NEEDS_REVIEW");
+    expect(wrong.sides.right.source).toBe("HINT");
   });
 
   it("no thin dark rim (e.g. felt) or a filled black object → FAILED, manual setup", async () => {
