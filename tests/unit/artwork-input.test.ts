@@ -20,7 +20,7 @@ describe("PT-01.1 — STRICT compatibility (warning only; never crop / stretch /
   it("compatible only within the tolerance; summary counts", () => {
     const c = checkCompatibility({ width: 1872, height: 1000 }, t);
     expect(c.map((x) => x.compatible)).toEqual([true, false]);
-    expect(c[1]!.note).toMatch(/Không tự cắt, kéo giãn hay thêm nền/);
+    expect(c[1]!.note).toMatch(/Không tự cắt hay kéo giãn; mở rộng nền chỉ khi phần Tự khớp cho phép/);
     expect(compatibilitySummary(c)).toMatchObject({ compatible: 1, total: 2, tone: "warning" });
     const edge = 1.8716 * (1 + RATIO_TOLERANCE * 0.99);
     expect(checkCompatibility({ width: edge * 1000, height: 1000 }, t)[0]!.compatible).toBe(true);

@@ -12,11 +12,12 @@ export const PACK_TEMPLATE_SCHEMA = "pack-template-1.0" as const;
 const pt = z.object({ x: z.number().min(-2).max(3), y: z.number().min(-2).max(3) }).strict();
 const insidePt = z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).strict();
 
-export const FIT_MODES = ["COVER", "CONTAIN"] as const;
+export const FIT_MODES = ["COVER", "CONTAIN", "EXTEND"] as const;
 export type FitMode = (typeof FIT_MODES)[number];
 export const FIT_MODE_LABEL: Record<FitMode, string> = {
   COVER: "Phủ kín (cắt phần thừa, bạn chọn vùng hiển thị)",
   CONTAIN: "Vừa khít (giữ toàn bộ artwork, thêm nền ở phần thiếu)",
+  EXTEND: "Mở rộng nền mép (lặp lại mép nền đơn giản, nội dung giữ nguyên — cần nghiệm thu)",
 };
 
 export const packTemplateSchema = z
@@ -76,6 +77,8 @@ export const placementSchema = z
     offsetY: z.number().min(0).max(1).default(0.5),
     /** CONTAIN: background colour for the uncovered part. */
     background: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default("#FFFFFF"),
+    /** EXTEND: a person accepted the extended background (required before a stored render). */
+    extendAccepted: z.boolean().default(false),
   })
   .strict();
 export type Placement = z.output<typeof placementSchema>;
@@ -187,7 +190,7 @@ export function frontalAspect(quad: PackTemplate["quad"], width: number, height:
 }
 
 /** Artwork rectangle (artwork pixels) shown on the product for a placement; never stretched. */
-export function artworkWindow(artW: number, artH: number, productAspect: number, p: Placement): { x: number; y: number; w: number; h: number; scaleNote: string } {
+export function artworkWindow(artW: number, artH: number, productAspect: number, p: Pick<Placement, "fit" | "offsetX" | "offsetY"> & { background?: string }): { x: number; y: number; w: number; h: number; scaleNote: string } {
   const a = artW / artH;
   if (p.fit === "COVER") {
     if (a > productAspect) {
@@ -197,13 +200,15 @@ export function artworkWindow(artW: number, artH: number, productAspect: number,
     const h = artW / productAspect;
     return { x: 0, y: (artH - h) * p.offsetY, w: artW, h, scaleNote: a === productAspect ? "đúng tỷ lệ" : `cắt ${Math.round((1 - h / artH) * 100)}% chiều dọc` };
   }
-  // CONTAIN: window larger than the artwork; the outside is the background colour.
+  // CONTAIN: window larger than the artwork; the outside is the background colour. EXTEND: same window, the outside
+  // repeats the artwork's edge pixels (only allowed for a simple edge background).
+  const how = p.fit === "EXTEND" ? "mở rộng nền mép" : "thêm nền";
   if (a > productAspect) {
     const h = artW / productAspect;
-    return { x: 0, y: -(h - artH) / 2, w: artW, h, scaleNote: "thêm nền trên / dưới" };
+    return { x: 0, y: -(h - artH) / 2, w: artW, h, scaleNote: `${how} trên / dưới` };
   }
   const w = artH * productAspect;
-  return { x: -(w - artW) / 2, y: 0, w, h: artH, scaleNote: a === productAspect ? "đúng tỷ lệ" : "thêm nền hai bên" };
+  return { x: -(w - artW) / 2, y: 0, w, h: artH, scaleNote: a === productAspect ? "đúng tỷ lệ" : `${how} hai bên` };
 }
 
 /** Logo safe zone of the HOMIES 800 × 800 standard: top 80 px = 10 % of the height. */

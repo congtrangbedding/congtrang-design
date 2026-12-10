@@ -254,7 +254,7 @@ export type TransferResult = { raster: Raster; changedOutside: number; surfacePi
  * Renders the artwork onto the template image. `art` should already be resized close to the surface size (the caller
  * does it with Sharp) to avoid aliasing. Outside the surface, output bytes = source bytes.
  */
-export function transferArtwork(src: Raster, art: Raster, t: PackTemplate, placement: Placement): TransferResult {
+export function transferArtwork(src: Raster, art: Raster, t: PackTemplate, placement: Pick<Placement, "fit" | "offsetX" | "offsetY" | "background">): TransferResult {
   const { width, height } = src;
   const { alpha, bbox } = surfaceCoverage(t, width, height);
   const shade = shadingMap(src, alpha, t);
@@ -274,7 +274,8 @@ export function transferArtwork(src: Raster, art: Raster, t: PackTemplate, place
       const q = applyHomography(Hi, { x: x + 0.5, y: y + 0.5 }); // plane (u ∈ [0, A], v ∈ [0, 1])
       const ax = win.x + (q.x / t.productAspect) * win.w;
       const ay = win.y + q.y * win.h;
-      if (ax < 0 || ay < 0 || ax > art.width || ay > art.height) {
+      // EXTEND: sampleLinear clamps to the artwork, i.e. the edge pixels are repeated outward.
+      if (placement.fit !== "EXTEND" && (ax < 0 || ay < 0 || ax > art.width || ay > art.height)) {
         rgb[0] = bg[0]!;
         rgb[1] = bg[1]!;
         rgb[2] = bg[2]!;

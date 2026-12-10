@@ -11,6 +11,7 @@ commercial image production in this app, start with **ST-A only**.
 | **ST-A.2 FINAL** | Material Library V2.0: 24 content groups, two independent approvals, V1.0 / V2.0 import (3 modes), specifications | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · pushed |
 | **ST-A.3** | Commercial Image Packs V1.0 (layer C: concepts per material, 8 slots, bulk upload, QC, versions, approvals, resolver, two production modes) | ✅ DEPLOYED · migration `20261216090000` applied to SUPPER-APP 2026-12-08 · pushed · founder test 2026-12-09: upload / detection / 800 × 800 derivative / QC saved OK; **approval flow not yet accepted** (blocked by technical verification, by design) |
 | **ST-B** | Smart Theme Sync (U02): Theme DNA versions, 7 presets, local palette, Manual AI JSON, readability, resolver by concept / shape, draft packs for preview only | ✅ DEPLOYED · migration `20261217090000` applied to SUPPER-APP 2026-12-09 (founder approval) · pushed · **V1.4: optional feature** |
+| **V1.4 PT-01.2 refinement** | Auto Corner Refinement (traced printed-surface outline per rounded corner, separate from the 4 perspective points) + Smart Auto Fit (EXACT / EXTEND background / NONE with reasons, verified-size ratio check, other compatible templates; production step without choices) | ✅ COMPLETE locally · no migration · not pushed |
 | **V1.4 PT-01.2** | Smart Auto Surface Detection in the Template Editor (local CV, no AI): rim / 4 corners / corner radius / mask / protected rim / confidence; manual tools moved to "Thiết lập nâng cao" | ✅ COMPLETE locally · no migration · not pushed |
 | **V1.4 PT-01.1** | Artwork Upload UX (reusable component, Kho Artwork picker, automatic size / ratio, STRICT template compatibility) | ✅ COMPLETE locally · no migration · not pushed |
 | **V1.4 PT-01** | Artwork Transfer Edition — Template Editor MVP (see `V1.4_ARTWORK_TRANSFER_PLAN.md`) | ✅ DEPLOYED · migration `20261218090000` applied to SUPPER-APP 2026-12-09 · pushed · ⏳ founder visual acceptance on F06 / F01 |
@@ -619,3 +620,55 @@ preserved byte-identical, cropped FAILED / NEEDS_REVIEW, no-rim and black object
 `surface-detect.test.ts` (stores nothing, source SHA unchanged, compare with saved v1, unreviewed NEEDS_REVIEW refused,
 no AI usage), E2E `surface-detect.spec.ts` (+ `template-editor.spec.ts` opens "Thiết lập nâng cao").
 Synthetic tests never replace the founder's acceptance on real photos.
+
+## V1.4 PT-01.2 refinement — Auto Corner Refinement & Smart Auto Fit (2026-12-09)
+
+Founder acceptance on production (F06 Silicon Living Premium) reported: (1) the surface mask not exactly on the four
+rounded corners; (2) a 3:2 artwork (1.500) on a template configured at 1.609 (6.8 % off) blocked by STRICT AUTO.
+
+**1 — Auto Corner Refinement** (`surface-detect.ts`): the rounded corners were a uniform-radius model in the product
+plane built from the DECLARED ratio — a declared ratio different from the real one (1.609 vs ≈ 1.87 measured on the
+F06 photo used here) turns real circular corners into ellipses in that plane, so the model drifts at the corners. Now:
+41 rays per corner from the model arc centre, sub-pixel print → rim crossing (bilinear), thin-rim + recovery checks,
+3-ray median; the traced points form the printed-surface outline (`outline`, clipped to the photo, ≤ 200 points) and
+the proposal uses `surfaceMode: POLYGON` (existing schema) while the 4 perspective points (`quad`) stay for the
+mapping. Corners without two rim sides / outside the photo keep the model arc (reported per corner: TRACED / MODEL /
+OUTSIDE, with the model-vs-traced deviation in px).
+Measured on the F06 photo available locally (1254 px): model vs traced mean 0.2–0.45 px, max 0.7–1.4 px (declared 1.872
+and 1.609); 8× crops of the four arcs (original / model / traced) show no old print and no rim overpaint. The
+founder's production observation could not be reproduced here (production data is not used for tests); the traced
+outline removes the dependency on the declared ratio / radius (unit test: IoU > 0.99 with the true surface for
+declared 1.872 AND 1.609). F01: BL traced (model was 0.86 px mean / 2.24 px max off), TL = model (top edge has no rim).
+
+**2 — Smart Auto Fit** (`auto-fit.ts`, pure; `planAutoFit` + `planAutoFitAction`, analysis on a ≤ 512 px copy):
+- EXACT (≤ 1.5 %) → cover automatically (unchanged STRICT default);
+- EXTEND → only when both edges to grow are a simple background (uniform over a thin band, smooth along the edge),
+  no border frame within 6 % of the edge, nothing touching the edge, ≤ 10 % per side; render repeats the edge pixels
+  (`fit: "EXTEND"`, content untouched); the server refuses EXTEND for an artwork that fails the analysis and refuses a
+  stored test render without `extendAccepted` (person's acceptance);
+- NONE → reasons: deviation, why each edge cannot grow (frame / text touching / patterned background / > 10 %), what
+  a cover would cut and whether the cut zone holds content; cropping is never automatic;
+- template ratio checked against the material's VERIFIED sizes (approved profile only: MATCH / NO_MATCH / NO_DATA),
+  never changed automatically; verified sizes matching the artwork and other saved templates with the artwork ratio
+  are listed;
+- Template Editor: "Tự khớp Artwork" panel + acceptance checkbox; the manual fit select only for admins when there is
+  no automatic option (or in advanced settings). Sản xuất bộ ảnh step 01: decision per saved template, no ratio / crop /
+  mask control (Zero Configuration).
+
+Representative 3:2 artworks (the real "Lộc đến nhà" file is not available locally — synthetic stand-ins) on the F06
+photo at 1.609: simple cream background → EXTEND 3.6 % per side (render 0 px changed outside, seamless); border frame
+1.4 % from the edges → NONE ("khung / đường viền", cover would cut the frame); text touching the edges → NONE; text
+≈ 5 % from the edges → EXTEND with a layout note.
+
+**Limitations**: background extension only for flat / smooth edges (no texture synthesis, no AI); a design whose frame
+or text sits on the edge needs an artwork at the right ratio or a template of that ratio; light artworks still show
+the faint lighting-layer arcs known from PT-01; corner tracing needs the black rim on both adjacent sides.
+
+**Tests**: unit `auto-fit.test.ts` (5), `surface-detect.test.ts` (+ corner refinement with a wrong declared ratio),
+integration `auto-fit.test.ts` (EXTEND refused for a framed artwork, stored render needs acceptance, nothing stored by
+previews, source SHA, no AI), E2E `auto-fit.spec.ts` (editor + production step).
+
+**Verification gate (2026-12-10, LOCAL stack)**: `pnpm lint` ✅ · `pnpm typecheck` ✅ · Vitest 56 files / 598 tests ✅ ·
+Playwright 55 / 55 ✅ · `pnpm build` ✅. No migration, nothing pushed. Real-photo acceptance on production (F06 / F01
+with the real "Lộc đến nhà" file) remains with the founder; the lighting / texture layer still lets faint arcs of the
+old print show through on light artworks (PT-01 limitation, unchanged here).

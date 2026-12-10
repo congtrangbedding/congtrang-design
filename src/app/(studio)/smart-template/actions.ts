@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { redirect } from "next/navigation";
 import { requireMember } from "@/lib/auth";
 import { SOURCE_TYPES, type MaterialSize, type ProjectInput, type SourceType, parseSizeList } from "@/modules/commercial/constants";
@@ -47,6 +48,7 @@ import { confirmThemeVersion, measureThemePalette, saveThemeVersion, validateThe
 import { listArtworkChoices, loadLibraryArtwork, type ArtworkChoice } from "@/modules/commercial/artwork-source";
 import {
   detectTemplateSurface,
+  planAutoFit,
   previewTemplate,
   readArtwork,
   saveTemplateVersion,
@@ -56,6 +58,7 @@ import {
   type SurfaceDetectResult,
 } from "@/modules/commercial/pack-template-service";
 import { DETECT_STATUS_LABEL } from "@/modules/commercial/surface-detect";
+import type { AutoFitPlan } from "@/modules/commercial/auto-fit";
 import {
   approveImagePackVersion,
   approveSlotCopy,
@@ -703,6 +706,19 @@ export async function previewTemplateAction(formData: FormData): Promise<ActionS
     if (!art) return { ok: false, message: "Chọn một artwork thử nghiệm (PNG / JPG / WebP hoặc từ Kho Artwork)." };
     const r = await previewTemplate(supabase, str(formData.get("imageId")) ?? "", jsonField(formData, "config"), jsonField(formData, "placement"), art);
     return { ok: true, message: `Xem trước ${r.stats.width} × ${r.stats.height} px · ${r.stats.fitNote} · ${r.stats.ms} ms · 0 điểm ảnh ngoài vùng bị thay đổi.`, dataUrl: `data:image/png;base64,${r.png.toString("base64")}`, stats: r.stats };
+  } catch (e) {
+    return toState(e);
+  }
+}
+
+/** PT-01.2 Smart Auto Fit: plans of the chosen artwork for the given template ratios (nothing stored, no AI). */
+export async function planAutoFitAction(formData: FormData): Promise<ActionState & { plans?: AutoFitPlan[] }> {
+  const { supabase } = await requireMember();
+  try {
+    const art = await artworkOf(supabase, formData);
+    if (!art) return { ok: false, message: "Chọn một Artwork." };
+    const aspects = z.array(z.number().min(0.2).max(5)).min(1).max(60).parse(jsonField(formData, "aspects"));
+    return { ok: true, plans: await planAutoFit(art, aspects) };
   } catch (e) {
     return toState(e);
   }

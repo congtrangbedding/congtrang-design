@@ -2,13 +2,13 @@
 
 import { Minus, Plus, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type PointerEvent as ReactPointerEvent } from "react";
 import { ArtworkUpload, type ArtworkSelection } from "@/components/commercial/artwork-upload";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/form-controls";
-import { LoadingButton, ProcessingStatus } from "@/components/ui/loading";
+import { InlineLoader, LoadingButton, ProcessingStatus } from "@/components/ui/loading";
 import {
   FIT_MODES,
   FIT_MODE_LABEL,
@@ -21,11 +21,13 @@ import {
   type FitMode,
   type PackTemplate,
 } from "@/modules/commercial/pack-template";
-import { checkCompatibility } from "@/modules/commercial/artwork-input";
+import { checkCompatibility, type TemplateRef } from "@/modules/commercial/artwork-input";
+import { physicalRatioCheck, sizesMatchingArtwork, type AutoFitPlan } from "@/modules/commercial/auto-fit";
+import type { MaterialSize } from "@/modules/commercial/constants";
 import type { SurfaceDetectResult } from "@/modules/commercial/pack-template-service";
 import { DETECTION_GEOMETRY_KEYS, DETECT_STATUS_LABEL, SIDES, SIDE_LABEL, type SideReport } from "@/modules/commercial/surface-detect";
 import type { ActionState } from "@/modules/knowledge/errors";
-import { detectSurfaceAction, previewTemplateAction, saveTemplateVersionAction, setRenderCheckAction, storeTestRenderAction } from "@/app/(studio)/smart-template/actions";
+import { detectSurfaceAction, planAutoFitAction, previewTemplateAction, saveTemplateVersionAction, setRenderCheckAction, storeTestRenderAction } from "@/app/(studio)/smart-template/actions";
 
 type Pt = { x: number; y: number };
 export type TemplateVersionView = {
@@ -45,6 +47,11 @@ type Props = {
   image: { url: string; width: number; height: number; filename: string | null };
   versions: TemplateVersionView[];
   previous: { id: string; versionNumber: number; imageFilename: string | null; config: unknown }[];
+  /** Verified sizes of the pack's material (approved profile only) — the physical ratio check. */
+  materialSizes?: MaterialSize[];
+  profileApproved?: boolean;
+  /** Other saved templates (latest per pack image) for "Template khác tương thích". */
+  otherTemplates?: (TemplateRef & { imageId: string })[];
 };
 type Tool = "QUAD" | "POLYGON" | "LOCK" | "PAN";
 const TOOL_LABEL: Record<Tool, string> = { QUAD: "4 góc sản phẩm", POLYGON: "Vùng bề mặt tự vẽ", LOCK: "Vùng khóa (che khuất)", PAN: "Di chuyển" };
@@ -65,7 +72,7 @@ const parse = (raw: unknown): PackTemplate | null => {
 };
 
 /** V1.4 PT-01 — Template Editor: surface + perspective metadata on an existing pack image (the file is never changed). */
-export function TemplateEditor({ imageId, readOnly, image, versions, previous }: Props) {
+export function TemplateEditor({ imageId, readOnly, image, versions, previous, materialSizes = [], profileApproved = false, otherTemplates = [] }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const latest = versions[0] ?? null;
@@ -108,8 +115,33 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous }:
     setResult(null);
     setFit(null);
   };
-  /** Automatic COVER only while the ratio matches (trim ≤ tolerance); otherwise only an explicit choice counts. */
-  const effectiveFit: FitMode | null = artCompat?.compatible ? (fit ?? "COVER") : fit;
+  // Smart Auto Fit: analysis of the artwork edges for the current product ratio (server, nothing stored).
+  const artKey = art ? (art.source === "LIBRARY" ? `lib:${art.masterArtworkId}` : `file:${art.url}`) : null;
+  const planKey = artKey ? `${artKey}|${t.productAspect}` : null;
+  const [planState, setPlanState] = useState<{ key: string; plan: AutoFitPlan | null } | null>(null);
+  const [acceptedKey, setAcceptedKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!art || !planKey) return;
+    const timer = setTimeout(async () => {
+      const fd = new FormData();
+      if (art.source === "LIBRARY") fd.set("masterArtworkId", art.masterArtworkId);
+      else fd.set("artwork", art.file);
+      fd.set("aspects", JSON.stringify([t.productAspect]));
+      const r = await planAutoFitAction(fd);
+      setPlanState({ key: planKey, plan: r.ok ? (r.plans?.[0] ?? null) : null });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [art, planKey, t.productAspect]);
+  // A result / acceptance only counts for the artwork and ratio it was made for.
+  const plan = planState && planState.key === planKey ? planState.plan : null;
+  const planBusy = Boolean(planKey) && planState?.key !== planKey;
+  const extendAccepted = acceptedKey !== null && acceptedKey === planKey;
+  const setExtendAccepted = (v: boolean) => setAcceptedKey(v ? planKey : null);
+  /** STRICT stays the default: automatic COVER only for a matching ratio, EXTEND only when the analysis allows it; any other handling is an explicit admin choice. */
+  const effectiveFit: FitMode | null = fit ?? plan?.fit ?? (artCompat?.compatible ? "COVER" : null);
+  const ratioCheck = physicalRatioCheck(t.productAspect, materialSizes, profileApproved);
+  const compatibleOthers = art ? otherTemplates.filter((o) => o.imageId !== imageId && checkCompatibility(art, [o])[0]!.compatible) : [];
+  const verifiedForArt = art ? sizesMatchingArtwork(art.width / art.height, materialSizes, profileApproved) : [];
 
   const change = (patch: Partial<PackTemplate>) => {
     // Any manual change of the geometry means the region is no longer the detected one.
@@ -202,7 +234,7 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous }:
     fd.set("imageId", imageId);
     if (art?.source === "LIBRARY") fd.set("masterArtworkId", art.masterArtworkId);
     else if (art) fd.set("artwork", art.file);
-    fd.set("placement", JSON.stringify({ fit: effectiveFit, offsetX: offset.x, offsetY: offset.y, background: bg }));
+    fd.set("placement", JSON.stringify({ fit: effectiveFit, offsetX: offset.x, offsetY: offset.y, background: bg, extendAccepted: effectiveFit === "EXTEND" && extendAccepted }));
     return fd;
   };
   const preview = () =>
@@ -528,6 +560,9 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous }:
               </Button>
             </span>
           </label>
+          <p className={ratioCheck.status === "MATCH" ? "text-[11px] text-success" : ratioCheck.status === "NO_MATCH" ? "text-[11px] text-amber-700" : "text-[11px] text-muted-foreground"} data-testid="ratio-check">
+            {ratioCheck.note}
+          </p>
           <p className="text-[11px] text-muted-foreground">Vùng bề mặt: {t.surfaceMode === "FROM_QUAD" ? "theo 4 góc (bo góc, chừa viền)" : `tự vẽ (${t.polygon.length} điểm)`} · {t.locks.length} vùng khóa</p>
         </fieldset>
 
@@ -567,19 +602,72 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous }:
         <fieldset className="grid gap-2 rounded-md border p-3" disabled={pending}>
           <legend className="px-1 text-xs font-semibold">Artwork thử nghiệm (không lưu)</legend>
           <ArtworkUpload templates={templateRefs} onChange={pickArtwork} disabled={pending} title="Nạp Artwork thử nghiệm" compact />
-          {art && artCompat && !artCompat.compatible ? (
+          {art ? (
+            <div className="grid gap-1 rounded border p-2 text-xs" data-testid="auto-fit">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">Tự khớp Artwork</span>
+                {plan ? (
+                  <Badge variant={plan.decision === "EXACT" ? "success" : plan.decision === "EXTEND" ? "warning" : "destructive"} data-testid="auto-fit-decision">
+                    {plan.decision === "EXACT" ? "Đúng tỷ lệ" : plan.decision === "EXTEND" ? "Mở rộng nền — cần nghiệm thu" : "Không có phương án tự động"}
+                  </Badge>
+                ) : null}
+              </div>
+              {planBusy && !plan ? <InlineLoader label="Đang phân tích tỷ lệ và mép Artwork…" /> : null}
+              {plan ? (
+                <>
+                  <p data-testid="auto-fit-summary">{plan.summary}</p>
+                  {plan.reasons.length ? (
+                    <ul className="list-disc pl-4 text-muted-foreground" data-testid="auto-fit-reasons">
+                      {plan.reasons.map((x) => (
+                        <li key={x}>{x}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {plan.decision !== "EXACT" ? (
+                    <p data-testid="auto-fit-others">
+                      {compatibleOthers.length ? (
+                        <>
+                          Template khác đúng tỷ lệ Artwork:{" "}
+                          {compatibleOthers.slice(0, 5).map((o, i) => (
+                            <span key={o.id}>
+                              {i ? " · " : ""}
+                              <a className="underline" href={`/smart-template/master-template/${o.imageId}`}>
+                                {o.label}
+                              </a>
+                            </span>
+                          ))}
+                        </>
+                      ) : (
+                        `Chưa có Template đã lưu đúng tỷ lệ ${(art.width / art.height).toFixed(3)} : 1.`
+                      )}
+                      {verifiedForArt.length ? ` Kích thước đã xác minh đúng tỷ lệ Artwork: ${verifiedForArt.join(", ")} (cần ảnh Template cho kích thước này).` : ""}
+                    </p>
+                  ) : null}
+                </>
+              ) : null}
+              {effectiveFit === "EXTEND" && !readOnly ? (
+                <label className="flex items-start gap-2 rounded border border-amber-300 bg-amber-50 p-2" data-testid="extend-review">
+                  <input type="checkbox" className="mt-0.5" checked={extendAccepted} onChange={(e) => setExtendAccepted(e.target.checked)} data-testid="extend-accepted" />
+                  <span>Tôi đã xem trước và nghiệm thu phần nền mở rộng: chữ, nhân vật, logo và khung giữ nguyên. Chưa nghiệm thu thì không lưu được ảnh render thử.</span>
+                </label>
+              ) : null}
+            </div>
+          ) : null}
+          {art && artCompat && !artCompat.compatible && plan?.decision !== "EXTEND" ? (
             <p className="text-xs text-amber-700" data-testid="strict-warning">
-              STRICT: artwork không đúng tỷ lệ sản phẩm nên hệ thống không tự cắt, kéo giãn hay thêm nền. Chỉ khi cần thử, hãy chọn cách xử lý bên dưới.
+              STRICT: artwork không đúng tỷ lệ sản phẩm nên hệ thống không tự cắt, kéo giãn hay thêm nền. Chỉ quản trị mới chọn tay cách xử lý bên dưới khi cần thử.
             </p>
           ) : null}
-          <Select value={effectiveFit ?? ""} onChange={(e) => setFit((e.target.value || null) as FitMode | null)} className="h-8 text-xs" data-testid="fit-mode">
-            <option value="">— Chọn cách xử lý khi lệch tỷ lệ —</option>
-            {FIT_MODES.map((f) => (
-              <option key={f} value={f}>
-                {FIT_MODE_LABEL[f]}
-              </option>
-            ))}
-          </Select>
+          {adv || fit !== null || !plan || plan.decision === "NONE" ? (
+            <Select value={fit ?? ""} onChange={(e) => setFit((e.target.value || null) as FitMode | null)} className="h-8 text-xs" data-testid="fit-mode">
+              <option value="">{plan?.fit ? `— Tự động: ${FIT_MODE_LABEL[plan.fit]} —` : "— Quản trị chọn tay cách xử lý khi lệch tỷ lệ —"}</option>
+              {FIT_MODES.map((f) => (
+                <option key={f} value={f}>
+                  {FIT_MODE_LABEL[f]}
+                </option>
+              ))}
+            </Select>
+          ) : null}
           {effectiveFit === "COVER" ? (
             <div className="grid grid-cols-2 gap-2 text-xs">
               <label className="grid gap-1">
@@ -674,7 +762,7 @@ export function TemplateEditor({ imageId, readOnly, image, versions, previous }:
                   <img src={v.testRenderUrl} alt={`Render thử v${v.versionNumber}`} className="max-h-40 rounded border" />
                 </a>
               ) : !readOnly ? (
-                <LoadingButton type="button" size="sm" variant="outline" pending={pending} disabled={!art || !effectiveFit} onClick={() => storeRender(v.id)} title={!art ? "Chọn artwork thử nghiệm trước" : !effectiveFit ? "Chọn cách xử lý tỷ lệ trước" : undefined} data-testid="store-test-render">
+                <LoadingButton type="button" size="sm" variant="outline" pending={pending} disabled={!art || !effectiveFit || (effectiveFit === "EXTEND" && !extendAccepted)} onClick={() => storeRender(v.id)} title={!art ? "Chọn artwork thử nghiệm trước" : !effectiveFit ? "Chọn cách xử lý tỷ lệ trước" : effectiveFit === "EXTEND" && !extendAccepted ? "Nghiệm thu phần nền mở rộng trước" : undefined} data-testid="store-test-render">
                   Lưu ảnh render thử (độ phân giải gốc)
                 </LoadingButton>
               ) : null}

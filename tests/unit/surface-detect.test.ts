@@ -96,6 +96,24 @@ describe("PT-01.2 Smart Auto Surface Detection", () => {
     expect(d.inner).toBeNull();
   });
 
+  it("corner refinement: the outline is traced at each rounded corner, separate from the 4 perspective points, and does not depend on the declared ratio", async () => {
+    const { png, template: gt } = await syntheticMat();
+    const r = await toTestRaster(png);
+    for (const declared of [MAT_ASPECT, 1.609]) {
+      const det = detectSurface(r, { productAspect: declared });
+      expect(det.corners.map((c) => c.method)).toEqual(["TRACED", "TRACED", "TRACED", "TRACED"]);
+      expect(det.outline!.length).toBeGreaterThan(100);
+      const proposal = templateFromDetection(det, { ...gt, productAspect: declared })!;
+      expect(proposal.surfaceMode).toBe("POLYGON");
+      expect(proposal.quad).toHaveLength(4); // perspective points kept for the mapping
+      // The traced printed surface matches the known geometry even with a wrong declared ratio (1.609 vs 1.872).
+      const cmp = compareSurfaces(gt, { ...proposal, locks: [] }, 600, 600, S, S);
+      expect(cmp.iou).toBeGreaterThan(0.99);
+      expect(cmp.missedShare).toBeLessThan(0.006);
+      expect(cmp.extraShare).toBeLessThan(0.006);
+    }
+  });
+
   it("old templates without detection metadata stay valid", () => {
     const old = { schemaVersion: "pack-template-1.0", mappingMode: "PERSPECTIVE", quad: [{ x: 0.1, y: 0.4 }, { x: 0.9, y: 0.4 }, { x: 0.9, y: 0.85 }, { x: 0.1, y: 0.85 }], productAspect: 1.5, surfaceMode: "FROM_QUAD", edgeInset: 0.01, cornerRadius: 0.05, shading: { mode: "FLAT_REGIONS", regions: 6, strength: 1 } };
     expect(packTemplateSchema.safeParse(old).success).toBe(true);

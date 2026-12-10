@@ -16,6 +16,7 @@ import { applyHomography } from "@/modules/normalize/geometry";
 import { describeIssues } from "@/modules/dna/manual-json";
 import { transferArtwork } from "./artwork-transfer";
 import { packTemplateSchema, placementSchema, planeToImage, type PackTemplate, type Placement } from "./pack-template";
+import { autoFitPlan, type AutoFitPlan } from "./auto-fit";
 import { compareSurfaces, detectSurface, templateFromDetection, type SurfaceComparison, type SurfaceDetection } from "./surface-detect";
 
 export type PackTemplateRow = Tables<"CommercialPackTemplate">;
@@ -158,8 +159,24 @@ function artworkTargetWidth(t: PackTemplate, w: number, h: number) {
   return Math.max(64, Math.min(4000, Math.round(len * 1.25)));
 }
 
+/** Smart Auto Fit plans of one artwork for several template ratios (analysis on a ≤ 512 px copy; nothing stored). */
+export async function planAutoFit(artwork: Buffer, aspects: number[]): Promise<AutoFitPlan[]> {
+  const meta = await sharp(artwork).metadata();
+  const swap = (meta.orientation ?? 1) >= 5; // EXIF rotation by 90° / 270°
+  const w = (swap ? meta.height : meta.width) ?? 0;
+  const h = (swap ? meta.width : meta.height) ?? 0;
+  if (!w || !h) throw new DomainError("Không đọc được kích thước Artwork.");
+  const small = await toRaster(await sharp(artwork).rotate().resize({ width: 512, height: 512, fit: "inside", withoutEnlargement: true }).png().toBuffer());
+  return aspects.map((a) => autoFitPlan(small, { width: w, height: h }, a));
+}
+
 export async function renderOnSource(source: Buffer, artwork: Buffer, t: PackTemplate, placement: Placement, maxSide: number | null): Promise<{ png: Buffer; stats: RenderStats }> {
   const started = Date.now();
+  if (placement.fit === "EXTEND") {
+    // Background extension only when the analysis allows it (simple edge background, no content change).
+    const [plan] = await planAutoFit(artwork, [t.productAspect]);
+    if (plan!.decision !== "EXTEND") throw new DomainError(`Không thể mở rộng nền cho Artwork này: ${plan!.reasons.slice(1).join(" ")}`);
+  }
   const meta = await sharp(source).metadata();
   const scale = maxSide && Math.max(meta.width ?? 0, meta.height ?? 0) > maxSide ? maxSide / Math.max(meta.width!, meta.height!) : 1;
   const srcBuf = scale < 1 ? await sharp(source).resize({ width: Math.round(meta.width! * scale), height: Math.round(meta.height! * scale), fit: "fill" }).png().toBuffer() : source;
@@ -237,6 +254,8 @@ export async function detectTemplateSurface(client: HomiesClient, imageId: strin
 export async function storeTestRender(client: HomiesClient, templateId: string, placement: unknown, artwork: Buffer) {
   const row = assertOk(await client.from("CommercialPackTemplate").select("*").eq("id", templateId).maybeSingle());
   if (row.testRenderKey) throw new DomainError("Phiên bản này đã có ảnh render thử. Hãy lưu phiên bản mới để render lại.");
+  const p = placementSchema.parse(placement);
+  if (p.fit === "EXTEND" && !p.extendAccepted) throw new DomainError("Phần nền mở rộng chưa được nghiệm thu: hãy xem trước, kiểm tra rồi xác nhận trước khi lưu ảnh render thử.");
   const { image, bytes } = await sourceBytes(client, row.imageId);
   if (image.sha256 !== row.sourceSha256) throw new DomainError("Ảnh nguồn đã khác ảnh dùng để thiết lập Template; cần thiết lập lại.");
   const { png, stats } = await renderOnSource(bytes, artwork, parseTemplate(row.config), placementSchema.parse(placement), null);

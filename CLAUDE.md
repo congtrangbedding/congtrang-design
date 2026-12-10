@@ -288,6 +288,11 @@ Plan / status: `docs/smart-template/V1.3_UPGRADE_PLAN.md`, `V1.3_FEATURE_MATRIX.
   `pack-template-service.ts#detectTemplateSurface`, optional `detection` metadata in the template (NEEDS_REVIEW needs
   `reviewed`). Rules: never guess corners outside the photo; never infer the physical ratio; never auto-save; manual
   geometry change drops the detection label; tests use `tests/helpers/synthetic-mat.ts`.
+- PT-01.2 refinement: `surface-detect.ts` traces each rounded corner (`outline` → `surfaceMode: POLYGON`, `quad` kept for
+  the mapping); `auto-fit.ts` (pure: `edgeReport`, `autoFitPlan` EXACT / EXTEND / NONE, `physicalRatioCheck` against
+  VERIFIED sizes, `sizesMatchingArtwork`), placement `fit: "EXTEND"` (edge pixels repeated) + `extendAccepted`.
+  Rules: never crop automatically; EXTEND only after the analysis (server re-checks) and a person's acceptance before
+  storing; never change the template ratio; production staff get no ratio / crop / mask control.
 
 ## Code map (V1.3.5 Smart Artwork Extractor V2.0)
 

@@ -62,6 +62,13 @@ export type SurfaceDetection = {
   rimPx: number | null;
   /** Corner radius, fraction of the shorter side of the product plane. */
   cornerRadius: number | null;
+  /**
+   * PT-01.2 refinement: printed-surface outline traced at each rounded corner (normalised, clipped to the photo). Kept
+   * separate from `inner` (the 4 perspective points used for the mapping). Null when it could not be traced.
+   */
+  outline: Pt[] | null;
+  /** Per corner (TL, TR, BR, BL): how the outline was obtained and how far the uniform-radius model was from it. */
+  corners: CornerReport[];
   /** Width / height measured on the image (perspective, NOT the physical ratio). */
   apparentAspect: number | null;
   cropped: boolean;
@@ -165,6 +172,41 @@ function convexHull(pts: Pt[]): Pt[] {
   return [...lower.slice(0, -1), ...upper.slice(0, -1)];
 }
 
+export type CornerReport = {
+  corner: "TL" | "TR" | "BR" | "BL";
+  method: "TRACED" | "MODEL" | "OUTSIDE";
+  rays: number;
+  /** Distance between the uniform-radius model and the traced boundary along the same rays (px of the analysed image). */
+  modelMeanPx: number | null;
+  modelMaxPx: number | null;
+};
+const CORNER_NAMES = ["TL", "TR", "BR", "BL"] as const;
+
+/** Sutherland–Hodgman clip of a polygon to the rectangle [0, W] × [0, H]. */
+function clipToFrame(poly: Pt[], W: number, H: number): Pt[] {
+  const edges: [(p: Pt) => boolean, (a: Pt, b: Pt) => Pt][] = [
+    [(p) => p.x >= 0, (a, b) => ({ x: 0, y: a.y + ((b.y - a.y) * (0 - a.x)) / (b.x - a.x) })],
+    [(p) => p.x <= W, (a, b) => ({ x: W, y: a.y + ((b.y - a.y) * (W - a.x)) / (b.x - a.x) })],
+    [(p) => p.y >= 0, (a, b) => ({ x: a.x + ((b.x - a.x) * (0 - a.y)) / (b.y - a.y), y: 0 })],
+    [(p) => p.y <= H, (a, b) => ({ x: a.x + ((b.x - a.x) * (H - a.y)) / (b.y - a.y), y: H })],
+  ];
+  let out = poly;
+  for (const [inside, cut] of edges) {
+    const src = out;
+    out = [];
+    for (let i = 0; i < src.length; i++) {
+      const a = src[i]!;
+      const b = src[(i + 1) % src.length]!;
+      if (inside(b)) {
+        if (!inside(a)) out.push(cut(a, b));
+        out.push(b);
+      } else if (inside(a)) out.push(cut(a, b));
+    }
+    if (!out.length) break;
+  }
+  return out;
+}
+
 export type DetectOptions = {
   /** Confirmed physical width / height (template productAspect), used for the corner-radius fit only. */
   productAspect?: number;
@@ -185,7 +227,7 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
   const sides = Object.fromEntries(SIDES.map((s) => [s, { source: "NONE", samples: 0, inliers: 0, rmsPx: null }])) as Record<SideKey, SideReport>;
   const result = (status: DetectStatus, extra: Partial<SurfaceDetection>): SurfaceDetection => ({
     version: SURFACE_DETECT_VERSION, status, confidence: 0, shape: "UNKNOWN", inner: null, outer: null, sides, rimPx: null,
-    cornerRadius: null, apparentAspect: null, cropped: false, notes, width: W, height: H, ...extra,
+    cornerRadius: null, outline: null, corners: [], apparentAspect: null, cropped: false, notes, width: W, height: H, ...extra,
   });
   const fail = (note: string, cropped = false) => {
     notes.unshift(note);
@@ -655,6 +697,130 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
   }
   if (cornerRadius === null) notes.push("Không đủ điểm ở các góc nhìn thấy để đo bán kính bo góc: giữ giá trị hiện tại.");
 
+  // 8b. Corner refinement: trace the real printed-surface boundary at each rounded corner with rays from the model arc
+  //     centre (sub-pixel crossing into the rim). The 4 perspective points stay as they are (mapping only).
+  const Hm = homography([{ x: 0, y: 0 }, { x: A, y: 0 }, { x: A, y: 1 }, { x: 0, y: 1 }], innerQ);
+  const rModel = (cornerRadius ?? 0.08) * sm;
+  const vb = (x: number, y: number) => {
+    const x0 = Math.floor(x - 0.5);
+    const y0 = Math.floor(y - 0.5);
+    const fx = x - 0.5 - x0;
+    const fy = y - 0.5 - y0;
+    const g = (xx: number, yy: number) => v[clamp(yy, 0, H - 1) * W + clamp(xx, 0, W - 1)]!;
+    return (g(x0, y0) * (1 - fx) + g(x0 + 1, y0) * fx) * (1 - fy) + (g(x0, y0 + 1) * (1 - fx) + g(x0 + 1, y0 + 1) * fx) * fy;
+  };
+  const inFrameP = (p: Pt) => p.x >= 1 && p.y >= 1 && p.x <= W - 1 && p.y <= H - 1;
+  /** Distance along an image ray to the model outline (bisection on the rounded-rectangle distance in the plane). */
+  const modelT = (o: Pt, d: Pt, tMax: number) => {
+    const f = (t: number) => {
+      const q = applyHomography(Hi, { x: o.x + d.x * t, y: o.y + d.y * t });
+      return roundedRectDistance(q.x, q.y, { productAspect: A, edgeInset: 0, cornerRadius: cornerRadius ?? 0.08 });
+    };
+    let lo = 0;
+    let hi = tMax;
+    if (f(lo) > 0 || f(hi) < 0) return null;
+    for (let k = 0; k < 30; k++) {
+      const mid = (lo + hi) / 2;
+      if (f(mid) <= 0) lo = mid;
+      else hi = mid;
+    }
+    return (lo + hi) / 2;
+  };
+  /** Sub-pixel crossing print → rim along a ray, near the expected distance; null when no thin rim is found. */
+  const rayRim = (o: Pt, d: Pt, tExp: number): number | null => {
+    const span = win * 1.5;
+    const t0 = Math.max(2, tExp - span);
+    const ts: number[] = [];
+    const vs: number[] = [];
+    for (let t = t0; t <= tExp + span; t += 0.5) {
+      const p = { x: o.x + d.x * t, y: o.y + d.y * t };
+      if (!inFrameP(p)) break;
+      ts.push(t);
+      vs.push(vb(p.x, p.y));
+    }
+    if (vs.length < 8) return null;
+    let m = 0;
+    for (let i = 1; i < vs.length; i++) if (vs[i]! < vs[m]!) m = i;
+    const vmin = vs[m]!;
+    const inside = Array.from({ length: 6 }, (_, j) => t0 - 1 - j).filter((t) => t > 0).map((t) => vb(o.x + d.x * t, o.y + d.y * t));
+    const refIn = median(inside);
+    if (!(vmin < RIM_MAX + 20 && vmin < refIn * 0.55)) return null;
+    const after: number[] = [];
+    for (let t = ts[m]! + 4; t <= ts[m]! + 10; t += 1) {
+      const p = { x: o.x + d.x * t, y: o.y + d.y * t };
+      if (inFrameP(p)) after.push(vb(p.x, p.y));
+    }
+    if (after.length >= 3 && median(after) - vmin < Math.max(30, 0.3 * (refIn - vmin))) return null;
+    const thr = (refIn + vmin) / 2;
+    let i = m;
+    while (i >= 0 && vs[i]! < thr) i--;
+    if (i < 0) return null;
+    const a = vs[i]!;
+    const b = vs[i + 1]!;
+    return ts[i]! + (a > b ? clamp((a - thr) / (a - b), 0, 1) : 0.5) * 0.5;
+  };
+  const cornersRep: CornerReport[] = [];
+  const outlinePx: Pt[] = [];
+  const qCentre = { x: (innerQ[0].x + innerQ[1].x + innerQ[2].x + innerQ[3].x) / 4, y: (innerQ[0].y + innerQ[1].y + innerQ[2].y + innerQ[3].y) / 4 };
+  for (let ci = 0; ci < 4; ci++) {
+    const [sa, sb] = CORNER_SIDES[ci]!;
+    const cu = ci === 1 || ci === 2 ? A : 0;
+    const cv = ci >= 2 ? 1 : 0;
+    const su = cu === 0 ? 1 : -1;
+    const sv = cv === 0 ? 1 : -1;
+    const arcC = { x: cu + su * rModel, y: cv + sv * rModel };
+    const oImg = applyHomography(Hm, arcC);
+    const traceable = sides[sa].source === "RIM" && sides[sb].source === "RIM" && inFrameP(innerQ[ci]!);
+    const measured: { p: Pt; tModel: number | null; t: number }[] = [];
+    const modelPts: Pt[] = [];
+    const N = 41;
+    // Outward quadrant from the arc centre: from (−su, 0) to (0, −sv), extended by 25° on both sides.
+    const a0 = Math.atan2(0, -su);
+    let delta = Math.atan2(-sv, 0) - a0;
+    while (delta > Math.PI) delta -= 2 * Math.PI;
+    while (delta < -Math.PI) delta += 2 * Math.PI;
+    const ext = ((25 * Math.PI) / 180) * Math.sign(delta);
+    for (let k = 0; k < N; k++) {
+      const th = a0 - ext + ((delta + 2 * ext) * k) / (N - 1);
+      const qi = applyHomography(Hm, { x: arcC.x + rModel * Math.cos(th), y: arcC.y + rModel * Math.sin(th) });
+      const len = Math.hypot(qi.x - oImg.x, qi.y - oImg.y);
+      if (!(len > 1)) continue;
+      const d = { x: (qi.x - oImg.x) / len, y: (qi.y - oImg.y) / len };
+      const tm = modelT(oImg, d, len * 4 + win * 4);
+      if (k % 4 === 0 || !traceable) {
+        const tt = tm ?? len;
+        modelPts.push({ x: oImg.x + d.x * tt, y: oImg.y + d.y * tt });
+      }
+      if (!traceable) continue;
+      const t = rayRim(oImg, d, tm ?? len);
+      if (t === null) continue;
+      measured.push({ p: { x: oImg.x + d.x * t, y: oImg.y + d.y * t }, tModel: tm, t });
+    }
+    if (traceable && measured.length >= N * 0.6) {
+      // Median filter of the radial distance (3 neighbours) against isolated grain hits.
+      const sm3 = measured.map((m, i) => {
+        const tMed = median([measured[i - 1]?.t, m.t, measured[i + 1]?.t].filter((x): x is number => x !== undefined));
+        const dir = { x: (m.p.x - oImg.x) / m.t, y: (m.p.y - oImg.y) / m.t };
+        return { ...m, t: tMed, p: { x: oImg.x + dir.x * tMed, y: oImg.y + dir.y * tMed } };
+      });
+      const devs = sm3.filter((m) => m.tModel !== null).map((m) => Math.abs(m.t - m.tModel!));
+      outlinePx.push(...sm3.map((m) => m.p));
+      cornersRep.push({ corner: CORNER_NAMES[ci]!, method: "TRACED", rays: sm3.length, modelMeanPx: devs.length ? round(devs.reduce((a, b) => a + b, 0) / devs.length, 2) : null, modelMaxPx: devs.length ? round(Math.max(...devs), 2) : null });
+    } else {
+      outlinePx.push(...modelPts);
+      cornersRep.push({ corner: CORNER_NAMES[ci]!, method: inFrameP(innerQ[ci]!) ? "MODEL" : "OUTSIDE", rays: measured.length, modelMeanPx: null, modelMaxPx: null });
+    }
+  }
+  let outline: Pt[] | null = null;
+  if (outlinePx.length >= 12) {
+    const ang = (p: Pt) => Math.atan2(p.y - qCentre.y, p.x - qCentre.x);
+    let clipped = clipToFrame([...outlinePx].sort((p, q) => ang(p) - ang(q)), W, H);
+    while (clipped.length > 200) clipped = clipped.filter((_, i) => i % 2 === 0);
+    if (clipped.length >= 3) outline = clipped.map((p) => ({ x: clamp(round(p.x / W, 5), 0, 1), y: clamp(round(p.y / H, 5), 0, 1) }));
+  }
+  const modelCorners = cornersRep.filter((c) => c.method === "MODEL").map((c) => c.corner);
+  if (modelCorners.length) notes.push(`Góc ${modelCorners.join(", ")} chưa dò được đường cong thật: dùng cung bo góc mô hình — cần kiểm tra.`);
+
   // 9. Confidence.
   const sideScore = (k: SideKey) => {
     const r0 = sides[k];
@@ -702,7 +868,7 @@ export function detectSurface(r: Raster, opts: DetectOptions = {}): SurfaceDetec
   notes.push("Tỷ lệ thật của sản phẩm không suy ra từ ảnh phối cảnh: giữ tỷ lệ đã xác nhận của Template.");
   const status: DetectStatus = !cropped && rimSides.length === 4 && confidence >= DETECT_CONFIDENCE_OK && cornerRadius !== null ? "DETECTED" : "NEEDS_REVIEW";
   const norm = (q: Quad): Quad => q.map((p) => ({ x: round(p.x / W, 5), y: round(p.y / H, 5) })) as Quad;
-  return result(status, { confidence, shape: "RECTANGLE", inner: norm(innerQ), outer: norm(outerQ), rimPx, cornerRadius, apparentAspect, cropped });
+  return result(status, { confidence, shape: "RECTANGLE", inner: norm(innerQ), outer: norm(outerQ), rimPx, cornerRadius, apparentAspect, cropped, outline, corners: cornersRep });
 }
 
 /**
@@ -714,10 +880,11 @@ export function templateFromDetection(det: SurfaceDetection, base: PackTemplate)
   return {
     ...base,
     quad: det.inner.map((p) => ({ x: clamp(p.x, -2, 3), y: clamp(p.y, -2, 3) })) as PackTemplate["quad"],
-    surfaceMode: "FROM_QUAD",
+    // The 4 perspective points map the artwork; the traced outline (when available) is the printed surface itself.
+    surfaceMode: det.outline && det.outline.length >= 3 ? "POLYGON" : "FROM_QUAD",
     edgeInset: 0,
     cornerRadius: det.cornerRadius ?? base.cornerRadius,
-    polygon: [],
+    polygon: det.outline && det.outline.length >= 3 ? det.outline : [],
     detection: { version: det.version, status: det.status, confidence: det.confidence, reviewed: false },
   };
 }

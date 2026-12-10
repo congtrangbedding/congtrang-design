@@ -56,7 +56,7 @@ export function checkCompatibility(art: { width: number; height: number }, templ
       deviation: Math.round(deviation * 1000) / 10,
       note: compatible
         ? `Đúng tỷ lệ sản phẩm (${t.productAspect.toFixed(3)} : 1, lệch ${(Math.round(deviation * 1000) / 10).toFixed(1)} %)`
-        : `Không tương thích: artwork ${r.toFixed(3)} : 1, sản phẩm ${t.productAspect.toFixed(3)} : 1 (lệch ${(Math.round(deviation * 1000) / 10).toFixed(1)} %). Không tự cắt, kéo giãn hay thêm nền.`,
+        : `Không tương thích: artwork ${r.toFixed(3)} : 1, sản phẩm ${t.productAspect.toFixed(3)} : 1 (lệch ${(Math.round(deviation * 1000) / 10).toFixed(1)} %). Không tự cắt hay kéo giãn; mở rộng nền chỉ khi phần Tự khớp cho phép và đã nghiệm thu.`,
     };
   });
 }
