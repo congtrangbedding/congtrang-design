@@ -11,7 +11,7 @@ commercial image production in this app, start with **ST-A only**.
 | **ST-A.2 FINAL** | Material Library V2.0: 24 content groups, two independent approvals, V1.0 / V2.0 import (3 modes), specifications | ✅ COMPLETE · migration applied to SUPPER-APP 2026-12-04 · pushed |
 | **ST-A.3** | Commercial Image Packs V1.0 (layer C: concepts per material, 8 slots, bulk upload, QC, versions, approvals, resolver, two production modes) | ✅ DEPLOYED · migration `20261216090000` applied to SUPPER-APP 2026-12-08 · pushed · founder test 2026-12-09: upload / detection / 800 × 800 derivative / QC saved OK; **approval flow not yet accepted** (blocked by technical verification, by design) |
 | **ST-B** | Smart Theme Sync (U02): Theme DNA versions, 7 presets, local palette, Manual AI JSON, readability, resolver by concept / shape, draft packs for preview only | ✅ DEPLOYED · migration `20261217090000` applied to SUPPER-APP 2026-12-09 (founder approval) · pushed · **V1.4: optional feature** |
-| **V1.4 PT-01.2 refinement** | Auto Corner Refinement (traced printed-surface outline per rounded corner, separate from the 4 perspective points) + Smart Auto Fit (EXACT / EXTEND background / NONE with reasons, verified-size ratio check, other compatible templates; production step without choices) | ✅ COMPLETE locally · no migration · not pushed |
+| **V1.4 PT-01.2 refinement** | Auto Corner Refinement (traced printed-surface outline per rounded corner, separate from the 4 perspective points) + Smart Auto Fit (EXACT / EXTEND background / NONE with reasons, verified-size ratio check, other compatible templates; production step without choices) | ✅ DEPLOYED technically (2026-12-10, no migration) · ⏳ commercial quality NOT yet accepted by the founder |
 | **V1.4 PT-01.2** | Smart Auto Surface Detection in the Template Editor (local CV, no AI): rim / 4 corners / corner radius / mask / protected rim / confidence; manual tools moved to "Thiết lập nâng cao" | ✅ COMPLETE locally · no migration · not pushed |
 | **V1.4 PT-01.1** | Artwork Upload UX (reusable component, Kho Artwork picker, automatic size / ratio, STRICT template compatibility) | ✅ COMPLETE locally · no migration · not pushed |
 | **V1.4 PT-01** | Artwork Transfer Edition — Template Editor MVP (see `V1.4_ARTWORK_TRANSFER_PLAN.md`) | ✅ DEPLOYED · migration `20261218090000` applied to SUPPER-APP 2026-12-09 · pushed · ⏳ founder visual acceptance on F06 / F01 |
@@ -672,3 +672,13 @@ previews, source SHA, no AI), E2E `auto-fit.spec.ts` (editor + production step).
 Playwright 55 / 55 ✅ · `pnpm build` ✅. No migration, nothing pushed. Real-photo acceptance on production (F06 / F01
 with the real "Lộc đến nhà" file) remains with the founder; the lighting / texture layer still lets faint arcs of the
 old print show through on light artworks (PT-01 limitation, unchanged here).
+
+**Deployment status (2026-12-10)**: technically deployed to production (no migration; SUPPER-APP data, source images,
+Commercial Image Packs, QC and template versions untouched). **Commercial quality NOT accepted yet** — open items for
+the founder's acceptance on production:
+- ghost pattern: faint arcs / texture of the old print show through the lighting layer on light artworks;
+- the real "Lộc đến nhà" artwork has not been tested (synthetic 3:2 stand-ins only);
+- Auto Corner Refinement must be checked directly on the production F06 / F01 photos;
+- Smart Auto Fit extends the background only under the safe conditions (simple edge, no frame / text at the edge,
+  ≤ 10 % per side); otherwise STRICT blocks with reasons.
+PT-02 not started.
